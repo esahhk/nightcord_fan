@@ -80,6 +80,7 @@ export interface ChatMessage {
   timestamp: string;
   sentAt?: MessageDateTime;
   text?: string;
+  isBold?: boolean;
   attachments?: ChatAttachment[];
   imageMedia?: ChatImageMedia;
   voiceMedia?: ChatVoiceMedia;
@@ -146,13 +147,20 @@ export interface AiGlobalConfig {
   timeFrequency: AiTimeFrequency;
   outputLanguage: AiOutputLanguage;
   replyLength: AiReplyLength;
+  detailedMaxChars: number;
   temperature: number;
   webSearchEnabled: boolean;
+  thinkingEnabled: boolean;
 }
 
+export type AiAutoChatMode = 'standard' | 'companion';
+
 export interface AiAutoChatConfig {
+  mode: AiAutoChatMode;
   randomPresence: boolean;
   intervalSec: number;
+  companionMinSec: number;
+  companionMaxSec: number;
 }
 
 export type AiUsagePurpose =

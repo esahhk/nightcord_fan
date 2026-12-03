@@ -166,6 +166,24 @@ export function dateTimeToEpochMinutes(dt: MessageDateTime): number {
   return Math.floor(utcMs / 60000);
 }
 
+export function advanceMessageDateTimeByMinutes(
+  dt: MessageDateTime,
+  deltaMinutes: number
+): MessageDateTime {
+  const safeDelta = Number.isFinite(deltaMinutes) ? Math.max(0, Math.round(deltaMinutes)) : 0;
+  const shifted = new Date(
+    Date.UTC(dt.year, dt.month - 1, dt.day, dt.hour, dt.minute) + safeDelta * 60000
+  );
+  const clampedYear = Math.min(3000, Math.max(2000, shifted.getUTCFullYear()));
+  return {
+    year: clampedYear,
+    month: shifted.getUTCMonth() + 1,
+    day: shifted.getUTCDate(),
+    hour: shifted.getUTCHours(),
+    minute: shifted.getUTCMinutes(),
+  };
+}
+
 export function dayDiffBetween(
   target: { year: number; month: number; day: number },
   ref: { year: number; month: number; day: number }
@@ -1162,7 +1180,7 @@ export function createOutgoingMessage(
   rawText: string,
   sender: CharacterProfile = INITIAL_CHARACTERS[0],
   now: Date = new Date(),
-  override?: { timestamp?: string; sentAt?: MessageDateTime; dividerBefore?: string }
+  override?: { timestamp?: string; sentAt?: MessageDateTime; dividerBefore?: string; isBold?: boolean }
 ): ChatMessage | null {
   const trimmed = rawText.trim();
   if (!trimmed) {
@@ -1178,6 +1196,7 @@ export function createOutgoingMessage(
     sentAt: override?.sentAt ?? dateToMessageDateTime(now),
     dividerBefore: override?.dividerBefore,
     text: trimmed,
+    ...(override?.isBold ? { isBold: true } : {}),
   };
 }
 
@@ -1186,7 +1205,7 @@ export function createImageMessage(
   sender: CharacterProfile,
   caption?: string,
   now: Date = new Date(),
-  override?: { timestamp?: string; sentAt?: MessageDateTime; dividerBefore?: string }
+  override?: { timestamp?: string; sentAt?: MessageDateTime; dividerBefore?: string; isBold?: boolean }
 ): ChatMessage {
   const trimmed = caption?.trim();
   return {
@@ -1199,6 +1218,7 @@ export function createImageMessage(
     sentAt: override?.sentAt ?? dateToMessageDateTime(now),
     dividerBefore: override?.dividerBefore,
     text: trimmed || undefined,
+    ...(override?.isBold && trimmed ? { isBold: true } : {}),
     imageMedia,
   };
 }
@@ -1208,7 +1228,7 @@ export function createFileMessage(
   sender: CharacterProfile,
   caption?: string,
   now: Date = new Date(),
-  override?: { timestamp?: string; sentAt?: MessageDateTime; dividerBefore?: string }
+  override?: { timestamp?: string; sentAt?: MessageDateTime; dividerBefore?: string; isBold?: boolean }
 ): ChatMessage {
   const trimmed = caption?.trim();
   return {
@@ -1221,6 +1241,7 @@ export function createFileMessage(
     sentAt: override?.sentAt ?? dateToMessageDateTime(now),
     dividerBefore: override?.dividerBefore,
     text: trimmed || undefined,
+    ...(override?.isBold && trimmed ? { isBold: true } : {}),
     fileMedia,
   };
 }

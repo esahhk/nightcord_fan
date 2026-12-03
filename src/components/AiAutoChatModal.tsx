@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import type { AiAutoChatConfig, UiLanguage } from '../types/nightcord';
+import type { AiAutoChatConfig, AiAutoChatMode, UiLanguage } from '../types/nightcord';
+import { sanitizeAiAutoChatConfig } from '../utils/aiClient';
 import { getUiText } from '../utils/i18n';
 
 interface AiAutoChatModalProps {
@@ -14,6 +15,12 @@ interface AiAutoChatModalProps {
 }
 
 const INTERVAL_PRESETS = [2, 4, 8, 12];
+const COMPANION_PRESETS: { id: string; label: string; min: number; max: number }[] = [
+  { id: '5s-1m', label: '5s – 1m', min: 5, max: 60 },
+  { id: '1m-10m', label: '1m – 10m', min: 60, max: 600 },
+  { id: '5m-30m', label: '5m – 30m', min: 300, max: 1800 },
+  { id: '5s-30m', label: '5s – 30m', min: 5, max: 1800 },
+];
 
 export function AiAutoChatModal({
   open,
@@ -25,15 +32,23 @@ export function AiAutoChatModal({
   onStart,
 }: AiAutoChatModalProps) {
   const t = getUiText(lang);
-  const [randomPresence, setRandomPresence] = useState(initialConfig.randomPresence);
-  const [intervalSec, setIntervalSec] = useState(initialConfig.intervalSec);
+  const safeInit = sanitizeAiAutoChatConfig(initialConfig);
+  const [mode, setMode] = useState<AiAutoChatMode>(safeInit.mode);
+  const [randomPresence, setRandomPresence] = useState(safeInit.randomPresence);
+  const [intervalSec, setIntervalSec] = useState(safeInit.intervalSec);
+  const [companionMinSec, setCompanionMinSec] = useState(safeInit.companionMinSec);
+  const [companionMaxSec, setCompanionMaxSec] = useState(safeInit.companionMaxSec);
 
   useEffect(() => {
     if (!open) {
       return;
     }
-    setRandomPresence(initialConfig.randomPresence);
-    setIntervalSec(initialConfig.intervalSec);
+    const next = sanitizeAiAutoChatConfig(initialConfig);
+    setMode(next.mode);
+    setRandomPresence(next.randomPresence);
+    setIntervalSec(next.intervalSec);
+    setCompanionMinSec(next.companionMinSec);
+    setCompanionMaxSec(next.companionMaxSec);
   }, [open, initialConfig]);
 
   if (!open) {
@@ -42,10 +57,15 @@ export function AiAutoChatModal({
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    onStart({
-      randomPresence,
-      intervalSec: Math.min(20, Math.max(2, Math.round(intervalSec))),
-    });
+    onStart(
+      sanitizeAiAutoChatConfig({
+        mode,
+        randomPresence,
+        intervalSec,
+        companionMinSec,
+        companionMaxSec,
+      })
+    );
   };
 
   return (
@@ -60,16 +80,13 @@ export function AiAutoChatModal({
       <form
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="nc-modal-enter flex max-h-[90dvh] w-full max-w-[440px] flex-col overflow-hidden rounded-[12px] border border-[#524468] bg-[#2E243D] shadow-[0_24px_60px_rgba(0,0,0,0.68)]"
+        className="nc-modal-enter flex max-h-[90dvh] w-full max-w-[460px] flex-col overflow-hidden rounded-[12px] border border-[#524468] bg-[#2E243D] shadow-[0_24px_60px_rgba(0,0,0,0.68)]"
       >
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#241C30] bg-[#211A2C] px-5 py-3.5">
-          <div className="min-w-0">
-            <h2 className="text-[14.5px] font-bold text-[#EFEBF5]">{t.aiAutoChatModalTitle}</h2>
-            <p className="mt-1 text-[11.5px] leading-[1.5] text-[#9A90A8]">
-              {t.aiAutoChatModalSub}
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-1.5 pt-1" aria-hidden="true">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#241C30] bg-[#211A2C] px-5 py-3.5">
+          <h2 className="min-w-0 truncate text-[14.5px] font-bold text-[#EFEBF5]">
+            {t.aiAutoChatModalTitle}
+          </h2>
+          <div className="flex shrink-0 items-center gap-1.5" aria-hidden="true">
             <span className="h-[9px] w-[9px] rounded-full bg-[#64D2E6]" />
             <span className="h-[9px] w-[9px] rounded-full bg-[#F6CE71]" />
             <span className="h-[9px] w-[9px] rounded-full bg-[#EB7F97]" />
@@ -91,6 +108,44 @@ export function AiAutoChatModal({
             </span>
           </div>
 
+          <div className="space-y-2 border-b border-[#3F3352] pb-4">
+            <div className="text-[12px] font-semibold text-[#EFEBF5]">
+              {t.aiAutoChatModeLabel}
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                data-action="ai-auto-mode-standard"
+                onClick={() => setMode('standard')}
+                className={`flex cursor-pointer flex-col items-start rounded-[7px] border px-3 py-2 text-left transition-colors ${
+                  mode === 'standard'
+                    ? 'border-[#64D2E6]/75 bg-[#3B2F52] text-white'
+                    : 'border-[#453859] bg-[#241C32] text-[#DCD7E5] hover:bg-[#332844]'
+                }`}
+              >
+                <span className="text-[12px] font-semibold">{t.aiAutoChatModeStandard}</span>
+                <span className="mt-0.5 text-[10.5px] leading-[1.4] text-[#9A90A8]">
+                  {t.aiAutoChatModeStandardSub}
+                </span>
+              </button>
+              <button
+                type="button"
+                data-action="ai-auto-mode-companion"
+                onClick={() => setMode('companion')}
+                className={`flex cursor-pointer flex-col items-start rounded-[7px] border px-3 py-2 text-left transition-colors ${
+                  mode === 'companion'
+                    ? 'border-[#F6CE71]/80 bg-[#3B2F52] text-white'
+                    : 'border-[#453859] bg-[#241C32] text-[#DCD7E5] hover:bg-[#332844]'
+                }`}
+              >
+                <span className="text-[12px] font-semibold">{t.aiAutoChatModeCompanion}</span>
+                <span className="mt-0.5 text-[10.5px] leading-[1.4] text-[#9A90A8]">
+                  {t.aiAutoChatModeCompanionSub}
+                </span>
+              </button>
+            </div>
+          </div>
+
           <label className="flex cursor-pointer items-start gap-2.5 border-b border-[#3F3352] pb-4">
             <input
               type="checkbox"
@@ -109,38 +164,115 @@ export function AiAutoChatModal({
             </div>
           </label>
 
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between text-[12px] font-medium text-[#DCD7E5]">
-              <span className="tabular-nums">{t.aiAutoChatIntervalLabel(intervalSec)}</span>
+          {mode === 'standard' ? (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between text-[12px] font-medium text-[#DCD7E5]">
+                <span className="tabular-nums">{t.aiAutoChatIntervalLabel(intervalSec)}</span>
+              </div>
+              <input
+                type="range"
+                min={2}
+                max={20}
+                step={1}
+                data-action="ai-auto-interval-range"
+                value={intervalSec}
+                onChange={(e) => setIntervalSec(Number(e.target.value))}
+                className="w-full cursor-pointer accent-[#64D2E6]"
+              />
+              <div className="grid grid-cols-4 gap-1.5 pt-0.5">
+                {INTERVAL_PRESETS.map((sec) => (
+                  <button
+                    key={sec}
+                    type="button"
+                    data-action={`ai-auto-interval-preset-${sec}`}
+                    onClick={() => setIntervalSec(sec)}
+                    className={`cursor-pointer rounded-[6px] border py-1.5 text-[11.5px] font-medium tabular-nums transition-colors ${
+                      intervalSec === sec
+                        ? 'border-[#64D2E6]/75 bg-[#3F3352] text-white'
+                        : 'border-[#493B62] bg-[#241C32] text-[#C5BBD6] hover:bg-[#332844] hover:text-white'
+                    }`}
+                  >
+                    {sec}s
+                  </button>
+                ))}
+              </div>
             </div>
-            <input
-              type="range"
-              min={2}
-              max={20}
-              step={1}
-              data-action="ai-auto-interval-range"
-              value={intervalSec}
-              onChange={(e) => setIntervalSec(Number(e.target.value))}
-              className="w-full cursor-pointer accent-[#64D2E6]"
-            />
-            <div className="grid grid-cols-4 gap-1.5 pt-0.5">
-              {INTERVAL_PRESETS.map((sec) => (
-                <button
-                  key={sec}
-                  type="button"
-                  data-action={`ai-auto-interval-preset-${sec}`}
-                  onClick={() => setIntervalSec(sec)}
-                  className={`cursor-pointer rounded-[6px] border py-1.5 text-[11.5px] font-medium tabular-nums transition-colors ${
-                    intervalSec === sec
-                      ? 'border-[#64D2E6]/75 bg-[#3F3352] text-white'
-                      : 'border-[#493B62] bg-[#241C32] text-[#C5BBD6] hover:bg-[#332844] hover:text-white'
-                  }`}
-                >
-                  {sec}s
-                </button>
-              ))}
+          ) : (
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[12px] font-medium text-[#DCD7E5]">
+                  <span className="tabular-nums">{t.aiAutoChatCompanionMinLabel(companionMinSec)}</span>
+                </div>
+                <input
+                  type="range"
+                  min={5}
+                  max={1800}
+                  step={5}
+                  data-action="ai-auto-companion-min-range"
+                  value={companionMinSec}
+                  onChange={(e) => {
+                    const nextMin = Number(e.target.value);
+                    setCompanionMinSec(nextMin);
+                    if (nextMin > companionMaxSec) {
+                      setCompanionMaxSec(nextMin);
+                    }
+                  }}
+                  className="w-full cursor-pointer accent-[#F6CE71]"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[12px] font-medium text-[#DCD7E5]">
+                  <span className="tabular-nums">{t.aiAutoChatCompanionMaxLabel(companionMaxSec)}</span>
+                </div>
+                <input
+                  type="range"
+                  min={5}
+                  max={1800}
+                  step={5}
+                  data-action="ai-auto-companion-max-range"
+                  value={companionMaxSec}
+                  onChange={(e) => {
+                    const nextMax = Number(e.target.value);
+                    setCompanionMaxSec(nextMax);
+                    if (nextMax < companionMinSec) {
+                      setCompanionMinSec(nextMax);
+                    }
+                  }}
+                  className="w-full cursor-pointer accent-[#F6CE71]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5 pt-0.5 sm:grid-cols-4">
+                {COMPANION_PRESETS.map((preset) => {
+                  const active =
+                    companionMinSec === preset.min && companionMaxSec === preset.max;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      data-action={`ai-auto-companion-preset-${preset.id}`}
+                      onClick={() => {
+                        setCompanionMinSec(preset.min);
+                        setCompanionMaxSec(preset.max);
+                      }}
+                      className={`cursor-pointer rounded-[6px] border py-1.5 text-[11px] font-medium tabular-nums transition-colors ${
+                        active
+                          ? 'border-[#F6CE71]/80 bg-[#3F3352] text-white'
+                          : 'border-[#493B62] bg-[#241C32] text-[#C5BBD6] hover:bg-[#332844] hover:text-white'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <p className="rounded-[6px] border border-[#3F3352] bg-[#241C32] px-3 py-2 text-[11px] leading-[1.48] text-[#B8AEC9]">
+                {t.aiAutoChatCompanionTimeNote}
+              </p>
             </div>
-          </div>
+          )}
         </div>
 
         <div className="flex shrink-0 items-center justify-end gap-2 border-t border-[#241C30] bg-[#261D33] px-5 py-3">

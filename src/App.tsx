@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
+import { AdminSubpage } from './components/AdminSubpage';
 import { AiAutoChatModal } from './components/AiAutoChatModal';
 import { AiGlobalSettingsModal } from './components/AiGlobalSettingsModal';
 import { AiOnboardingModal } from './components/AiOnboardingModal';
@@ -42,8 +43,10 @@ import {
   DEFAULT_AI_AUTO_CHAT_CONFIG,
   DEFAULT_AI_GLOBAL_CONFIG,
   appendUsageRecordToState,
+  computeAiAutoChatDelayMs,
   createEmptyUsageState,
   editMessageText,
+  enforceDetailedCharLimit,
   formatAiConversationTranscript,
   getAiCharacterConfig,
   getEligibleAiCharacters,
@@ -56,7 +59,9 @@ import {
   requestAiCompletion,
   resetSessionUsageState,
   resolveAiResponders,
+  resolveCompanionMessageSentAt,
   resolveEffectiveAiCredentials,
+  sanitizeAiAutoChatConfig,
 } from './utils/aiClient';
 import { getUiText } from './utils/i18n';
 import {
@@ -130,7 +135,11 @@ import {
   toggleMemberMute,
   upsertCharacter,
 } from './utils/nightcordState';
-import { isAiSubpageLocation, isTemplateSubpageLocation } from './utils/nightcordTemplateCode';
+import {
+  isAdminSubpageLocation,
+  isAiSubpageLocation,
+  isTemplateSubpageLocation,
+} from './utils/nightcordTemplateCode';
 
 interface AppProps {
   actions?: Partial<NightcordActions>;
@@ -176,8 +185,11 @@ export default function App({ actions }: AppProps) {
   });
   const [mode, setMode] = useState<AppMode>('immersive');
   const [lang, setLang] = useState<UiLanguage>(() => loadSavedLanguage());
-  const [activeView, setActiveView] = useState<'app' | 'template' | 'ai'>(() => {
+  const [activeView, setActiveView] = useState<'app' | 'template' | 'ai' | 'admin'>(() => {
     if (typeof window !== 'undefined') {
+      if (isAdminSubpageLocation(window.location)) {
+        return 'admin';
+      }
       if (isTemplateSubpageLocation(window.location)) {
         return 'template';
       }
@@ -190,7 +202,11 @@ export default function App({ actions }: AppProps) {
   const isAiMode = activeView === 'ai';
   const [showOnboarding, setShowOnboarding] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
-      if (isTemplateSubpageLocation(window.location) || isAiSubpageLocation(window.location)) {
+      if (
+        isAdminSubpageLocation(window.location) ||
+        isTemplateSubpageLocation(window.location) ||
+        isAiSubpageLocation(window.location)
+      ) {
         return false;
       }
       const params = new URLSearchParams(window.location.search);
@@ -261,6 +277,7 @@ export default function App({ actions }: AppProps) {
   const aiAbortControllerRef = useRef<AbortController | null>(null);
   const aiAutoChatRunningRef = useRef(false);
   const aiAutoChatTimerRef = useRef<number | null>(null);
+  const companionCarrySecRef = useRef(0);
   const toastTimerRef = useRef<number | null>(null);
   const playbackTimerRef = useRef<number | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
@@ -395,7 +412,9 @@ export default function App({ actions }: AppProps) {
 
   useEffect(() => {
     const syncViewFromLocation = () => {
-      if (isTemplateSubpageLocation(window.location)) {
+      if (isAdminSubpageLocation(window.location)) {
+        setActiveView('admin');
+      } else if (isTemplateSubpageLocation(window.location)) {
         setActiveView('template');
       } else if (isAiSubpageLocation(window.location)) {
         setActiveView('ai');
@@ -409,6 +428,13 @@ export default function App({ actions }: AppProps) {
       window.removeEventListener('popstate', syncViewFromLocation);
       window.removeEventListener('hashchange', syncViewFromLocation);
     };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || isAdminSubpageLocation(window.location)) {
+      return;
+    }
+    void fetch('/api/hit', { method: 'POST', keepalive: true }).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -516,6 +542,7 @@ export default function App({ actions }: AppProps) {
         timestamp: resolved.timestamp,
         sentAt: resolved.sentAt,
         dividerBefore: resolved.dividerBefore,
+        isBold: formatActive || undefined,
       });
       if (!nextMsg) {
         return false;
@@ -524,7 +551,15 @@ export default function App({ actions }: AppProps) {
       invokeAction(actionsRef.current, 'onSendMessage', nextMsg.text ?? '', nextMsg);
       return true;
     },
-    [activeCharacter, activeConversation.messages, appendMessageToActive, customTime, showToast, t]
+    [
+      activeCharacter,
+      activeConversation.messages,
+      appendMessageToActive,
+      customTime,
+      formatActive,
+      showToast,
+      t,
+    ]
   );
 
   useEffect(() => {
@@ -729,6 +764,7 @@ export default function App({ actions }: AppProps) {
         window.clearTimeout(aiAutoChatTimerRef.current);
         aiAutoChatTimerRef.current = null;
       }
+      companionCarrySecRef.current = 0;
       aiAutoChatRunningRef.current = false;
       setAiAutoChatRunning(false);
       if (aiAbortControllerRef.current) {
@@ -1026,23 +1062,31 @@ export default function App({ actions }: AppProps) {
       historySnapshot: ChatMessage[],
       timeMode: AiGlobalConfig['timeMode'],
       toolSentAt?: MessageDateTime | null,
-      structuredFileMedia?: ChatFileMedia
+      structuredFileMedia?: ChatFileMedia,
+      replyFormat?: {
+        replyLength?: AiGlobalConfig['replyLength'];
+        detailedMaxChars?: number;
+      }
     ): ChatMessage | null => {
       const now = new Date();
       const parsed = parseAiModelOutput(rawReply, speaker.name);
+      const boundedText =
+        replyFormat?.replyLength === 'detailed' && parsed.text
+          ? enforceDetailedCharLimit(parsed.text, replyFormat.detailedMaxChars ?? 200)
+          : parsed.text;
       const effectiveFileMedia = structuredFileMedia ?? parsed.fileMedia;
-      if (!parsed.text && !effectiveFileMedia) {
+      if (!boundedText && !effectiveFileMedia) {
         return null;
       }
       const preferredDt = timeMode === 'ai_inferred' ? (toolSentAt ?? undefined) : undefined;
       const resolved = resolveClampedOutgoingTimestamp(historySnapshot, preferredDt, now);
       const createdMsg = effectiveFileMedia
-        ? createFileMessage(effectiveFileMedia, speaker, parsed.text, now, {
+        ? createFileMessage(effectiveFileMedia, speaker, boundedText, now, {
             timestamp: resolved.timestamp,
             sentAt: resolved.sentAt,
             dividerBefore: resolved.dividerBefore,
           })
-        : createOutgoingMessage(parsed.text, speaker, now, {
+        : createOutgoingMessage(boundedText, speaker, now, {
             timestamp: resolved.timestamp,
             sentAt: resolved.sentAt,
             dividerBefore: resolved.dividerBefore,
@@ -1149,7 +1193,11 @@ export default function App({ actions }: AppProps) {
               rollingHistory,
               aiGlobalConfig.timeMode,
               completion.toolSentAt,
-              completion.structuredFileMedia
+              completion.structuredFileMedia,
+              {
+                replyLength: aiGlobalConfig.replyLength,
+                detailedMaxChars: aiGlobalConfig.detailedMaxChars,
+              }
             );
             lastReplyText = nextMsg?.text ?? completion.rawText;
             if (nextMsg) {
@@ -1196,7 +1244,11 @@ export default function App({ actions }: AppProps) {
                   rollingHistory,
                   aiGlobalConfig.timeMode,
                   followUp.toolSentAt,
-                  followUp.structuredFileMedia
+                  followUp.structuredFileMedia,
+                  {
+                    replyLength: aiGlobalConfig.replyLength,
+                    detailedMaxChars: aiGlobalConfig.detailedMaxChars,
+                  }
                 );
               }
             } catch (err) {
@@ -1228,17 +1280,15 @@ export default function App({ actions }: AppProps) {
   );
 
   const runAutonomousCycle = useCallback(
-    async (lastSpeakerId?: string, overrideCfg?: AiAutoChatConfig) => {
+    async (lastSpeakerId?: string, overrideCfg?: AiAutoChatConfig, waitedMs: number = 0) => {
       if (!aiAutoChatRunningRef.current) {
         return;
       }
       if (aiBusyRef.current) {
-        const latestCfg = latestAutoChatContextRef.current.aiAutoChatConfig;
-        const retryMs = Math.max(2, Math.min(20, latestCfg.intervalSec)) * 1000;
         aiAutoChatTimerRef.current = window.setTimeout(() => {
           aiAutoChatTimerRef.current = null;
-          void runAutonomousCycle(lastSpeakerId);
-        }, retryMs);
+          void runAutonomousCycle(lastSpeakerId, overrideCfg, waitedMs);
+        }, 3000);
         return;
       }
       const ctx = latestAutoChatContextRef.current;
@@ -1246,7 +1296,7 @@ export default function App({ actions }: AppProps) {
         stopAiAutoChat(false);
         return;
       }
-      const cfg = overrideCfg ?? ctx.aiAutoChatConfig;
+      const cfg = sanitizeAiAutoChatConfig(overrideCfg ?? ctx.aiAutoChatConfig);
       const convId = ctx.aiActiveConversation.id;
       let activeMembers = ctx.members;
 
@@ -1287,6 +1337,15 @@ export default function App({ actions }: AppProps) {
       }
 
       const speaker = picked.character;
+      const companionResolution =
+        cfg.mode === 'companion'
+          ? resolveCompanionMessageSentAt({
+              history: ctx.aiActiveConversation.messages,
+              waitedMs,
+              carrySec: companionCarrySecRef.current,
+              timeMode: ctx.aiGlobalConfig.timeMode,
+            })
+          : null;
       const controller = new AbortController();
       aiAbortControllerRef.current = controller;
       aiBusyRef.current = true;
@@ -1303,10 +1362,14 @@ export default function App({ actions }: AppProps) {
           members: activeMembers,
           signal: controller.signal,
           purpose: 'auto_chat',
+          companionTargetDt: companionResolution?.sentAt ?? null,
           onUsageRecord: handleRecordAiUsage,
         });
         if (controller.signal.aborted || !aiAutoChatRunningRef.current) {
           return;
+        }
+        if (companionResolution) {
+          companionCarrySecRef.current = companionResolution.nextCarrySec;
         }
         appendAiCharacterReply(
           convId,
@@ -1314,8 +1377,12 @@ export default function App({ actions }: AppProps) {
           completion.rawText,
           ctx.aiActiveConversation.messages,
           ctx.aiGlobalConfig.timeMode,
-          completion.toolSentAt,
-          completion.structuredFileMedia
+          companionResolution?.sentAt ?? completion.toolSentAt,
+          completion.structuredFileMedia,
+          {
+            replyLength: ctx.aiGlobalConfig.replyLength,
+            detailedMaxChars: ctx.aiGlobalConfig.detailedMaxChars,
+          }
         );
       } catch (err) {
         if (isAbortErr(err) || controller.signal.aborted || !aiAutoChatRunningRef.current) {
@@ -1335,10 +1402,10 @@ export default function App({ actions }: AppProps) {
         return;
       }
       const latestCfg = latestAutoChatContextRef.current.aiAutoChatConfig;
-      const delayMs = Math.max(2, Math.min(20, latestCfg.intervalSec)) * 1000;
+      const delayMs = computeAiAutoChatDelayMs(latestCfg);
       aiAutoChatTimerRef.current = window.setTimeout(() => {
         aiAutoChatTimerRef.current = null;
-        void runAutonomousCycle(nextSpeakerAnchor);
+        void runAutonomousCycle(nextSpeakerAnchor, undefined, delayMs);
       }, delayMs);
     },
     [appendAiCharacterReply, handleRecordAiUsage, showToast, stopAiAutoChat]
@@ -1346,7 +1413,8 @@ export default function App({ actions }: AppProps) {
 
   const handleStartAiAutoChat = useCallback(
     (nextCfg: AiAutoChatConfig) => {
-      setAiAutoChatConfig(nextCfg);
+      const safeCfg = sanitizeAiAutoChatConfig(nextCfg);
+      setAiAutoChatConfig(safeCfg);
       const onlineEligible = getEligibleAiCharacters(
         characters,
         aiCharacterConfigs,
@@ -1367,10 +1435,11 @@ export default function App({ actions }: AppProps) {
         window.clearTimeout(aiAutoChatTimerRef.current);
         aiAutoChatTimerRef.current = null;
       }
+      companionCarrySecRef.current = 0;
       aiAutoChatRunningRef.current = true;
       setAiAutoChatRunning(true);
       showToast(t.aiAutoChatToastStarted);
-      void runAutonomousCycle(undefined, nextCfg);
+      void runAutonomousCycle(undefined, safeCfg, 0);
     },
     [
       aiCharacterConfigs,
@@ -1435,8 +1504,12 @@ export default function App({ actions }: AppProps) {
           }
           const now = new Date();
           const parsed = parseAiModelOutput(completion.rawText, speaker.name);
+          const boundedText =
+            aiGlobalConfig.replyLength === 'detailed' && parsed.text
+              ? enforceDetailedCharLimit(parsed.text, aiGlobalConfig.detailedMaxChars)
+              : parsed.text;
           const effectiveFileMedia = completion.structuredFileMedia ?? parsed.fileMedia;
-          if (!parsed.text && !effectiveFileMedia) {
+          if (!boundedText && !effectiveFileMedia) {
             throw new Error('EMPTY_RESPONSE');
           }
           const preferredDt =
@@ -1453,7 +1526,7 @@ export default function App({ actions }: AppProps) {
                       m.id === messageId
                         ? {
                             ...m,
-                            text: parsed.text || undefined,
+                            text: boundedText || undefined,
                             attachments: undefined,
                             fileMedia: effectiveFileMedia,
                             ...(resolvedTime
@@ -1923,10 +1996,12 @@ export default function App({ actions }: AppProps) {
         timestamp: resolved.timestamp,
         sentAt: resolved.sentAt,
         dividerBefore: resolved.dividerBefore,
+        isBold: formatActive || undefined,
       });
       if (!userMsg) {
         return;
       }
+      companionCarrySecRef.current = 0;
       const hydratedHistory = hydrateLegacyMessagesSentAt(activeConversation.messages, now);
       const updatedHistory = [...hydratedHistory, userMsg];
       setAiConversations((prev) =>
@@ -2057,6 +2132,7 @@ export default function App({ actions }: AppProps) {
         timestamp: resolvedStamp.timestamp,
         sentAt: resolvedStamp.sentAt,
         dividerBefore: resolvedStamp.dividerBefore,
+        isBold: formatActive || undefined,
       }
     );
     const updatedHistory = [...activeConversation.messages, msg];
@@ -2066,6 +2142,7 @@ export default function App({ actions }: AppProps) {
     invokeAction(actionsRef.current, 'onSendMessage', msg.text ?? '', msg);
     showToast(t.toastFileSaved);
     if (isAiMode) {
+      companionCarrySecRef.current = 0;
       void runAiReplyTurn(
         activeConversation.id,
         updatedHistory,
@@ -2109,6 +2186,10 @@ export default function App({ actions }: AppProps) {
     invokeAction(actionsRef.current, 'onAttachClick');
     anyFileInputRef.current?.click();
   };
+
+  if (activeView === 'admin') {
+    return <AdminSubpage lang={lang} onSelectLanguage={setLang} />;
+  }
 
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden bg-[#3F3352] shadow-[0_24px_60px_rgba(0,0,0,0.65)]">

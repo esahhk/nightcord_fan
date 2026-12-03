@@ -688,13 +688,13 @@ export function Sidebar({
               )}
 
               {aiMode ? (
-                <div className="mt-2.5 space-y-1.5">
+                <div className="mt-2.5 overflow-hidden rounded-[9px] border border-[#362B49] bg-[#2C223C] divide-y divide-[#3A2E4F]">
                   {onOpenAiGlobalSettings && (
                     <button
                       type="button"
                       data-action="dropdown-ai-global-settings"
                       onClick={onOpenAiGlobalSettings}
-                      className="flex h-[34px] w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] border border-[#382D4C] bg-[#2D233E] px-2.5 text-left text-[12px] font-medium text-[#EFEBF5] transition-colors hover:border-[#64D2E6]/60 hover:bg-[#3A2D50] hover:text-white"
+                      className="flex h-[34px] w-full cursor-pointer items-center justify-between gap-2 px-2.5 text-left text-[12px] font-medium text-[#EFEBF5] transition-colors hover:bg-[#3A2D50] hover:text-white"
                     >
                       <span className="flex min-w-0 items-center gap-2">
                         <span className="h-2 w-2 shrink-0 rounded-full bg-[#64D2E6]" />
@@ -708,7 +708,7 @@ export function Sidebar({
                       type="button"
                       data-action="dropdown-ai-usage"
                       onClick={onOpenAiUsage}
-                      className="flex h-[34px] w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] border border-[#382D4C] bg-[#2D233E] px-2.5 text-left text-[12px] font-medium text-[#DCD7E5] transition-colors hover:border-[#594A75] hover:bg-[#3A2D50] hover:text-white"
+                      className="flex h-[34px] w-full cursor-pointer items-center justify-between gap-2 px-2.5 text-left text-[12px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#3A2D50] hover:text-white"
                     >
                       <span className="flex min-w-0 items-center gap-2">
                         <span className="h-2 w-2 shrink-0 rounded-full bg-[#F6CE71]" />
@@ -724,7 +724,7 @@ export function Sidebar({
                       type="button"
                       data-action="copy-ai-conv-to-main"
                       onClick={onCopyAiToMain}
-                      className="flex h-[34px] w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] border border-[#382D4C] bg-[#2D233E] px-2.5 text-left text-[12px] font-medium text-[#DCD7E5] transition-colors hover:border-[#594A75] hover:bg-[#3A2D50] hover:text-white"
+                      className="flex h-[34px] w-full cursor-pointer items-center justify-between gap-2 px-2.5 text-left text-[12px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#3A2D50] hover:text-white"
                     >
                       <span className="flex min-w-0 items-center gap-2">
                         <svg width="13" height="13" viewBox="0 0 16 16" fill="none" className="shrink-0 text-[#9E93B3]" aria-hidden="true">
@@ -745,7 +745,7 @@ export function Sidebar({
                         onExitAiMode();
                       }
                     }}
-                    className="flex h-[34px] w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] border border-[#4A3C63] bg-[#332844] px-2.5 text-[12px] font-medium text-[#EFEBF5] transition-colors hover:border-[#64D2E6]/60 hover:bg-[#3F3352] hover:text-white"
+                    className="flex h-[34px] w-full cursor-pointer items-center justify-between gap-2 bg-[#332844]/65 px-2.5 text-[12px] font-medium text-[#EFEBF5] transition-colors hover:bg-[#3F3352] hover:text-white"
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="h-2 w-2 shrink-0 rounded-full bg-[#EB7F97]" />

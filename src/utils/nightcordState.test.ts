@@ -42,10 +42,12 @@ import {
   toggleMemberMute,
   upsertCharacter,
 } from './nightcordState';
+import { NIGHTCORD_CHANGELOG, parseAnalyticsCountResponse } from './analyticsCount';
 import {
   NIGHTCORD_HTML_TEMPLATE,
   NIGHTCORD_PALETTE_TOKENS,
   NIGHTCORD_TSX_TEMPLATE,
+  isAdminSubpageLocation,
   isTemplateSubpageLocation,
 } from './nightcordTemplateCode';
 
@@ -538,17 +540,31 @@ test('timed member status events merge chronologically with messages and respect
   assert.equal(remaining[0].status, 'voice');
 });
 
-test('Cloudflare Workers wrangler.jsonc and public/_redirects have valid SPA config with no redirect loops', async () => {
+test('Cloudflare Pages wrangler.jsonc and public/_redirects have valid Analytics Engine, observability, and loop-free SPA config', async () => {
   const fs = await import('node:fs');
   const path = await import('node:path');
   const rootDir = path.resolve(import.meta.dirname, '../..');
 
   const wranglerRaw = fs.readFileSync(path.join(rootDir, 'wrangler.jsonc'), 'utf-8');
   const wranglerConfig = JSON.parse(wranglerRaw) as {
-    assets?: { directory?: string; not_found_handling?: string };
+    pages_build_output_dir?: string;
+    observability?: {
+      logs?: { enabled?: boolean; invocation_logs?: boolean; persist?: boolean };
+    };
+    analytics_engine_datasets?: Array<{ binding?: string; dataset?: string }>;
   };
-  assert.equal(wranglerConfig.assets?.directory, './dist');
-  assert.equal(wranglerConfig.assets?.not_found_handling, 'single-page-application');
+  assert.equal(wranglerConfig.pages_build_output_dir, './dist');
+  assert.deepEqual(wranglerConfig.observability, {
+    logs: {
+      enabled: true,
+      invocation_logs: true,
+      persist: true,
+    },
+  });
+  assert.deepEqual(wranglerConfig.analytics_engine_datasets, [
+    { binding: 'ANALYTICS', dataset: 'site_hits' },
+  ]);
+  assert.equal(fs.existsSync(path.join(rootDir, 'wrangler.toml')), false);
 
   const redirectsRaw = fs.readFileSync(path.join(rootDir, 'public/_redirects'), 'utf-8');
   const rules = redirectsRaw
@@ -717,5 +733,140 @@ test('parseNightcordBackup preserves aiConversations with statusEvents, sanitize
   assert.equal(parsed.media['ai-user-av-77'].mimeType, 'image/png');
 });
 
+test('createOutgoingMessage, createFileMessage, and parseNightcordBackup preserve isBold flag', () => {
+  const now = new Date(2026, 10, 24, 2, 15);
+  const k = INITIAL_CHARACTERS[0];
+  const boldText = createOutgoingMessage('重要な連絡', k, now, { isBold: true })!;
+  assert.equal(boldText.isBold, true);
+
+  const normalText = createOutgoingMessage('普通の連絡', k, now)!;
+  assert.equal(normalText.isBold, undefined);
+
+  const boldFile = createFileMessage(
+    {
+      mediaId: 'img-b1',
+      kind: 'image',
+      filename: 'rough.jpg',
+      sizeLabel: '2MB JPG',
+      fileType: 'JPG',
+      displayMode: 'card',
+    },
+    k,
+    'これ確認して',
+    now,
+    { isBold: true }
+  );
+  assert.equal(boldFile.isBold, true);
+
+  const convs = createInitialConversations();
+  convs[0].messages.push(boldText);
+  const backupStr = JSON.stringify({
+    version: 1,
+    exportedAt: now.toISOString(),
+    conversations: convs,
+    characters: INITIAL_CHARACTERS,
+    members: INITIAL_VOICE_MEMBERS,
+    activeConversationId: convs[0].id,
+    activeCharacterId: 'k',
+    media: {},
+  });
+  const parsed = parseNightcordBackup(backupStr);
+  assert.ok(parsed);
+  const restoredBold = parsed.conversations[0].messages.find((m) => m.id === boldText.id);
+  assert.equal(restoredBold?.isBold, true);
+});
+
+test('isAdminSubpageLocation, parseAnalyticsCountResponse, and NIGHTCORD_CHANGELOG validate cleanly', () => {
+  assert.equal(isAdminSubpageLocation({ pathname: '/admin', search: '', hash: '' }), true);
+  assert.equal(isAdminSubpageLocation({ pathname: '/admin/', search: '', hash: '' }), true);
+  assert.equal(isAdminSubpageLocation({ pathname: '/', search: '?view=admin', hash: '' }), true);
+  assert.equal(isAdminSubpageLocation({ pathname: '/', search: '', hash: '#admin' }), true);
+  assert.equal(isAdminSubpageLocation({ pathname: '/', search: '', hash: '' }), false);
+  assert.equal(isAdminSubpageLocation({ pathname: '/template', search: '', hash: '' }), false);
+
+  assert.equal(parseAnalyticsCountResponse({ count: 123 }), 123);
+  assert.equal(parseAnalyticsCountResponse({ count: '45.6' }), 46);
+  assert.equal(parseAnalyticsCountResponse({ count: 0 }), 0);
+  assert.equal(parseAnalyticsCountResponse({ count: -1 }), null);
+  assert.equal(parseAnalyticsCountResponse({ count: null }), null);
+  assert.equal(parseAnalyticsCountResponse('bad'), null);
+
+  assert.ok(NIGHTCORD_CHANGELOG.length >= 4);
+  for (const entry of NIGHTCORD_CHANGELOG) {
+    assert.ok(entry.version);
+    assert.ok(entry.date);
+    assert.ok(entry.locales.zh.items.length > 0);
+    assert.ok(entry.locales.ja.items.length > 0);
+    assert.ok(entry.locales.en.items.length > 0);
+  }
+});
+
+test('Cloudflare Pages Functions hit.js and count.js log datapoints and query Analytics Engine SQL safely', async () => {
+  const path = await import('node:path');
+  const { pathToFileURL } = await import('node:url');
+  const rootDir = path.resolve(import.meta.dirname, '../..');
+
+  const hitModule = (await import(pathToFileURL(path.join(rootDir, 'functions/api/hit.js')).href)) as {
+    onRequest: (ctx: unknown) => Promise<Response>;
+  };
+  const countModule = (await import(pathToFileURL(path.join(rootDir, 'functions/api/count.js')).href)) as {
+    onRequest: (ctx: unknown) => Promise<Response>;
+  };
+
+  const written: unknown[] = [];
+  const hitRes = await hitModule.onRequest({
+    env: {
+      ANALYTICS: {
+        writeDataPoint(point: unknown) {
+          written.push(point);
+        },
+      },
+    },
+  });
+  assert.equal(hitRes.status, 204);
+  assert.equal(await hitRes.text(), '');
+  assert.deepEqual(written, [{ doubles: [1] }]);
+
+  const missingCredsRes = await countModule.onRequest({ env: {} });
+  assert.equal(missingCredsRes.status, 500);
+
+  const invalidAccountRes = await countModule.onRequest({
+    env: { CF_ACCOUNT_ID: '../evil', CF_API_TOKEN: 'tok' },
+  });
+  assert.equal(invalidAccountRes.status, 500);
+
+  const origFetch = globalThis.fetch;
+  let capturedUrl = '';
+  let capturedInit: RequestInit | undefined;
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    capturedUrl = String(input);
+    capturedInit = init;
+    return new Response(JSON.stringify({ data: [{ total: '321' }] }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }) as typeof fetch;
+
+  try {
+    const countRes = await countModule.onRequest({
+      env: { CF_ACCOUNT_ID: 'acc_12345', CF_API_TOKEN: 'secret-token-xyz' },
+    });
+    assert.equal(countRes.status, 200);
+    assert.equal(
+      capturedUrl,
+      'https://api.cloudflare.com/client/v4/accounts/acc_12345/analytics_engine/sql'
+    );
+    assert.equal(capturedInit?.method, 'POST');
+    assert.equal(
+      (capturedInit?.headers as Record<string, string> | undefined)?.Authorization,
+      'Bearer secret-token-xyz'
+    );
+    assert.equal(capturedInit?.body, 'SELECT SUM(_sample_interval) AS total FROM site_hits');
+    const json = (await countRes.json()) as { count: number };
+    assert.deepEqual(json, { count: 321 });
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
 
 

@@ -6,10 +6,12 @@ import {
   appendUsageRecordToState,
   buildAiChatPayload,
   buildDedicatedTimeAnalyzerPrompt,
+  computeAiAutoChatDelayMs,
   createDefaultAiCharacterConfig,
   createEmptyUsageState,
   describeMemberPresenceStatus,
   editMessageText,
+  enforceDetailedCharLimit,
   extractMentionedCharacters,
   extractProviderUsage,
   formatAiConversationTranscript,
@@ -31,11 +33,14 @@ import {
   resetSessionUsageState,
   resolveAiResponder,
   resolveAiResponders,
+  resolveCompanionMessageSentAt,
   resolveEffectiveAiCredentials,
+  sanitizeAiAutoChatConfig,
   sanitizeAiCharacterConfigs,
   sanitizeAiGlobalConfig,
   sanitizeAiUsageState,
   stripSpeakerPrefix,
+  stripThinkingTags,
   testAiConnection,
 } from './aiClient';
 import {
@@ -627,16 +632,18 @@ test('buildAiChatPayload respects replyLength & textPreview, formatAiConversatio
     replyLength: 'short',
     now: baseNow,
   });
-  assert.ok(shortPayload.systemInstruction.includes('1–2 crisp Nightcord chat sentences'));
+  assert.ok(shortPayload.systemInstruction.includes('Length rule (ULTRA-BRIEF)'));
   assert.ok(
     shortPayload.turns.some((t) => t.content.includes('深夜二時、静かなコード'))
   );
 
   const detailedPayload = buildAiChatPayload(k, [fileMsg], '', INITIAL_CHARACTERS, {
     replyLength: 'detailed',
+    detailedMaxChars: 140,
     now: baseNow,
   });
-  assert.ok(detailedPayload.systemInstruction.includes('3–5 sentences'));
+  assert.ok(detailedPayload.systemInstruction.includes('Length rule (RICH & VARIED WITH STRICT CAP)'));
+  assert.ok(detailedPayload.systemInstruction.includes('140 characters'));
 
   const clearedFileList = editMessageText([fileMsg], fileMsg.id, '   ');
   assert.equal(clearedFileList[0].text, undefined);
@@ -1435,5 +1442,228 @@ test('dedicated time-analysis metadata fallback triggers across protocols when p
     globalThis.fetch = originalFetch;
   }
 });
+
+test('OpenAI presetModels excludes DeepSeek models and sanitizeAiGlobalConfig preserves detailedMaxChars & thinkingEnabled', () => {
+  assert.equal(
+    AI_PROTOCOL_METAS.openai.presetModels.some((m) => m.toLowerCase().includes('deepseek')),
+    false
+  );
+  const g = sanitizeAiGlobalConfig({
+    replyLength: 'detailed',
+    detailedMaxChars: 120,
+    thinkingEnabled: true,
+  });
+  assert.equal(g.detailedMaxChars, 120);
+  assert.equal(g.thinkingEnabled, true);
+  assert.equal(sanitizeAiGlobalConfig({ detailedMaxChars: 5 }).detailedMaxChars, 40);
+  assert.equal(sanitizeAiGlobalConfig({ detailedMaxChars: 9999 }).detailedMaxChars, 2000);
+});
+
+test('Companion mode config, delay bounds (5s-1800s), and timestamp progression under ai_inferred vs realtime work accurately', () => {
+  const safeCfg = sanitizeAiAutoChatConfig({
+    mode: 'companion',
+    companionMinSec: 900,
+    companionMaxSec: 120,
+    randomPresence: false,
+  });
+  assert.equal(safeCfg.mode, 'companion');
+  assert.equal(safeCfg.companionMinSec, 120);
+  assert.equal(safeCfg.companionMaxSec, 900);
+
+  assert.equal(computeAiAutoChatDelayMs(safeCfg, () => 0), 120000);
+  assert.equal(computeAiAutoChatDelayMs(safeCfg, () => 1), 900000);
+  assert.equal(
+    computeAiAutoChatDelayMs({ ...safeCfg, companionMinSec: 5, companionMaxSec: 1800 }, () => 0),
+    5000
+  );
+  assert.equal(
+    computeAiAutoChatDelayMs({ ...safeCfg, companionMinSec: 5, companionMaxSec: 1800 }, () => 1),
+    1800000
+  );
+
+  const k = INITIAL_CHARACTERS[0];
+  const anchorNow = new Date(2026, 10, 24, 1, 0);
+  const msg1 = {
+    ...createOutgoingMessage('まだ起きてる？', k, anchorNow)!,
+    sentAt: { year: 2026, month: 11, day: 24, hour: 1, minute: 0 },
+  };
+
+  const shortWait = resolveCompanionMessageSentAt({
+    history: [msg1],
+    waitedMs: 25000,
+    carrySec: 0,
+    timeMode: 'ai_inferred',
+    now: anchorNow,
+  });
+  assert.deepEqual(shortWait.sentAt, { year: 2026, month: 11, day: 24, hour: 1, minute: 0 });
+  assert.equal(shortWait.nextCarrySec, 25);
+
+  const secondShortWait = resolveCompanionMessageSentAt({
+    history: [msg1],
+    waitedMs: 40000,
+    carrySec: shortWait.nextCarrySec,
+    timeMode: 'ai_inferred',
+    now: anchorNow,
+  });
+  assert.deepEqual(secondShortWait.sentAt, { year: 2026, month: 11, day: 24, hour: 1, minute: 1 });
+  assert.equal(secondShortWait.nextCarrySec, 5);
+
+  const longWait = resolveCompanionMessageSentAt({
+    history: [msg1],
+    waitedMs: 1800000,
+    carrySec: 0,
+    timeMode: 'ai_inferred',
+    now: anchorNow,
+  });
+  assert.deepEqual(longWait.sentAt, { year: 2026, month: 11, day: 24, hour: 1, minute: 30 });
+
+  const realtimeWait = resolveCompanionMessageSentAt({
+    history: [msg1],
+    waitedMs: 1800000,
+    carrySec: 20,
+    timeMode: 'realtime',
+    now: anchorNow,
+  });
+  assert.equal(realtimeWait.sentAt, undefined);
+  assert.equal(realtimeWait.nextCarrySec, 0);
+});
+
+test('enforceDetailedCharLimit and stripThinkingTags keep detailed replies within limit and strip reasoning text', () => {
+  const longText = 'サビ前の空気感をもう少し落としたいな。ピアノの残響を残したまま、入りの呼吸を合わせてみようか。朝までかかりそうなら少し休んで。';
+  const capped = enforceDetailedCharLimit(longText, 48);
+  assert.ok(Array.from(capped).length <= 48);
+  assert.ok(capped.endsWith('。'));
+
+  const hardSlice = enforceDetailedCharLimit('あ'.repeat(80), 40);
+  assert.equal(Array.from(hardSlice).length, 40);
+
+  assert.equal(
+    stripThinkingTags('<think>internal reasoning</think>今のコードならいけるかも。'),
+    '今のコードならいけるかも。'
+  );
+  assert.equal(
+    stripThinkingTags('<think>unclosed reasoning'),
+    ''
+  );
+});
+
+test('requestAiCompletion handles thinkingEnabled payloads with 400 fallback, strips Gemini thought parts, and bypasses extra time analysis in companion turns', async () => {
+  const originalFetch = globalThis.fetch;
+  const k = INITIAL_CHARACTERS[0];
+  const userSender = { id: '__user__', name: 'あなた', avatarType: 'k' as const };
+  const baseNow = new Date(2026, 10, 24, 1, 20);
+  const msg = {
+    ...createOutgoingMessage('作業中？', userSender, baseNow)!,
+    sentAt: { year: 2026, month: 11, day: 24, hour: 1, minute: 20 },
+  };
+  const companionDt = { year: 2026, month: 11, day: 24, hour: 1, minute: 38 };
+
+  try {
+    const oaPayloads: Array<Record<string, unknown>> = [];
+    globalThis.fetch = (async (_url, init) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      oaPayloads.push(body);
+      if (oaPayloads.length === 1) {
+        return new Response('reasoning_effort unsupported', { status: 400 });
+      }
+      return new Response(
+        JSON.stringify({
+          usage: {
+            prompt_tokens: 90,
+            completion_tokens: 30,
+            total_tokens: 120,
+            completion_tokens_details: { reasoning_tokens: 18 },
+          },
+          choices: [
+            {
+              message: {
+                content: '<think>隠したい思考</think>うん、トラック整理してる。',
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }) as typeof fetch;
+
+    const oaRes = await requestAiCompletion({
+      targetCharacter: k,
+      charConfig: createDefaultAiCharacterConfig(),
+      globalConfig: {
+        ...DEFAULT_AI_GLOBAL_CONFIG,
+        useGlobalApi: true,
+        protocol: 'openai',
+        apiKey: 'sk-test',
+        model: 'gpt-4o-mini',
+        thinkingEnabled: true,
+      },
+      history: [msg],
+      allCharacters: INITIAL_CHARACTERS,
+      purpose: 'auto_chat',
+      companionTargetDt: companionDt,
+    });
+
+    assert.equal(oaPayloads.length, 2);
+    assert.equal(oaPayloads[0].reasoning_effort, 'medium');
+    assert.equal(oaPayloads[1].reasoning_effort, undefined);
+    assert.equal(oaRes.rawText, 'うん、トラック整理してる。');
+    assert.deepEqual(oaRes.toolSentAt, companionDt);
+    assert.equal(oaRes.usageRecords[oaRes.usageRecords.length - 1].thinkingTokens, 18);
+
+    let gemCalls = 0;
+    const gemBodies: Array<Record<string, unknown>> = [];
+    globalThis.fetch = (async (_url, init) => {
+      gemCalls += 1;
+      gemBodies.push(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
+      return new Response(
+        JSON.stringify({
+          usageMetadata: {
+            promptTokenCount: 80,
+            candidatesTokenCount: 25,
+            thoughtsTokenCount: 40,
+            totalTokenCount: 145,
+          },
+          candidates: [
+            {
+              content: {
+                parts: [
+                  { thought: true, text: 'Secret Gemini thoughts that must not leak' },
+                  { text: 'もうすぐ出来そうだよ。' },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }) as typeof fetch;
+
+    const gemRes = await requestAiCompletion({
+      targetCharacter: k,
+      charConfig: createDefaultAiCharacterConfig(),
+      globalConfig: {
+        ...DEFAULT_AI_GLOBAL_CONFIG,
+        useGlobalApi: true,
+        protocol: 'gemini',
+        baseUrl: AI_PROTOCOL_METAS.gemini.defaultBaseUrl,
+        apiKey: 'gem-key',
+        model: 'gemini-2.5-flash',
+        thinkingEnabled: true,
+      },
+      history: [msg],
+      allCharacters: INITIAL_CHARACTERS,
+      purpose: 'auto_chat',
+      companionTargetDt: companionDt,
+    });
+
+    assert.equal(gemCalls, 1);
+    assert.ok(gemBodies[0].generationConfig);
+    assert.equal(gemRes.rawText, 'もうすぐ出来そうだよ。');
+    assert.equal(gemRes.usageRecords[0].thinkingTokens, 40);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 
 

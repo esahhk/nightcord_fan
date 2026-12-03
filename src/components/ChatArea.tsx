@@ -570,7 +570,9 @@ export function ChatArea({
                     ) : (
                       msg.text && (
                         <div
-                          className={`break-words text-[13.5px] leading-[1.44] font-normal text-[#E2DCEB] ${
+                          className={`break-words text-[13.5px] leading-[1.44] ${
+                            msg.isBold ? 'font-bold text-[#F5F2FA]' : 'font-normal text-[#E2DCEB]'
+                          } ${
                             msg.fileMedia || msg.imageMedia || msg.attachments?.length ? 'mt-2' : ''
                           }`}
                         >

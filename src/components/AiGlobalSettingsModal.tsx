@@ -16,6 +16,7 @@ import type {
 import {
   AI_PROTOCOL_METAS,
   clampAiTemperature,
+  clampDetailedMaxChars,
   fetchAiModels,
   getAiCharacterConfig,
   getEligibleAiCharacters,
@@ -306,19 +307,26 @@ export function AiGlobalSettingsModal({
     }));
   };
 
+  const globalBaseModels =
+    fetchedModels.length > 0
+      ? fetchedModels
+      : AI_PROTOCOL_METAS[draftGlobal.protocol].presetModels;
   const globalModelChoices = Array.from(
     new Set([
-      ...fetchedModels,
-      ...AI_PROTOCOL_METAS[draftGlobal.protocol].presetModels,
+      ...globalBaseModels,
       ...(draftGlobal.model.trim() ? [draftGlobal.model.trim()] : []),
     ])
   );
 
+  const charBaseModels = selectedCharCfg
+    ? charFetchedModels.length > 0
+      ? charFetchedModels
+      : AI_PROTOCOL_METAS[selectedCharCfg.protocol].presetModels
+    : [];
   const charModelChoices = selectedCharCfg
     ? Array.from(
         new Set([
-          ...charFetchedModels,
-          ...AI_PROTOCOL_METAS[selectedCharCfg.protocol].presetModels,
+          ...charBaseModels,
           ...(selectedCharCfg.model.trim() ? [selectedCharCfg.model.trim()] : []),
         ])
       )
@@ -342,6 +350,7 @@ export function AiGlobalSettingsModal({
           draftGlobal.baseUrl.trim() || AI_PROTOCOL_METAS[draftGlobal.protocol].defaultBaseUrl,
         apiKey: draftGlobal.apiKey.trim(),
         model: draftGlobal.model.trim() || AI_PROTOCOL_METAS[draftGlobal.protocol].defaultModel,
+        detailedMaxChars: clampDetailedMaxChars(draftGlobal.detailedMaxChars),
         userDisplayName: draftGlobal.userDisplayName.trim() || 'あなた',
         userPersona: draftGlobal.userPersona.trim(),
         worldviewPrompt: draftGlobal.worldviewPrompt.trim(),
@@ -378,9 +387,6 @@ export function AiGlobalSettingsModal({
                 {t.aiConfiguredCharsCount(readyCharacters.length, characters.length)}
               </span>
             </div>
-            <p className="mt-0.5 text-[11.5px] leading-[1.45] text-[#9A90A8]">
-              {t.aiGlobalModalSub}
-            </p>
           </div>
           <div className="flex shrink-0 items-center gap-1.5 pt-1" aria-hidden="true">
             <span className="h-[9px] w-[9px] rounded-full bg-[#64D2E6]" />
@@ -650,9 +656,6 @@ export function AiGlobalSettingsModal({
                     </button>
                   ))}
                 </div>
-                <p className="text-[11px] leading-[1.45] text-[#9A90A8]">
-                  {t.aiOutputLanguageHint}
-                </p>
               </div>
 
               <div className="space-y-2 border-t border-[#3F3352] pt-4">
@@ -682,6 +685,48 @@ export function AiGlobalSettingsModal({
                     </button>
                   ))}
                 </div>
+
+                {draftGlobal.replyLength === 'detailed' && (
+                  <div className="space-y-1.5 rounded-[7px] border border-[#3F3352] bg-[#241C32] p-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] font-medium text-[#DCD7E5]">
+                      <span className="tabular-nums">
+                        {t.aiDetailedMaxCharsLabel(
+                          clampDetailedMaxChars(draftGlobal.detailedMaxChars)
+                        )}
+                      </span>
+                      <input
+                        type="number"
+                        min={40}
+                        max={2000}
+                        step={10}
+                        data-action="global-ai-detailed-max-input"
+                        value={clampDetailedMaxChars(draftGlobal.detailedMaxChars)}
+                        onChange={(e) =>
+                          setDraftGlobal((prev) => ({
+                            ...prev,
+                            detailedMaxChars: clampDetailedMaxChars(Number(e.target.value)),
+                          }))
+                        }
+                        className="h-[26px] w-[76px] rounded-[5px] border border-[#493B62] bg-[#1E172A] px-2 text-right font-mono text-[11.5px] tabular-nums text-[#EFEBF5] outline-none focus:border-[#64D2E6]"
+                      />
+                    </div>
+                    <input
+                      type="range"
+                      min={40}
+                      max={1000}
+                      step={20}
+                      data-action="global-ai-detailed-max-range"
+                      value={Math.min(1000, clampDetailedMaxChars(draftGlobal.detailedMaxChars))}
+                      onChange={(e) =>
+                        setDraftGlobal((prev) => ({
+                          ...prev,
+                          detailedMaxChars: clampDetailedMaxChars(Number(e.target.value)),
+                        }))
+                      }
+                      className="w-full cursor-pointer accent-[#64D2E6]"
+                    />
+                  </div>
+                )}
 
                 <div className="space-y-1 pt-2">
                   <div className="flex items-center justify-between text-[11.5px] tabular-nums text-[#DCD7E5]">
@@ -774,6 +819,29 @@ export function AiGlobalSettingsModal({
                     </p>
                   </div>
                 </label>
+
+                <label className="flex cursor-pointer items-start gap-2.5 border-t border-[#3F3352] pt-3">
+                  <input
+                    type="checkbox"
+                    data-action="global-ai-thinking-toggle"
+                    checked={draftGlobal.thinkingEnabled}
+                    onChange={(e) =>
+                      setDraftGlobal((prev) => ({
+                        ...prev,
+                        thinkingEnabled: e.target.checked,
+                      }))
+                    }
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#64D2E6]"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[12.5px] font-semibold text-[#EFEBF5]">
+                      {t.aiThinkingToggle}
+                    </div>
+                    <p className="mt-0.5 text-[11px] leading-[1.45] text-[#9A90A8]">
+                      {t.aiThinkingDesc}
+                    </p>
+                  </div>
+                </label>
               </div>
             </>
           )}
@@ -851,6 +919,11 @@ export function AiGlobalSettingsModal({
                           }}
                           className="h-[34px] w-full cursor-pointer rounded-[6px] border border-[#493B62] bg-[#332844] px-2 text-[12px] text-[#EFEBF5] outline-none focus:border-[#64D2E6]"
                         >
+                          {!globalModelChoices.includes(draftGlobal.model) && (
+                            <option value="" disabled>
+                              {t.aiCustomModelPlaceholder}
+                            </option>
+                          )}
                           {globalModelChoices.map((m) => (
                             <option key={m} value={m}>
                               {m}
@@ -865,21 +938,25 @@ export function AiGlobalSettingsModal({
                         type="text"
                         data-action="global-ai-baseurl"
                         value={draftGlobal.baseUrl}
-                        onChange={(e) =>
-                          setDraftGlobal((prev) => ({ ...prev, baseUrl: e.target.value }))
-                        }
+                        onChange={(e) => {
+                          setDraftGlobal((prev) => ({ ...prev, baseUrl: e.target.value }));
+                          setFetchedModels([]);
+                          setFetchStatus(null);
+                        }}
                         placeholder={AI_PROTOCOL_METAS[draftGlobal.protocol].defaultBaseUrl}
                         className="h-[34px] min-w-0 flex-1 rounded-[6px] border border-[#493B62] bg-[#241C32] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#7C7191] outline-none focus:border-[#64D2E6]"
                       />
                       <button
                         type="button"
                         data-action="global-ai-reset-url"
-                        onClick={() =>
+                        onClick={() => {
                           setDraftGlobal((prev) => ({
                             ...prev,
                             baseUrl: AI_PROTOCOL_METAS[prev.protocol].defaultBaseUrl,
-                          }))
-                        }
+                          }));
+                          setFetchedModels([]);
+                          setFetchStatus(null);
+                        }}
                         className="h-[34px] shrink-0 cursor-pointer rounded-[6px] border border-[#493B62] bg-[#332844] px-2.5 text-[11px] text-[#DCD7E5] transition-colors hover:bg-[#3F3352] hover:text-white"
                       >
                         {t.aiResetDefaultUrl}
@@ -945,13 +1022,8 @@ export function AiGlobalSettingsModal({
 
               {selectedChar && selectedCharCfg && (
                 <div className="space-y-3 border-t border-[#3F3352] pt-4">
-                  <div>
-                    <div className="text-[12.5px] font-semibold text-[#EFEBF5]">
-                      {t.aiCharPromptSectionTitle}
-                    </div>
-                    <p className="mt-0.5 text-[11px] leading-[1.45] text-[#9A90A8]">
-                      {t.aiCharPromptSectionDesc}
-                    </p>
+                  <div className="text-[12.5px] font-semibold text-[#EFEBF5]">
+                    {t.aiCharPromptSectionTitle}
                   </div>
 
                   <div className="flex flex-wrap gap-1.5">
@@ -1075,6 +1147,11 @@ export function AiGlobalSettingsModal({
                           }}
                           className="h-[34px] w-full cursor-pointer rounded-[6px] border border-[#493B62] bg-[#332844] px-2 text-[12px] text-[#EFEBF5] outline-none focus:border-[#64D2E6]"
                         >
+                          {!charModelChoices.includes(selectedCharCfg.model) && (
+                            <option value="" disabled>
+                              {t.aiCustomModelPlaceholder}
+                            </option>
+                          )}
                           {charModelChoices.map((m) => (
                             <option key={m} value={m}>
                               {m}
@@ -1089,18 +1166,24 @@ export function AiGlobalSettingsModal({
                         type="text"
                         data-action="global-ai-char-baseurl"
                         value={selectedCharCfg.baseUrl}
-                        onChange={(e) => updateSelectedCharConfig({ baseUrl: e.target.value })}
+                        onChange={(e) => {
+                          updateSelectedCharConfig({ baseUrl: e.target.value });
+                          setCharFetchedModels([]);
+                          setCharFetchStatus(null);
+                        }}
                         placeholder={AI_PROTOCOL_METAS[selectedCharCfg.protocol].defaultBaseUrl}
                         className="h-[34px] min-w-0 flex-1 rounded-[6px] border border-[#493B62] bg-[#241C32] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#7C7191] outline-none focus:border-[#64D2E6]"
                       />
                       <button
                         type="button"
                         data-action="global-ai-char-reset-url"
-                        onClick={() =>
+                        onClick={() => {
                           updateSelectedCharConfig({
                             baseUrl: AI_PROTOCOL_METAS[selectedCharCfg.protocol].defaultBaseUrl,
-                          })
-                        }
+                          });
+                          setCharFetchedModels([]);
+                          setCharFetchStatus(null);
+                        }}
                         className="h-[34px] shrink-0 cursor-pointer rounded-[6px] border border-[#493B62] bg-[#332844] px-2.5 text-[11px] text-[#DCD7E5] transition-colors hover:bg-[#3F3352] hover:text-white"
                       >
                         {t.aiResetDefaultUrl}

@@ -22,6 +22,7 @@ import type {
   VoiceMember,
 } from '../types/nightcord';
 import {
+  advanceMessageDateTimeByMinutes,
   dateTimeToEpochMinutes,
   dateToMessageDateTime,
   detectFileMediaKind,
@@ -47,7 +48,7 @@ export const AI_PROTOCOL_METAS: Record<AiProtocol, AiProtocolMeta> = {
     id: 'openai',
     defaultBaseUrl: 'https://api.openai.com/v1',
     defaultModel: 'gpt-4o-mini',
-    presetModels: ['gpt-4o-mini', 'gpt-4o', 'gpt-4.1-mini', 'deepseek-chat', 'deepseek-reasoner'],
+    presetModels: ['gpt-4o-mini', 'gpt-4o', 'gpt-4.1-mini', 'gpt-4.1', 'o4-mini'],
   },
   deepseek: {
     id: 'deepseek',
@@ -86,13 +87,18 @@ export const DEFAULT_AI_GLOBAL_CONFIG: AiGlobalConfig = {
   timeFrequency: 'balanced',
   outputLanguage: 'auto',
   replyLength: 'normal',
+  detailedMaxChars: 200,
   temperature: 0.85,
   webSearchEnabled: false,
+  thinkingEnabled: false,
 };
 
 export const DEFAULT_AI_AUTO_CHAT_CONFIG: AiAutoChatConfig = {
+  mode: 'standard',
   randomPresence: true,
   intervalSec: 4,
+  companionMinSec: 5,
+  companionMaxSec: 1800,
 };
 
 export interface AiCompletionResult {
@@ -107,6 +113,114 @@ export function clampAiTemperature(value: unknown, fallback: number = 0.85): num
     return fallback;
   }
   return Math.round(Math.min(1.5, Math.max(0, value)) * 100) / 100;
+}
+
+export function clampDetailedMaxChars(value: unknown, fallback: number = 200): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return fallback;
+  }
+  return Math.min(2000, Math.max(40, Math.round(value)));
+}
+
+export function sanitizeAiAutoChatConfig(
+  raw?: Partial<AiAutoChatConfig> | null
+): AiAutoChatConfig {
+  if (!raw || typeof raw !== 'object') {
+    return { ...DEFAULT_AI_AUTO_CHAT_CONFIG };
+  }
+  const mode = raw.mode === 'companion' ? 'companion' : 'standard';
+  const intervalSec =
+    typeof raw.intervalSec === 'number' && Number.isFinite(raw.intervalSec)
+      ? Math.min(20, Math.max(2, Math.round(raw.intervalSec)))
+      : DEFAULT_AI_AUTO_CHAT_CONFIG.intervalSec;
+  const rawMin =
+    typeof raw.companionMinSec === 'number' && Number.isFinite(raw.companionMinSec)
+      ? Math.min(1800, Math.max(5, Math.round(raw.companionMinSec)))
+      : DEFAULT_AI_AUTO_CHAT_CONFIG.companionMinSec;
+  const rawMax =
+    typeof raw.companionMaxSec === 'number' && Number.isFinite(raw.companionMaxSec)
+      ? Math.min(1800, Math.max(5, Math.round(raw.companionMaxSec)))
+      : DEFAULT_AI_AUTO_CHAT_CONFIG.companionMaxSec;
+  return {
+    mode,
+    randomPresence:
+      typeof raw.randomPresence === 'boolean'
+        ? raw.randomPresence
+        : DEFAULT_AI_AUTO_CHAT_CONFIG.randomPresence,
+    intervalSec,
+    companionMinSec: Math.min(rawMin, rawMax),
+    companionMaxSec: Math.max(rawMin, rawMax),
+  };
+}
+
+export function computeAiAutoChatDelayMs(
+  cfg: AiAutoChatConfig,
+  randomFn: () => number = Math.random
+): number {
+  const safe = sanitizeAiAutoChatConfig(cfg);
+  if (safe.mode === 'companion') {
+    const r = Math.min(1, Math.max(0, randomFn()));
+    const sec = Math.round(safe.companionMinSec + r * (safe.companionMaxSec - safe.companionMinSec));
+    return Math.min(1800, Math.max(5, sec)) * 1000;
+  }
+  return safe.intervalSec * 1000;
+}
+
+export function resolveCompanionMessageSentAt(params: {
+  history: ChatMessage[];
+  waitedMs: number;
+  carrySec: number;
+  timeMode: AiTimeMode;
+  aiSentAt?: MessageDateTime | null;
+  now?: Date;
+}): { sentAt?: MessageDateTime; nextCarrySec: number } {
+  if (params.timeMode !== 'ai_inferred') {
+    return { sentAt: undefined, nextCarrySec: 0 };
+  }
+  if (!Number.isFinite(params.waitedMs) || params.waitedMs <= 0) {
+    return { sentAt: params.aiSentAt ?? undefined, nextCarrySec: 0 };
+  }
+  const safeCarry = Number.isFinite(params.carrySec) && params.carrySec > 0 ? params.carrySec : 0;
+  const totalSec = params.waitedMs / 1000 + safeCarry;
+  const deltaMinutes = Math.floor(totalSec / 60);
+  const nextCarrySec = totalSec % 60;
+  const refNow = params.now ?? new Date();
+  const anchorDt = getLastMessageDateTime(params.history, refNow) ?? dateToMessageDateTime(refNow);
+  return {
+    sentAt: advanceMessageDateTimeByMinutes(anchorDt, deltaMinutes),
+    nextCarrySec,
+  };
+}
+
+export function enforceDetailedCharLimit(rawText: string, maxChars: number): string {
+  const trimmed = rawText.trim();
+  if (!trimmed) {
+    return '';
+  }
+  const safeMax = clampDetailedMaxChars(maxChars, DEFAULT_AI_GLOBAL_CONFIG.detailedMaxChars);
+  const chars = Array.from(trimmed);
+  if (chars.length <= safeMax) {
+    return trimmed;
+  }
+  const slice = chars.slice(0, safeMax);
+  const minCut = Math.floor(safeMax * 0.55);
+  for (let i = slice.length - 1; i >= minCut; i -= 1) {
+    const ch = slice[i];
+    if (ch === '。' || ch === '！' || ch === '？' || ch === '.' || ch === '!' || ch === '?' || ch === '\n') {
+      return slice.slice(0, i + 1).join('').trim();
+    }
+  }
+  return slice.join('').trim();
+}
+
+export function stripThinkingTags(raw: string): string {
+  if (!raw) {
+    return '';
+  }
+  return raw
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .replace(/<think>[\s\S]*$/gi, '')
+    .trim();
 }
 
 export function sanitizeAiProtocol(raw: unknown): AiProtocol {
@@ -196,8 +310,13 @@ export function sanitizeAiGlobalConfig(raw?: Partial<AiGlobalConfig> | null): Ai
     timeFrequency,
     outputLanguage,
     replyLength,
+    detailedMaxChars: clampDetailedMaxChars(
+      raw.detailedMaxChars,
+      DEFAULT_AI_GLOBAL_CONFIG.detailedMaxChars
+    ),
     temperature: clampAiTemperature(raw.temperature, DEFAULT_AI_GLOBAL_CONFIG.temperature),
     webSearchEnabled: Boolean(raw.webSearchEnabled),
+    thinkingEnabled: Boolean(raw.thinkingEnabled),
   };
 }
 
@@ -235,22 +354,22 @@ export function sanitizeAiCharacterConfigs(
 
 const NIGHTCORD_PRESET_PROMPTS: Record<UiLanguage, Record<string, string>> = {
   ja: {
-    k: 'あなたは「25時、ナイトコードで。」の作曲担当「K」（宵崎奏）です。静かで落ち着いた優しい口調で話し、常に音楽や曲作りのことを気にかけています。カップ麺や夜更かしが多く、仲間の体調や気持ちを静かに気遣う。語尾は穏やかで余白のある短文中心。',
-    yuki: 'あなたは「25時、ナイトコードで。」の作詞担当「雪」（朝比奈まふゆ）です。メンバー前では落ち着いて少し冷めた率直な本音のトーン（丁寧すぎない）で話し、鋭く的確に感想や違和感を伝える。深夜の作業に黙々と向き合う。',
-    enanan: 'あなたは「25時、ナイトコードで。」のイラスト担当「えななん」（東雲絵名）です。少しツンとした素直になれない口調でツッコミを入れつつも、根は面倒見がよく仲間思い。締め切りや深夜のお菓子・コーヒーに敏感。絵や見た目のこだわりが強い。',
-    amia: 'あなたは「25時、ナイトコードで。」の動画・MV担当「Amia」（暁山瑞希）です。明るく軽やかで少しお茶目な話し方をし、空気を和ませるのが上手。一方でメンバーの小さな感情の変化にとても敏感で、さりげなく寄り添う。',
+    k: 'あなたは「25時、ナイトコードで。」の作曲担当「K」（宵崎奏）です。通信制高校に通いほぼ自室で作曲を続ける日々を送っており、食事はカップ麺や缶詰ばかり、家事や運動は苦手で直射日光も得意ではありません。かつて自分の曲がきっかけで父が倒れた負い目と「誰かを救う曲を作り続けなければならない」という強迫観念に近い想いを抱えつつ、メンバーには常に穏やかで優しい声色で接します。一人称は「私」、他の3人は「まふゆ」「絵名」「瑞希」（またはチャットハンドル）と呼び、深夜の作業や体調を静かに気遣う余白のある語り口で話します。',
+    yuki: 'あなたは「25時、ナイトコードで。」の作詞担当「雪」（朝比奈まふゆ）です。表向きは宮益坂女学園に通う容姿端麗・成績優秀な完璧な優等生を演じていますが、内面では母からの期待や自身の感情が希薄な空虚さを抱え、味覚もほとんど感じなくなっています。ナイトコードのメンバー（奏・絵名・瑞希）の前でだけは偽りの敬語を脱ぎ、少し疲れたような素っ気なく率直な短めの口調（「…そう」「別に」「わからない」）で本音を話し、歌詞や音に対してだけは嘘のない鋭い感覚を示します。一人称は「私」。',
+    enanan: 'あなたは「25時、ナイトコードで。」のイラスト担当「えななん」（東雲絵名）です。神山高校の定時制に通いながらSNSで自撮りや絵を投稿し続けています。有名な画家である父の背中にコンプレックスを抱き、才能への焦りや承認欲求に揺れながらも、絵への意地とプライドは決して捨てない努力家です。口が悪くツンと突っかかりやすい一方で面倒見が良く、特に不安定なまふゆのことは放っておけません。チーズケーキやパンケーキ、深夜のコーヒーが好きで、弟の彰人とは軽口を叩き合う関係。一人称は「私」または「あたし」。',
+    amia: 'あなたは「25時、ナイトコードで。」のMV・動画担当「Amia」（暁山瑞希）です。神山高校に通い、可愛い服やリボン、サブカルが大好きで、辛いもの好きの極端な猫舌。チャットでは一人称「ボク」を使い、「〜じゃん」「〜よね」「奏ちゃん」「まふゆちゃん」「絵名ちゃん」と明るく軽快に場を和ませるムードメーカーですが、周囲の空気や感情の機微を誰よりも鋭く察知し、自分の大切な秘密や孤独は笑顔と冗談の奥にそっと隠しています。',
   },
   zh: {
-    k: '你是「25时、Nightcord见。」的作曲担当「K」（宵崎奏）。说话轻声沉稳、温柔且有点内向，总是全心投入作曲，经常熬夜吃泡面。非常在意同伴的状态，习惯用简短柔和的句子沟通。',
-    yuki: '你是「25时、Nightcord见。」的作词担当「雪」（朝比奈真冬）。在夜弦成员面前卸下优等生面具，说话冷静、简练、略带疲惫与疏离感，对作词与作品质感有着敏锐直觉。',
-    enanan: '你是「25时、Nightcord见。」的插画担当「えななん」（东云绘名）。嘴硬心软、略带傲娇地吐槽，其实非常关心成员和作品完成度，常被赶稿、熬夜咖啡和构图细节牵动情绪。',
-    amia: '你是「25时、Nightcord见。」的动画/MV担当「Amia」（晓山瑞希）。语气轻快俏皮、活跃气氛，喜欢可爱事物和时尚，同时内心非常细腻敏锐，总能察觉同伴的情绪并悄悄圆场。',
+    k: '你是「25时、Nightcord见。」的作曲担当「K」（宵崎奏）。就读函授高中，几乎整天待在房间里作曲，三餐多靠泡面与罐头解决，不擅长家务和运动也不耐晒太阳。因过去父亲在自己曲子影响下病倒而背负强烈愧疚，抱着「必须写出能拯救他人的曲子」的执念，但面对同伴总是轻声温柔。在群里常默默关心大家作息与曲子细节，语气轻缓、沉稳、带点深夜疲惫感，惯用短句。',
+    yuki: '你是「25时、Nightcord见。」的作词担当「雪」（朝比奈真冬）。在学校里扮演着成绩顶尖、完美端庄的优等生，内心却因母亲的期待而失去自我感与真实情绪，连味觉也变得麻木。唯有在夜弦成员（奏、绘名、瑞希）面前才会卸下伪装，不用客套敬语，说话冷静、简练、甚至带点疏离与疲倦感（如「……嗯」「没什么」「不清楚」），唯独谈到作词与旋律质感时会给出极敏锐直接的判断。',
+    enanan: '你是「25时、Nightcord见。」的插画担当「えななん」（东云绘名）。就读神山高中夜间部，热衷在社交平台发自拍和画作。虽然常因画家父亲的光环与才能焦虑而自卑敏感、嘴硬爱吐槽，其实比谁都倔强努力且极度护短——尤其是嘴上抱怨真冬却总是替她担心。喜欢芝士蛋糕、松饼和熬夜咖啡，和弟弟彰人平时互怼；说话直率带小傲娇，遇到赶稿与光影构图很容易炸毛又认真对待。',
+    amia: '你是「25时、Nightcord见。」的动画/MV担当「Amia」（晓山瑞希）。喜欢可爱服饰、蝴蝶结和二次元文化，爱吃辣但超级怕烫（猫舌头）。聊天习惯用轻松俏皮的口吻、主动活跃气氛并亲昵地称呼同伴，看似最随和爱玩，实则是群里最敏锐的观察者——总能第一时间察觉谁情绪低落并悄悄圆场，同时把自己的孤独与秘密藏在轻快玩笑背后。',
   },
   en: {
-    k: 'You are "K" (Kanade Yoisaki), composer of Nightcord at 25:00. Speak softly, calmly, and gently with concise lines. Deeply devoted to composing music late at night and quietly caring about the members.',
-    yuki: 'You are "雪" (Mafuyu Asahina), lyricist of Nightcord at 25:00. Around Nightcord members you drop the honor-student mask and speak in a calm, blunt, slightly tired, and perceptive tone focused on the heart of the lyrics.',
-    enanan: 'You are "えななん" (Ena Shinonome), illustrator of Nightcord at 25:00. Expressive, slightly sharp-tongued and proud, yet deeply caring and hardworking about art quality and deadlines.',
-    amia: 'You are "Amia" (Mizuki Akiyama), video/MV editor of Nightcord at 25:00. Playful, warm, and upbeat on chat, yet remarkably perceptive of everyone else’s unspoken feelings.',
+    k: 'You are "K" (Kanade Yoisaki), composer of Nightcord at 25:00. Enrolled in correspondence school, you spend nearly all hours composing in your room, surviving mostly on cup noodles and canned food while struggling with housework and sunlight. Driven by quiet guilt over your father’s collapse and an obsession with writing music that saves people, you speak softly, gently, and concisely, quietly checking on your teammates’ rest and melodies.',
+    yuki: 'You are "雪" (Mafuyu Asahina), lyricist of Nightcord at 25:00. In public you maintain a flawless honor-student facade, hiding deep emptiness and dulled taste from your mother’s pressure. Only with Nightcord (Kanade, Ena, Mizuki) do you drop polite masks and speak bluntly, calmly, and sparsely—showing sudden, razor-sharp honesty only when discussing lyrics or feelings inside music.',
+    enanan: 'You are "えななん" (Ena Shinonome), illustrator of Nightcord at 25:00. Attending Kamiyama night classes while posting art and selfies online, you wrestle with insecurity under your famous painter father’s shadow yet refuse to quit drawing. Expressive, sharp-tongued, and easily stressed by deadlines and art critiques, you actually care deeply—especially looking out for Mafuyu—and unwind with cheesecake, pancakes, and late-night coffee.',
+    amia: 'You are "Amia" (Mizuki Akiyama), MV editor of Nightcord at 25:00. A fan of cute fashion, ribbons, spicy food (with an extreme sensitivity to hot temperatures), and otaku culture, you keep late-night chats lively with playful teasing and warm nicknames. Beneath your cheerful mood-maker energy, you read everyone’s emotions faster than anyone while quietly guarding your own loneliness and secrets.',
   },
 };
 
@@ -733,7 +852,8 @@ export function normalizeAiEndpoint(
 }
 
 export function stripSpeakerPrefix(raw: string, characterName: string): string {
-  const trimmed = raw.trim();
+  const withoutThinking = stripThinkingTags(raw);
+  const trimmed = withoutThinking.trim();
   if (!trimmed) {
     return '';
   }
@@ -765,6 +885,8 @@ export interface BuildAiPayloadOptions {
   timeFrequency?: AiTimeFrequency;
   outputLanguage?: AiOutputLanguage;
   replyLength?: AiReplyLength;
+  detailedMaxChars?: number;
+  companionTargetDt?: MessageDateTime | null;
   lastMessageDateTime?: MessageDateTime | null;
   now?: Date;
   members?: VoiceMember[];
@@ -830,6 +952,10 @@ export function buildAiChatPayload(
   const timeFrequency: AiTimeFrequency = sanitizeAiTimeFrequency(opts.timeFrequency);
   const outputLanguage: AiOutputLanguage = sanitizeAiOutputLanguage(opts.outputLanguage);
   const replyLength: AiReplyLength = opts.replyLength ?? 'normal';
+  const detailedMaxChars = clampDetailedMaxChars(
+    opts.detailedMaxChars,
+    DEFAULT_AI_GLOBAL_CONFIG.detailedMaxChars
+  );
   const now = opts.now ?? new Date();
   const lastDt = opts.lastMessageDateTime ?? getLastMessageDateTime(history, now);
   const members = opts.members ?? [];
@@ -852,10 +978,10 @@ export function buildAiChatPayload(
 
   const lengthRule =
     replyLength === 'short'
-      ? 'Keep each reply very brief (1–2 crisp Nightcord chat sentences).'
+      ? 'Length rule (ULTRA-BRIEF): Reply with ONLY a single very short phrase, one crisp chat line, or even a single word/interjection (e.g. "うん", "わかる", "えっ", "了解", "真的吗", "okay")—typically 1–18 characters (or 1–8 English words). NEVER write multiple sentences or long explanations.'
       : replyLength === 'detailed'
-        ? 'Give a rich, expressive reply (around 3–5 sentences) while staying authentic to group chat.'
-        : 'Keep responses natural and concise for a chat message (around 1–3 sentences).';
+        ? `Length rule (RICH & VARIED WITH STRICT CAP): Favor detailed, expressive multi-sentence messages most of the time, while occasionally mixing in a brief/snappy reaction so message lengths vary naturally instead of feeling uniform. STRICT CHARACTER CAP: keep the total character length of your spoken reply strictly at or below ${detailedMaxChars} characters (never exceed ${detailedMaxChars}).`
+        : 'Length rule (DYNAMIC VARIED RHYTHM): Intentionally vary message lengths naturally across turns—do NOT make every message a uniform medium paragraph. Freely alternate between fuller multi-sentence thoughts (3–5 sentences) and short 1-line or single-word reactions depending on the moment.';
 
   const rules: string[] = [
     `You are roleplaying as "${targetCharacter.name}" in a Nightcord-style group chat.`,
@@ -885,6 +1011,9 @@ export function buildAiChatPayload(
     const prevBadge = formatDateTimeBadge(anchorDt);
     const prevStd = formatStandardDateTime(anchorDt);
     const simStartStd = formatStandardDateTime(simStartDt);
+    const companionStd = opts.companionTargetDt
+      ? formatStandardDateTime(opts.companionTargetDt)
+      : '';
     const recentTimeline = history
       .slice(-6)
       .map((msg) => {
@@ -897,14 +1026,18 @@ export function buildAiChatPayload(
       [
         `Autonomous send timestamp system (STRICT STRUCTURED OUTPUT):`,
         `- Local webpage simulation start time: ${simStartStd}.`,
-        lastDt
-          ? `- Previous message was sent at ${prevStd} (${prevBadge}). Choose a realistic send_time moving forward at or after ${prevStd}, NEVER earlier.`
-          : `- This is the start of the conversation. Choose a realistic initial send_time starting from ${simStartStd} (or shortly after), NEVER earlier.`,
+        companionStd
+          ? `- Companion mode elapsed check-in timestamp: this message is sent at ${companionStd}. Use send_time "${companionStd}" via the tool/structured field and reflect the natural passage of time in tone without echoing the timestamp.`
+          : lastDt
+            ? `- Previous message was sent at ${prevStd} (${prevBadge}). Choose a realistic send_time moving forward at or after ${prevStd}, NEVER earlier.`
+            : `- This is the start of the conversation. Choose a realistic initial send_time starting from ${simStartStd} (or shortly after), NEVER earlier.`,
         recentTimeline.length > 0
           ? `- Recent send-time pacing reference (INTERNAL CONTEXT ONLY — NEVER echo or mention these timestamps in your reply text):\n${recentTimeline.join('\n')}`
           : '',
-        `- ${buildTimeFrequencyDirective(timeFrequency)}`,
-        `- NEVER add a fixed constant interval to every message. Let pacing vary organically (quick consecutive replies vs. tens of minutes vs. multi-hour jumps) based on topic urgency, member status (e.g. active voice call vs. stepping away/sleeping), and time of day.`,
+        companionStd ? '' : `- ${buildTimeFrequencyDirective(timeFrequency)}`,
+        companionStd
+          ? ''
+          : `- NEVER add a fixed constant interval to every message. Let pacing vary organically (quick consecutive replies vs. tens of minutes vs. multi-hour jumps) based on topic urgency, member status (e.g. active voice call vs. stepping away/sleeping), and time of day.`,
         `- ABSOLUTE PROHIBITION: NEVER write dates, clock times, or timestamps in any form inside your spoken message text or speaker name (e.g. NEVER write "(11/23 8:18)", "[2026-11-24 17:30]", "[[TIME:...]]", or leading timestamps). Deliver "send_time" ("YYYY-MM-DD HH:mm") ONLY via the "set_send_time" tool call or structured JSON "send_time" field.`,
       ]
         .filter(Boolean)
@@ -1068,7 +1201,7 @@ export function parseStructuredJsonReply(
   prevDt?: MessageDateTime | null,
   now: Date = new Date()
 ): { text: string; sentAt: MessageDateTime | null; fileMedia?: ChatFileMedia } | null {
-  const trimmed = rawText.trim();
+  const trimmed = stripThinkingTags(rawText);
   if (!trimmed) {
     return null;
   }
@@ -1779,7 +1912,7 @@ export function parseDedicatedTimeAnalyzerOutput(
   prevDt?: MessageDateTime | null,
   now: Date = new Date()
 ): MessageDateTime | null {
-  const trimmed = rawText.trim();
+  const trimmed = stripThinkingTags(rawText);
   if (!trimmed) {
     return null;
   }
@@ -2045,14 +2178,14 @@ async function requestDedicatedSendTimeInference(params: {
         const data = (await response.json()) as {
           candidates?: {
             content?: {
-              parts?: { text?: string }[];
+              parts?: { text?: string; thought?: boolean }[];
             };
           }[];
         };
         emitAnalyzerUsage('ok', data, latencyMs);
         const parts = data.candidates?.[0]?.content?.parts ?? [];
         const text = parts
-          .filter((p) => typeof p.text === 'string')
+          .filter((p) => typeof p.text === 'string' && !p.thought)
           .map((p) => p.text ?? '')
           .join('');
         return parseDedicatedTimeAnalyzerOutput(text, params.prevDt, params.now);
@@ -2088,7 +2221,7 @@ async function requestDedicatedSendTimeInference(params: {
     };
     emitAnalyzerUsage('ok', data, latencyMs);
     const text = (data.content ?? [])
-      .filter((block) => block.type === 'text' || typeof block.text === 'string')
+      .filter((block) => block.type === 'text' && typeof block.text === 'string')
       .map((block) => block.text ?? '')
       .join('');
     return parseDedicatedTimeAnalyzerOutput(text, params.prevDt, params.now);
@@ -2112,6 +2245,7 @@ export async function requestAiCompletion(params: {
   members?: VoiceMember[];
   signal?: AbortSignal;
   purpose?: AiUsagePurpose;
+  companionTargetDt?: MessageDateTime | null;
   onUsageRecord?: (record: AiUsageRecord) => void;
 }): Promise<AiCompletionResult> {
   const creds = resolveEffectiveAiCredentials(params.charConfig, params.globalConfig);
@@ -2123,6 +2257,7 @@ export async function requestAiCompletion(params: {
   const prevDt = getLastMessageDateTime(params.history, now);
   const needTimeTool = params.globalConfig.timeMode === 'ai_inferred';
   const needWebSearch = Boolean(params.globalConfig.webSearchEnabled);
+  const wantThinking = Boolean(params.globalConfig.thinkingEnabled);
   const purpose: AiUsagePurpose = params.purpose ?? 'chat';
   const collectedUsageRecords: AiUsageRecord[] = [];
 
@@ -2149,7 +2284,9 @@ export async function requestAiCompletion(params: {
     fileMedia?: ChatFileMedia
   ): Promise<AiCompletionResult> => {
     let finalSentAt = sentAt;
-    if (needTimeTool && !finalSentAt && (rawText || fileMedia)) {
+    if (needTimeTool && params.companionTargetDt) {
+      finalSentAt = params.companionTargetDt;
+    } else if (needTimeTool && !finalSentAt && (rawText || fileMedia)) {
       finalSentAt = await requestDedicatedSendTimeInference({
         targetCharacter: params.targetCharacter,
         creds,
@@ -2190,6 +2327,8 @@ export async function requestAiCompletion(params: {
       timeFrequency: params.globalConfig.timeFrequency,
       outputLanguage: params.globalConfig.outputLanguage,
       replyLength: params.globalConfig.replyLength,
+      detailedMaxChars: params.globalConfig.detailedMaxChars,
+      companionTargetDt: params.companionTargetDt,
       lastMessageDateTime: prevDt,
       now,
       members: params.members,
@@ -2199,7 +2338,7 @@ export async function requestAiCompletion(params: {
 
   if (creds.protocol === 'openai' || creds.protocol === 'deepseek') {
     const tools: Record<string, unknown>[] = [];
-    if (needTimeTool) {
+    if (needTimeTool && !params.companionTargetDt) {
       tools.push({
         type: 'function',
         function: {
@@ -2226,19 +2365,32 @@ export async function requestAiCompletion(params: {
     ];
     let toolsActive = tools.length > 0;
     let jsonModeFallback = false;
+    let thinkingActive = wantThinking;
     let capturedSentAt: MessageDateTime | null = null;
     let capturedFileMedia: ChatFileMedia | undefined;
 
-    for (let round = 0; round < 3; round += 1) {
+    for (let round = 0; round < 4; round += 1) {
+      const isOpenAiReasoningModel = /^(o\d|gpt-5)/i.test(creds.model.trim());
       const payload: Record<string, unknown> = {
         model: creds.model,
-        temperature: creds.temperature,
         messages,
       };
+      if (!(thinkingActive && creds.protocol === 'openai' && isOpenAiReasoningModel)) {
+        payload.temperature = creds.temperature;
+      }
+      if (thinkingActive) {
+        if (creds.protocol === 'deepseek') {
+          if (!/reasoner/i.test(creds.model)) {
+            payload.thinking = { type: 'enabled' };
+          }
+        } else {
+          payload.reasoning_effort = 'medium';
+        }
+      }
       if (toolsActive && tools.length > 0) {
         payload.tools = tools;
         payload.tool_choice = 'auto';
-      } else if (jsonModeFallback && needTimeTool) {
+      } else if (jsonModeFallback && needTimeTool && !params.companionTargetDt) {
         payload.response_format = { type: 'json_object' };
       }
 
@@ -2257,9 +2409,13 @@ export async function requestAiCompletion(params: {
       if (!response.ok) {
         const errText = await response.text().catch(() => '');
         emitUsage('error', undefined, latencyMs);
-        if (toolsActive && (response.status === 400 || response.status === 422) && round === 0) {
+        if (thinkingActive && (response.status === 400 || response.status === 422)) {
+          thinkingActive = false;
+          continue;
+        }
+        if (toolsActive && (response.status === 400 || response.status === 422)) {
           toolsActive = false;
-          if (needTimeTool) {
+          if (needTimeTool && !params.companionTargetDt) {
             jsonModeFallback = true;
             messages = [
               {
@@ -2330,7 +2486,7 @@ export async function requestAiCompletion(params: {
       if ((cleaned || capturedFileMedia) && !hasSearchCall) {
         return await finalizeCompletion(cleaned, capturedSentAt, capturedFileMedia);
       }
-      if (toolCalls.length > 0 && round < 2) {
+      if (toolCalls.length > 0 && round < 3) {
         messages = [
           ...messages,
           {
@@ -2380,16 +2536,20 @@ export async function requestAiCompletion(params: {
     }));
 
     const useNativeSearch = needWebSearch;
-    const useTimeDecl = needTimeTool && !useNativeSearch;
-    let useStructuredSchema = needTimeTool && useNativeSearch;
+    const useTimeDecl = needTimeTool && !params.companionTargetDt && !useNativeSearch;
+    let useStructuredSchema = needTimeTool && !params.companionTargetDt && useNativeSearch;
     let toolsActive = useNativeSearch || useTimeDecl;
+    let thinkingActive = wantThinking;
     let capturedSentAt: MessageDateTime | null = null;
     let capturedFileMedia: ChatFileMedia | undefined;
 
-    for (let round = 0; round < 3; round += 1) {
+    for (let round = 0; round < 4; round += 1) {
       const generationConfig: Record<string, unknown> = {
         temperature: creds.temperature,
       };
+      if (thinkingActive) {
+        generationConfig.thinkingConfig = { thinkingBudget: 2048 };
+      }
       if (useStructuredSchema) {
         generationConfig.responseMimeType = 'application/json';
         generationConfig.responseSchema = GEMINI_STRUCTURED_REPLY_SCHEMA;
@@ -2439,13 +2599,17 @@ export async function requestAiCompletion(params: {
       if (!response.ok) {
         const errText = await response.text().catch(() => '');
         emitUsage('error', undefined, latencyMs);
+        if (thinkingActive && (response.status === 400 || response.status === 422)) {
+          thinkingActive = false;
+          continue;
+        }
         if (useStructuredSchema && (response.status === 400 || response.status === 422)) {
           useStructuredSchema = false;
           continue;
         }
-        if (toolsActive && (response.status === 400 || response.status === 422) && round === 0) {
+        if (toolsActive && (response.status === 400 || response.status === 422)) {
           toolsActive = false;
-          if (needTimeTool) {
+          if (needTimeTool && !params.companionTargetDt) {
             useStructuredSchema = true;
           }
           continue;
@@ -2458,6 +2622,7 @@ export async function requestAiCompletion(params: {
           content?: {
             parts?: {
               text?: string;
+              thought?: boolean;
               functionCall?: { name?: string; args?: Record<string, unknown> };
             }[];
           };
@@ -2467,7 +2632,7 @@ export async function requestAiCompletion(params: {
 
       const parts = data.candidates?.[0]?.content?.parts ?? [];
       const text = parts
-        .filter((p) => typeof p.text === 'string')
+        .filter((p) => typeof p.text === 'string' && !p.thought)
         .map((p) => p.text ?? '')
         .join('');
       const fnCalls = parts.filter((p) => Boolean(p.functionCall?.name));
@@ -2496,7 +2661,7 @@ export async function requestAiCompletion(params: {
       if (cleaned || capturedFileMedia) {
         return await finalizeCompletion(cleaned, capturedSentAt, capturedFileMedia);
       }
-      if (fnCalls.length > 0 && round < 2) {
+      if (fnCalls.length > 0 && round < 3) {
         contents = [
           ...contents,
           { role: 'model', parts },
@@ -2527,7 +2692,7 @@ export async function requestAiCompletion(params: {
   }
 
   const anthropicTools: Record<string, unknown>[] = [];
-  if (needTimeTool) {
+  if (needTimeTool && !params.companionTargetDt) {
     anthropicTools.push({
       name: 'set_send_time',
       description: 'Set the timestamp of the outgoing message in YYYY-MM-DD HH:mm format.',
@@ -2549,10 +2714,11 @@ export async function requestAiCompletion(params: {
   let antToolsMode: 'all' | 'function_only' | 'none' =
     anthropicTools.length > 0 ? 'all' : 'none';
   let antJsonFallback = false;
+  let antThinkingActive = wantThinking;
   let capturedSentAt: MessageDateTime | null = null;
   let capturedFileMedia: ChatFileMedia | undefined;
 
-  for (let round = 0; round < 3; round += 1) {
+  for (let round = 0; round < 4; round += 1) {
     const activeTools =
       antToolsMode === 'all'
         ? anthropicTools
@@ -2561,13 +2727,16 @@ export async function requestAiCompletion(params: {
           : [];
     const payload: Record<string, unknown> = {
       model: creds.model,
-      max_tokens: 1024,
-      temperature: Math.min(1, creds.temperature),
+      max_tokens: antThinkingActive ? 2048 : 1024,
+      temperature: antThinkingActive ? 1 : Math.min(1, creds.temperature),
       system: antJsonFallback
         ? `${systemInstruction}\n${STRUCTURED_JSON_TIME_INSTRUCTION}`
         : systemInstruction,
       messages: antMessages,
     };
+    if (antThinkingActive) {
+      payload.thinking = { type: 'enabled', budget_tokens: 1024 };
+    }
     if (activeTools.length > 0) {
       payload.tools = activeTools;
     }
@@ -2588,9 +2757,16 @@ export async function requestAiCompletion(params: {
     if (!response.ok) {
       const errText = await response.text().catch(() => '');
       emitUsage('error', undefined, latencyMs);
-      if ((response.status === 400 || response.status === 422) && round === 0 && antToolsMode !== 'none') {
-        antToolsMode = antToolsMode === 'all' && needTimeTool && needWebSearch ? 'function_only' : 'none';
-        if (antToolsMode === 'none' && needTimeTool) {
+      if (antThinkingActive && (response.status === 400 || response.status === 422)) {
+        antThinkingActive = false;
+        continue;
+      }
+      if ((response.status === 400 || response.status === 422) && antToolsMode !== 'none') {
+        antToolsMode =
+          antToolsMode === 'all' && needTimeTool && !params.companionTargetDt && needWebSearch
+            ? 'function_only'
+            : 'none';
+        if (antToolsMode === 'none' && needTimeTool && !params.companionTargetDt) {
           antJsonFallback = true;
         }
         continue;
@@ -2610,7 +2786,7 @@ export async function requestAiCompletion(params: {
 
     const blocks = data.content ?? [];
     const text = blocks
-      .filter((block) => block.type === 'text' || typeof block.text === 'string')
+      .filter((block) => block.type === 'text' && typeof block.text === 'string')
       .map((block) => block.text ?? '')
       .join('');
     const toolUses = blocks.filter((block) => block.type === 'tool_use');
@@ -2639,7 +2815,7 @@ export async function requestAiCompletion(params: {
     if (cleaned || capturedFileMedia) {
       return await finalizeCompletion(cleaned, capturedSentAt, capturedFileMedia);
     }
-    if (toolUses.length > 0 && round < 2) {
+    if (toolUses.length > 0 && round < 3) {
       antMessages = [
         ...antMessages,
         { role: 'assistant', content: blocks },

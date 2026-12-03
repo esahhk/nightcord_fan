@@ -153,12 +153,10 @@ export function CharacterAiModal({
     }
   };
 
+  const baseModels =
+    fetchedModels.length > 0 ? fetchedModels : AI_PROTOCOL_METAS[protocol].presetModels;
   const modelChoices = Array.from(
-    new Set([
-      ...fetchedModels,
-      ...AI_PROTOCOL_METAS[protocol].presetModels,
-      ...(model.trim() ? [model.trim()] : []),
-    ])
+    new Set([...baseModels, ...(model.trim() ? [model.trim()] : [])])
   );
 
   const effectiveTemp = clampAiTemperature(temperature ?? globalConfig.temperature, 0.85);
@@ -259,7 +257,11 @@ export function CharacterAiModal({
               <button
                 type="button"
                 data-action="char-ai-reset-url"
-                onClick={() => setBaseUrl(AI_PROTOCOL_METAS[protocol].defaultBaseUrl)}
+                onClick={() => {
+                  setBaseUrl(AI_PROTOCOL_METAS[protocol].defaultBaseUrl);
+                  setFetchedModels([]);
+                  setFetchStatus(null);
+                }}
                 className="cursor-pointer text-[11px] text-[#64D2E6] hover:underline"
               >
                 {t.aiResetDefaultUrl}
@@ -269,11 +271,14 @@ export function CharacterAiModal({
               type="text"
               data-action="char-ai-baseurl"
               value={baseUrl}
-              onChange={(e) => setBaseUrl(e.target.value)}
+              onChange={(e) => {
+                setBaseUrl(e.target.value);
+                setFetchedModels([]);
+                setFetchStatus(null);
+              }}
               placeholder={AI_PROTOCOL_METAS[protocol].defaultBaseUrl}
               className="h-[36px] w-full rounded-[6px] border border-[#493B62] bg-[#241C32] px-3 text-[12.5px] text-[#EFEBF5] placeholder-[#7C7191] outline-none focus:border-[#64D2E6]"
             />
-            <p className="text-[11px] leading-[1.45] text-[#9A90A8]">{t.aiBaseUrlHint}</p>
           </div>
 
           <div className="space-y-1.5 border-t border-[#3F3352] pt-3.5">
@@ -306,7 +311,6 @@ export function CharacterAiModal({
                 {showKey ? '🙈' : '👁'}
               </button>
             </div>
-            <p className="text-[11px] leading-[1.45] text-[#9A90A8]">{t.aiLocalOnlyNote}</p>
           </div>
 
           <div className="space-y-2 border-t border-[#3F3352] pt-3.5">
@@ -345,6 +349,11 @@ export function CharacterAiModal({
               }}
               className="h-[36px] w-full cursor-pointer rounded-[6px] border border-[#493B62] bg-[#332844] px-2.5 text-[12.5px] text-[#EFEBF5] outline-none focus:border-[#64D2E6]"
             >
+              {!modelChoices.includes(model) && (
+                <option value="" disabled>
+                  {t.aiCustomModelPlaceholder}
+                </option>
+              )}
               {modelChoices.map((m) => (
                 <option key={m} value={m}>
                   {m}

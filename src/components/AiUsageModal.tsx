@@ -205,14 +205,11 @@ export function AiUsageModal({
         onClick={(e) => e.stopPropagation()}
         className="nc-modal-enter flex max-h-[85dvh] w-full max-w-[680px] flex-col overflow-hidden rounded-[12px] border border-[#524468] bg-[#2E243D] shadow-[0_24px_60px_rgba(0,0,0,0.68)] sm:max-h-[90dvh]"
       >
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#241C30] bg-[#211A2C] px-4 py-3 sm:px-5 sm:py-3.5">
-          <div className="min-w-0 flex-1">
-            <h2 className="text-[15px] font-bold text-[#EFEBF5]">{t.aiUsageModalTitle}</h2>
-            <p className="mt-1 text-[11.5px] leading-[1.45] text-[#9A90A8]">
-              {t.aiUsageModalSub}
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-1.5 pt-1" aria-hidden="true">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#241C30] bg-[#211A2C] px-4 py-3 sm:px-5 sm:py-3.5">
+          <h2 className="min-w-0 truncate text-[15px] font-bold text-[#EFEBF5]">
+            {t.aiUsageModalTitle}
+          </h2>
+          <div className="flex shrink-0 items-center gap-1.5" aria-hidden="true">
             <span className="h-[9px] w-[9px] rounded-full bg-[#64D2E6]" />
             <span className="h-[9px] w-[9px] rounded-full bg-[#F6CE71]" />
             <span className="h-[9px] w-[9px] rounded-full bg-[#EB7F97]" />
@@ -220,10 +217,6 @@ export function AiUsageModal({
         </div>
 
         <div className="nc-scroll min-h-0 flex-1 space-y-4 p-4 sm:p-5">
-          <p className="border-l-2 border-[#64D2E6]/65 bg-[#241C32] px-3 py-2 text-[11.5px] leading-[1.5] text-[#C5BBD6]">
-            {t.aiUsageCostNotice}
-          </p>
-
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {renderSummaryBlock(
               t.aiUsageSessionTitle,

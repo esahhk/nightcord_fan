@@ -142,8 +142,6 @@ export function PlaybackSetupModal({
         </div>
 
         <div className="nc-scroll flex flex-col gap-4 p-4">
-          <p className="text-[12.5px] leading-[1.55] text-[#C2B8D3]">{t.playbackModalSub}</p>
-
           {!hasMessages && statusEvents.length === 0 ? (
             <div className="rounded-[8px] border border-[#524468] bg-[#362B47] px-3.5 py-3 text-[12.5px] text-[#FFD5DF]">
               {t.playbackNoMessages}

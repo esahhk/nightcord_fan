@@ -39,21 +39,21 @@
      - **双版本开箱即用源码**：提供 **React + Tailwind (`.tsx`)** 组件模板 `NightcordTemplate.tsx` 与零依赖 **单文件 HTML (`.html`)** 模板 `nightcord-ui-template.html`，支持一键复制源码与直接下载文件。
 
 4. **纯静态直连 AI 对话模式（`#ai` / `?view=ai` / `/ai`）**
-   - 在左上角 `25時、ナイトコードで。▾` 下拉菜单中点击 **「AI 对话模式」** 即可进入独立 AI 群聊工作区，首次进入提供 5 步专属指引，后续也可随时在同下拉菜单点击 **「AI 新手引导」** 重看。
-   - **纯前端直连与隐私**：无需后端或代理，支持 OpenAI / DeepSeek 兼容、Google Gemini、Anthropic Claude 接口，API Key、Base URL 与角色设定均保存在浏览器本地 `localStorage`。
+   - 在左上角 `25時、ナイトコードで。▾` 下拉菜单中点击 **「AI 对话模式」** 即可进入独立 AI 群聊工作区，首次进入提供 5 步专属指引，后续也可随时在同下拉菜单点击 **「AI 新手引导」** 重看；下拉菜单还聚合了 **AI 全局设置 / API 用量监测 / 会话复制到主页面 / 返回主页面**。
+   - **纯前端直连与隐私**：无需后端或代理，支持 OpenAI / DeepSeek 兼容、Google Gemini、Anthropic Claude 接口，获取模型列表严格按当前端点真实返回展示，API Key、Base URL 与角色设定均保存在浏览器本地 `localStorage`。
    - **右上角三色圆点与成员设置**：
-     - **蓝色圆点（AI 全局设置）**：采用三栏分页（我的档案 / 对话行为 / API 与模型），可配置「我的昵称与人设」、全局共享 API 与模型、输出语言开关（`自动` / `简体中文` / `繁體中文` / `English` / `日本語`）、联网搜索开关、角色随机接话概率、**聊天时间模式**（含「AI 自主决定时间」与可选的独立时间分析补全），以及五档 **聊天频率倾向**（`高频` / `偏高频` / `均衡` / `偏低频` / `低频`）。
-     - **黄色圆点（群聊互动 / 随机发言）**：开启后多名在线角色会自动轮流发言互动，可勾选是否随对话进度随机切换成员在线、语音或离线状态；再次点击黄色圆点即可停止。
+     - **蓝色圆点（AI 全局设置）**：采用三栏分页（我的档案 / 对话行为 / API 与模型），可配置「我的昵称与人设」、全局共享 API 与模型、输出语言开关（`自动` / `简体中文` / `繁體中文` / `English` / `日本語`）、联网搜索开关、**深度思考模式开关**（隐藏思维链正文输出的同时照常统计思考 Token）、自然长短交织的回复篇幅与 **详细模式字数上限（`40–2000` 字）**、角色随机接话概率、**聊天时间模式**（含「AI 自主决定时间」与可选的独立时间分析补全），以及五档 **聊天频率倾向**（`高频` / `偏高频` / `均衡` / `偏低频` / `低频`）。
+     - **黄色圆点（群聊互动 / 陪伴模式）**：提供「常规连聊」与 **「陪伴模式」**（支持自定义 `5 秒 – 30 分钟` 随机回复间隔；处于 AI 推断时间时消息时间戳按随机等待时长自然推进，处于系统实时时间时则不受影响），并可勾选是否随机切换成员在线、语音或离线状态；再次点击黄色圆点即可停止。
      - **红色圆点（自动播放）**：在 AI 对话中同样支持按时间戳流速或固定间隔逐条重放。
-     - **左侧成员长按 -> AI 设置**：可为每位成员独立配置接口、模型、性格提示词，或查看其当前的「语言通话 / 文字在线 / 静音 / 离线」状态（会实时同步给模型感知）。
-   - **贴近原作的群聊机制**：
-     - 发送消息即可触发响应（`@角色名` 可指定回复对象），长按任意消息支持 **编辑、重新生成、删除**。
+     - **左侧成员长按 -> AI 设置**：可为每位成员独立配置接口、模型、性格提示词（预设贴合官方设定的 25 时成员人设），或查看其当前的「语言通话 / 文字在线 / 静音 / 离线」状态（会实时同步给模型感知）。
+   - **贴近原作的群聊机制与富文本**：
+     - 发送消息即可触发响应（`@角色名` 可指定回复对象），输入框工具栏支持 **`Aa` 加粗发送**，长按任意消息支持 **编辑、重新生成、删除**。
      - AI 会结合语境自主判断何时自然 `@` 其他人或发送文件卡片（图片、音频、视频、文本附件），时间仅作为独立时间戳元数据写入，不会混入正文文本。
    - **API 用量监测与复制到主页面**：
      - 在 `25時、ナイトコードで。▾` 下拉菜单或全局设置底部可打开 **「API 用量监测」**，按真实接口返回字段统计请求次数及输入、输出、思考、缓存、总 Token（区分当前会话与历史累计，支持重置当前会话）。
      - 点击下拉菜单中的 **「会话复制到主页面」**，输入会话名称即可把当前 AI 聊天记录完整拷入主页面新会话中继续排版编辑。
 
-### 本地开发与 Cloudflare Workers 部署
+### 本地开发与 Cloudflare Pages 部署
 
 ```bash
 npm install
@@ -61,7 +61,7 @@ npm run dev
 npm run build
 ```
 
-> **Cloudflare Workers 部署说明**：本项目为纯静态前端应用（无代理后端），仓库根目录已配置 `wrangler.jsonc`（`assets.directory: "./dist"` 与 `"not_found_handling": "single-page-application"`）用于 SPA 路由回退，搭配无循环的 `public/_redirects` 规则即可直接通过 Cloudflare Workers Static Assets 托管。如自建自定义兼容接口需注意目标 API 须允许浏览器跨域请求（CORS）。
+> **Cloudflare Pages 部署说明**：仓库根目录已配置 `wrangler.jsonc`（`pages_build_output_dir: "./dist"`、`observability.logs` 与 `analytics_engine_datasets` 绑定 `ANALYTICS` -> `site_hits`），搭配无循环 `public/_redirects` 与 `functions/api/` 即可部署到 Cloudflare Pages。查询总访问量接口需在 Cloudflare Pages 环境变量中配置 `CF_ACCOUNT_ID` 与 `CF_API_TOKEN`。如自建自定义兼容接口需注意目标 API 须允许浏览器跨域请求（CORS）。
 
 主要核心文件说明：
 
@@ -111,18 +111,18 @@ npm run build
      - そのまま貼り付けて使える **React + Tailwind (`NightcordTemplate.tsx`)** および単一 **HTML (`nightcord-ui-template.html`)** のコピー＆ダウンロード機能。
 
 4. **ブラウザ直結 AI 会話モード（`#ai` / `?view=ai` / `/ai`）**
-   - 左上メニューの **「AI 会話モード」** から専用の AI グループチャット画面へ移動できます（初回は 5 ステップガイドを表示、同メニューの **「AI 初心者ガイド」** からいつでも再確認可能）。
-   - **完全静的・ローカル保存**：OpenAI / DeepSeek 互換、Google Gemini、Anthropic Claude へブラウザから直接接続し、API キーや設定は `localStorage` のみに保存されます。
+   - 左上メニューの **「AI 会話モード」** から専用の AI グループチャット画面へ移動できます（初回は 5 ステップガイドを表示、同メニューの **「AI 初心者ガイド」** からいつでも再確認可能。AI 全体設定・API 使用量モニター・メインへコピー・メインへ戻るも同じ枠に整理されています）。
+   - **完全静的・ローカル保存**：OpenAI / DeepSeek 互換、Google Gemini、Anthropic Claude へブラウザから直接接続し、モデル取得時は該当プロバイダーから返却された実在モデルのみを表示します。API キーや設定は `localStorage` のみに保存されます。
    - **右上3色ドットとメンバー連動**：
-     - **青い点（AI 全体設定）**：プロフィール／会話の振る舞い／API・モデルの3タブ構成で、自分の設定、共有 API キー、モデル出力言語（`自動` / `简体中文` / `繁體中文` / `English` / `日本語`）、Web 検索、追い返信確率、送信時刻モード（AI 自律判断＋時刻補完解析）、5段階の**会話頻度**（`高頻度`〜`低頻度`）を設定できます。
-     - **黄色い点（ランダム掛け合い）**：設定パネルからメンバーのランダム入退室・通話変化の有無を選んで開始でき、会話中に再クリックで停止します。
+     - **青い点（AI 全体設定）**：プロフィール／会話の振る舞い／API・モデルの3タブ構成で、自分の設定、共有 API キー、モデル出力言語（`自動` / `简体中文` / `繁體中文` / `English` / `日本語`）、Web 検索、**思考モード ON/OFF**（思考過程は画面に漏らさず思考トークンとして集計）、**詳細モードの上限文字数（`40–2000`）**、追い返信確率、送信時刻モード（AI 自律判断＋時刻補完解析）、5段階の**会話頻度**を設定できます。
+     - **黄色い点（フリートーク / 寄り添いモード）**：「通常掛け合い」に加えて **「寄り添いモード」**（`5秒〜30分` のランダム待機で送信、AI 推測時刻モードでは待機時間に応じてメッセージ時刻が進行し、端末時刻モードは影響を受けません）を選択でき、会話中に再クリックで停止します。
      - **赤い点（自動再生）**：AI 会話ログも送信時刻や固定間隔で再生可能です。
      - **メンバー長押し -> AI 設定**：キャラ別の API・プロンプト編集に対応し、「通話中／オンライン／ミュート／オフライン」状態もモデルへ自動共有されます。
    - **自然なチャット挙動・用量モニター・メインへ複製**：
-     - メッセージ送信や `@キャラ名` での指名返信、長押しによる **編集・再生成・削除** に加え、文脈に応じた自然なファイルカード送信や `@メンション`、送信時刻の構造化メタデータ記録に対応。
+     - メッセージ送信や `@キャラ名` での指名返信、`Aa` 太字入力、長押しによる **編集・再生成・削除** に加え、文脈に応じた自然なファイルカード送信や `@メンション`、送信時刻の構造化メタデータ記録に対応。
      - **API 使用量モニター** でリクエスト数や入力・出力・思考・キャッシュ・合計トークンを実測集計し、**「メイン画面へ会話をコピー」** から任意の会話名で通常モードへそのまま複製できます。
 
-### ローカル開発・Cloudflare Workers デプロイ
+### ローカル開発・Cloudflare Pages デプロイ
 
 ```bash
 npm install
@@ -130,7 +130,7 @@ npm run dev
 npm run build
 ```
 
-> `wrangler.jsonc`（`assets.not_found_handling: "single-page-application"`）とループのない `public/_redirects` により、`dist/` をそのまま Cloudflare Workers（Static Assets）へデプロイできます。カスタムAPIエンドポイント利用時は対象サーバー側の CORS 許可設定をご確認ください。
+> `wrangler.jsonc`（`pages_build_output_dir: "./dist"`、`observability.logs`、および `analytics_engine_datasets` バインディング `ANALYTICS` / `site_hits`）、ループのない `public/_redirects`、および `functions/api/` により Cloudflare Pages へデプロイできます（集計取得には環境変数 `CF_ACCOUNT_ID`・`CF_API_TOKEN` が必要です）。カスタムAPIエンドポイント利用時は対象サーバー側の CORS 許可設定をご確認ください。
 
 ---
 
@@ -168,18 +168,18 @@ A non-profit fan-made **"25-ji, Nightcord de."** web application recreating the 
      - Ready-to-use **React + Tailwind (`NightcordTemplate.tsx`)** and zero-dependency **Standalone HTML (`nightcord-ui-template.html`)** source tabs with one-click copy and file download.
 
 4. **Pure-Static Direct AI Chat Mode (`#ai` / `?view=ai` / `/ai`)**
-   - Click **AI Chat Mode** in the `25時、ナイトコードで。▾` dropdown to enter the AI group chat workspace (with a 5-step guide on first visit, replayable anytime from **AI Beginner Guide** in the same menu).
-   - **Zero Backend / Local Storage Only**: Connects directly from the browser to OpenAI / DeepSeek-compatible, Google Gemini, or Anthropic Claude APIs with keys and character prompts stored strictly in `localStorage`.
+   - Click **AI Chat Mode** in the `25時、ナイトコードで。▾` dropdown to enter the AI group chat workspace (with a 5-step guide on first visit, replayable anytime from **AI Beginner Guide** in the same menu; AI settings, usage monitor, copy-to-main, and return-to-main are grouped together cleanly inside the AI dropdown).
+   - **Zero Backend / Local Storage Only**: Connects directly from the browser to OpenAI / DeepSeek-compatible, Google Gemini, or Anthropic Claude APIs, showing only provider-returned models after fetching. Keys and character prompts are stored strictly in `localStorage`.
    - **Top-Right Dots & Member Sync**:
-     - **1st Cyan Dot (AI Global Settings)**: Organized into 3 tabs (`My Profile`, `Chat Behavior`, `API & Model`) covering your user persona, shared API key, independent model output language (`Auto` / `简体中文` / `繁體中文` / `English` / `日本語`), web search toggle, follow-up reply chance, autonomous message time inference (with dedicated time-analyzer fallback), and 5-level **Chat Frequency** bias.
-     - **2nd Yellow Dot (Autonomous Group Chat)**: Opens the autonomous chat panel (with optional random online/voice presence transitions); click the Yellow Dot again anytime to stop.
+     - **1st Cyan Dot (AI Global Settings)**: Organized into 3 tabs (`My Profile`, `Chat Behavior`, `API & Model`) covering your persona, shared API key, independent model output language (`Auto` / `简体中文` / `繁體中文` / `English` / `日本語`), web search toggle, **Deep Thinking toggle** (strips internal thoughts from replies while still tracking reasoning tokens), varied reply lengths with a configurable **Detailed Max Chars cap (`40–2000`)**, follow-up chance, autonomous message time inference (with dedicated time-analyzer fallback), and 5-level **Chat Frequency** bias.
+     - **2nd Yellow Dot (Autonomous / Companion Chat)**: Supports **Standard** continuous banter or **Companion Mode** (customizable `5s–30m` random intervals; under AI-Inferred Time timestamps advance by the random interval waited, while Real-Time device clock mode remains unaffected) plus optional presence transitions; click the Yellow Dot again anytime to stop.
      - **3rd Red Dot (Auto-Playback)**: Replays AI chat logs at real-time speed or fixed intervals.
-     - **Sidebar Long-Press -> AI Settings**: Configure per-character API overrides and system prompts; each member's live status (`Voice / Online / Muted / Offline`) is automatically passed to the AI context.
+     - **Sidebar Long-Press -> AI Settings**: Configure per-character API overrides and updated official Nightcord lore prompts; each member's live status (`Voice / Online / Muted / Offline`) is automatically passed to the AI context.
    - **Natural Replies, Usage Monitor & Copy to Main**:
-     - Reply directly or target speakers with `@Name`; long-press any message to **Edit, Regenerate, or Delete**. Models decide message timestamps as structured metadata (never printed in message body) and may naturally `@mention` members or share contextual file cards.
+     - Reply directly or target speakers with `@Name`, toggle `Aa` bold formatting when sending messages, and long-press any message to **Edit, Regenerate, or Delete**. Models decide message timestamps as structured metadata (never printed in message body) and may naturally `@mention` members or share contextual file cards.
      - Inspect real API token metrics (requests, input, output, reasoning, cached, and total tokens for session & lifetime) in **API Usage Monitor**, or use **Copy Chat to Main** to transfer an AI session straight into a new conversation in the main editor.
 
-### Local Development & Cloudflare Workers
+### Local Development & Cloudflare Pages
 
 ```bash
 npm install
@@ -187,7 +187,7 @@ npm run dev
 npm run build
 ```
 
-> Configured via `wrangler.jsonc` (`assets.directory: "./dist"`, `not_found_handling: "single-page-application"`) and loop-free `public/_redirects` rules for Cloudflare Workers Static Assets with zero server proxies or secrets. When using custom third-party endpoints, ensure the upstream API supports browser CORS requests.
+> Configured via `wrangler.jsonc` (`pages_build_output_dir: "./dist"`, `observability.logs`, and `analytics_engine_datasets` binding `ANALYTICS` to `site_hits`), loop-free `public/_redirects`, and `functions/api/` for Cloudflare Pages (`CF_ACCOUNT_ID` and `CF_API_TOKEN` env secrets required for reading analytics totals). When using custom third-party endpoints, ensure the upstream API supports browser CORS requests.
 
 ---
 

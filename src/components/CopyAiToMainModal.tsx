@@ -56,14 +56,11 @@ export function CopyAiToMainModal({
         onClick={(e) => e.stopPropagation()}
         className="nc-modal-enter flex max-h-[90dvh] w-full max-w-[420px] flex-col overflow-hidden rounded-[12px] border border-[#524468] bg-[#2E243D] shadow-[0_24px_60px_rgba(0,0,0,0.68)]"
       >
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#241C30] bg-[#211A2C] px-5 py-3.5">
-          <div className="min-w-0">
-            <h2 className="text-[14.5px] font-bold text-[#EFEBF5]">{t.copyAiToMainModalTitle}</h2>
-            <p className="mt-1 text-[11.5px] leading-[1.5] text-[#9A90A8]">
-              {t.copyAiToMainModalSub}
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-1.5 pt-1" aria-hidden="true">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#241C30] bg-[#211A2C] px-5 py-3.5">
+          <h2 className="min-w-0 truncate text-[14.5px] font-bold text-[#EFEBF5]">
+            {t.copyAiToMainModalTitle}
+          </h2>
+          <div className="flex shrink-0 items-center gap-1.5" aria-hidden="true">
             <span className="h-[9px] w-[9px] rounded-full bg-[#64D2E6]" />
             <span className="h-[9px] w-[9px] rounded-full bg-[#F6CE71]" />
             <span className="h-[9px] w-[9px] rounded-full bg-[#EB7F97]" />

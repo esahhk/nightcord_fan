@@ -51,6 +51,23 @@ export function isAiSubpageLocation(loc: {
   return normalizedPath === '/ai';
 }
 
+export function isAdminSubpageLocation(loc: {
+  pathname: string;
+  search: string;
+  hash: string;
+}): boolean {
+  const params = new URLSearchParams(loc.search);
+  if (params.get('view') === 'admin') {
+    return true;
+  }
+  const normalizedHash = loc.hash.replace(/^#\/?/, '').toLowerCase();
+  if (normalizedHash === 'admin') {
+    return true;
+  }
+  const normalizedPath = loc.pathname.replace(/\/+$/, '').toLowerCase();
+  return normalizedPath === '/admin';
+}
+
 export const NIGHTCORD_TSX_TEMPLATE = `import { useState } from 'react';
 import type { FormEvent } from 'react';
 
