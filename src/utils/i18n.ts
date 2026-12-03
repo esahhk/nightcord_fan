@@ -168,6 +168,11 @@ export interface UiText {
   templateArchitectureDesc: string;
   templateLicenseNote: string;
   templateCopiedColor: (hex: string) => string;
+  templateSkillEntryTitle: string;
+  templateSkillEntryDesc: string;
+  templateSkillJumpBtn: string;
+  templateSkillDownloadBtn: string;
+  templateSkillTab: string;
   statusAddTimeToggle: string;
   statusAddTimeHint: string;
   statusTimeInvalid: string;
@@ -571,6 +576,12 @@ const JA_TEXT: UiText = {
   templateLicenseNote:
     'CC BY-NC-SA 4.0（オリジナルコード部分）／ キャラクターおよび Nightcord の著作権は SEGA に帰属します。',
   templateCopiedColor: (hex) => `カラーコード ${hex} をコピーしました`,
+  templateSkillEntryTitle: 'Nightcord UI スタイル Skill (SKILL.md)',
+  templateSkillEntryDesc:
+    '配色・寸法・SVGアイコン・各種パネルや避けるべき書き方をまとめた Markdown ガイドです。AI コーディングツールへそのまま渡して使えます。',
+  templateSkillJumpBtn: 'SKILL.md を見る',
+  templateSkillDownloadBtn: 'SKILL.md を保存',
+  templateSkillTab: 'Style Skill (SKILL.md)',
   statusAddTimeToggle: '状態切替に時間を設定',
   statusAddTimeHint: '画面には表示せず、自動再生時にチャットと同期して切り替えます。',
   statusTimeInvalid: '正しい時刻（HH:MM）を入力してください',
@@ -979,6 +990,12 @@ const ZH_TEXT: UiText = {
   templateLicenseNote:
     '原创代码与 UI 模板采用 CC BY-NC-SA 4.0 协议开源；角色与 Nightcord 原作版权归 SEGA 所有。',
   templateCopiedColor: (hex) => `已复制色值 ${hex}`,
+  templateSkillEntryTitle: 'Nightcord 风格指南 Skill（SKILL.md）',
+  templateSkillEntryDesc:
+    '整理了整套配色、窗口比例、SVG 图标画法、弹窗/卡片组件写法和常见避坑项，可直接下载或复制给 AI 编程工具按 Nightcord 风格写页面。',
+  templateSkillJumpBtn: '查看 / 复制 SKILL.md',
+  templateSkillDownloadBtn: '下载 SKILL.md',
+  templateSkillTab: 'Style Skill (SKILL.md)',
   statusAddTimeToggle: '为状态切换添加时间',
   statusAddTimeHint: '不会直接显示在界面中，自动播放时按该时间与右侧消息同步切换。',
   statusTimeInvalid: '请输入有效时间（HH:MM）',
@@ -1387,6 +1404,12 @@ const EN_TEXT: UiText = {
   templateLicenseNote:
     'Original code & UI template licensed under CC BY-NC-SA 4.0; characters & Nightcord IP belong to SEGA.',
   templateCopiedColor: (hex) => `Copied color ${hex}`,
+  templateSkillEntryTitle: 'Nightcord Style Skill (SKILL.md)',
+  templateSkillEntryDesc:
+    'Detailed Markdown spec covering palette tokens, proportions, SVG paths, component snippets, and anti-patterns for AI coding tools or manual reuse.',
+  templateSkillJumpBtn: 'View / Copy SKILL.md',
+  templateSkillDownloadBtn: 'Download SKILL.md',
+  templateSkillTab: 'Style Skill (SKILL.md)',
   statusAddTimeToggle: 'Add time to status switch',
   statusAddTimeHint: 'Hidden from view; replays in sync with chat messages during auto-playback.',
   statusTimeInvalid: 'Enter a valid time (HH:MM)',

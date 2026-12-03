@@ -1,3 +1,5 @@
+export { NIGHTCORD_STYLE_SKILL_MD } from './nightcordSkillCode';
+
 export interface PaletteToken {
   hex: string;
   role: string;

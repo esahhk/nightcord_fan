@@ -46,6 +46,7 @@ import { NIGHTCORD_CHANGELOG, parseAnalyticsCountResponse } from './analyticsCou
 import {
   NIGHTCORD_HTML_TEMPLATE,
   NIGHTCORD_PALETTE_TOKENS,
+  NIGHTCORD_STYLE_SKILL_MD,
   NIGHTCORD_TSX_TEMPLATE,
   isAdminSubpageLocation,
   isTemplateSubpageLocation,
@@ -364,6 +365,17 @@ test('UI template subpage routing and standalone template exports are valid', ()
   assert.ok(NIGHTCORD_PALETTE_TOKENS.length >= 8);
   assert.ok(NIGHTCORD_TSX_TEMPLATE.includes('export function NightcordTemplate'));
   assert.ok(NIGHTCORD_HTML_TEMPLATE.includes('25時、ナイトコードで。'));
+  assert.ok(NIGHTCORD_STYLE_SKILL_MD.startsWith('---'));
+  assert.ok(NIGHTCORD_STYLE_SKILL_MD.includes('name: nightcord-ui-style'));
+  assert.ok(NIGHTCORD_STYLE_SKILL_MD.includes('#211A2C'));
+  assert.ok(NIGHTCORD_STYLE_SKILL_MD.includes('#2E243D'));
+  assert.ok(NIGHTCORD_STYLE_SKILL_MD.includes('#3F3352'));
+  assert.ok(NIGHTCORD_STYLE_SKILL_MD.includes('#64D2E6'));
+  assert.ok(NIGHTCORD_STYLE_SKILL_MD.includes('228px'));
+  assert.ok(NIGHTCORD_STYLE_SKILL_MD.includes('M 50 7 A 43 43'));
+  assert.ok(getUiText('zh').templateSkillTab.includes('SKILL.md'));
+  assert.ok(getUiText('ja').templateSkillDownloadBtn.includes('SKILL.md'));
+  assert.ok(getUiText('en').templateSkillJumpBtn.includes('SKILL.md'));
 });
 
 test('deleteMessageAndRebuildDividers keeps day dividers accurate after deletions', () => {
@@ -797,13 +809,16 @@ test('isAdminSubpageLocation, parseAnalyticsCountResponse, and NIGHTCORD_CHANGEL
   assert.equal(parseAnalyticsCountResponse({ count: null }), null);
   assert.equal(parseAnalyticsCountResponse('bad'), null);
 
-  assert.ok(NIGHTCORD_CHANGELOG.length >= 4);
+  assert.deepEqual(
+    NIGHTCORD_CHANGELOG.map((entry) => entry.version),
+    ['v2.5', 'v2.4', 'v2.3', 'v2.2', 'v2.1', 'v2.0']
+  );
   for (const entry of NIGHTCORD_CHANGELOG) {
     assert.ok(entry.version);
     assert.ok(entry.date);
-    assert.ok(entry.locales.zh.items.length > 0);
-    assert.ok(entry.locales.ja.items.length > 0);
-    assert.ok(entry.locales.en.items.length > 0);
+    assert.ok(entry.locales.zh.items.length >= 3);
+    assert.ok(entry.locales.ja.items.length >= 3);
+    assert.ok(entry.locales.en.items.length >= 3);
   }
 });
 

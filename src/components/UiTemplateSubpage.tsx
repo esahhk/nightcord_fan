@@ -5,6 +5,7 @@ import { INITIAL_MESSAGES, INITIAL_VOICE_MEMBERS } from '../utils/nightcordState
 import {
   NIGHTCORD_HTML_TEMPLATE,
   NIGHTCORD_PALETTE_TOKENS,
+  NIGHTCORD_STYLE_SKILL_MD,
   NIGHTCORD_TSX_TEMPLATE,
 } from '../utils/nightcordTemplateCode';
 import { NightcordAvatar, WorkChannelIcon } from './NightcordArt';
@@ -24,9 +25,10 @@ export function UiTemplateSubpage({
 }: UiTemplateSubpageProps) {
   const t = getUiText(lang);
   const [previewWidth, setPreviewWidth] = useState<'desktop' | 'mobile'>('desktop');
-  const [codeTab, setCodeTab] = useState<'tsx' | 'html'>('tsx');
+  const [codeTab, setCodeTab] = useState<'tsx' | 'html' | 'skill'>('tsx');
   const [copiedCode, setCopiedCode] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
+  const codeSectionRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     setCopiedCode(false);
@@ -40,9 +42,18 @@ export function UiTemplateSubpage({
     };
   }, []);
 
-  const activeSource = codeTab === 'tsx' ? NIGHTCORD_TSX_TEMPLATE : NIGHTCORD_HTML_TEMPLATE;
+  const activeSource =
+    codeTab === 'tsx'
+      ? NIGHTCORD_TSX_TEMPLATE
+      : codeTab === 'html'
+        ? NIGHTCORD_HTML_TEMPLATE
+        : NIGHTCORD_STYLE_SKILL_MD;
   const activeFilename =
-    codeTab === 'tsx' ? 'NightcordTemplate.tsx' : 'nightcord-ui-template.html';
+    codeTab === 'tsx'
+      ? 'NightcordTemplate.tsx'
+      : codeTab === 'html'
+        ? 'nightcord-ui-template.html'
+        : 'SKILL.md';
 
   const copyText = async (text: string): Promise<boolean> => {
     try {
@@ -85,17 +96,37 @@ export function UiTemplateSubpage({
     }
   };
 
-  const handleDownloadTemplate = () => {
-    const mime = codeTab === 'tsx' ? 'text/plain;charset=utf-8' : 'text/html;charset=utf-8';
-    const blob = new Blob([activeSource], { type: mime });
+  const downloadTextFile = (content: string, filename: string, mime: string) => {
+    const blob = new Blob([content], { type: mime });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = activeFilename;
+    link.download = filename;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadTemplate = () => {
+    const mime =
+      codeTab === 'html'
+        ? 'text/html;charset=utf-8'
+        : codeTab === 'skill'
+          ? 'text/markdown;charset=utf-8'
+          : 'text/plain;charset=utf-8';
+    downloadTextFile(activeSource, activeFilename, mime);
+  };
+
+  const handleJumpToSkill = () => {
+    setCodeTab('skill');
+    window.setTimeout(() => {
+      codeSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 30);
+  };
+
+  const handleDownloadSkill = () => {
+    downloadTextFile(NIGHTCORD_STYLE_SKILL_MD, 'SKILL.md', 'text/markdown;charset=utf-8');
   };
 
   return (
@@ -186,6 +217,41 @@ export function UiTemplateSubpage({
                 <p className="mt-2 text-[12px] leading-[1.6] text-[#A499B8]">
                   {t.templateArchitectureDesc}
                 </p>
+              </div>
+            </div>
+
+            <div
+              data-testid="template-skill-entry"
+              className="mt-4 flex flex-col justify-between gap-3 rounded-[9px] border border-[#524468] bg-[#241B33] p-3.5 sm:flex-row sm:items-center"
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#64D2E6]" />
+                  <h3 className="text-[13.5px] font-bold text-white">
+                    {t.templateSkillEntryTitle}
+                  </h3>
+                </div>
+                <p className="mt-1 text-[12px] leading-[1.55] text-[#C8BFD8]">
+                  {t.templateSkillEntryDesc}
+                </p>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  data-action="template-jump-skill"
+                  onClick={handleJumpToSkill}
+                  className="cursor-pointer rounded-[7px] border border-[#524468] bg-[#362B4A] px-3 py-1.5 text-[12px] font-medium text-[#EFEBF5] transition-colors hover:border-[#64D2E6]/60 hover:bg-[#46385F]"
+                >
+                  {t.templateSkillJumpBtn}
+                </button>
+                <button
+                  type="button"
+                  data-action="template-download-skill"
+                  onClick={handleDownloadSkill}
+                  className="cursor-pointer rounded-[7px] bg-[#64D2E6] px-3 py-1.5 text-[12px] font-bold text-[#211A2C] transition-colors hover:brightness-110"
+                >
+                  {t.templateSkillDownloadBtn}
+                </button>
               </div>
             </div>
           </section>
@@ -377,11 +443,15 @@ export function UiTemplateSubpage({
             </div>
           </section>
 
-          <section className="flex min-w-0 flex-col gap-3 rounded-[12px] border border-[#433659] bg-[#2B223B] p-4 sm:p-5">
+          <section
+            ref={codeSectionRef}
+            id="template-code-section"
+            className="flex min-w-0 flex-col gap-3 rounded-[12px] border border-[#433659] bg-[#2B223B] p-4 sm:p-5"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-[14px] font-bold text-white">{t.templateCodeTitle}</h2>
-                <div className="flex items-center gap-1 rounded-[7px] border border-[#3C3052] bg-[#1F172B] p-0.5">
+                <div className="flex flex-wrap items-center gap-1 rounded-[7px] border border-[#3C3052] bg-[#1F172B] p-0.5">
                   <button
                     type="button"
                     data-action="template-code-tsx"
@@ -405,6 +475,18 @@ export function UiTemplateSubpage({
                     }`}
                   >
                     Standalone HTML (.html)
+                  </button>
+                  <button
+                    type="button"
+                    data-action="template-code-skill"
+                    onClick={() => setCodeTab('skill')}
+                    className={`cursor-pointer rounded-[5px] px-2.5 py-1 text-[11.5px] font-medium transition-colors ${
+                      codeTab === 'skill'
+                        ? 'bg-[#4C3E65] text-white'
+                        : 'text-[#9B90AD] hover:text-white'
+                    }`}
+                  >
+                    {t.templateSkillTab}
                   </button>
                 </div>
               </div>

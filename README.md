@@ -6,188 +6,235 @@
 
 ## 简体中文说明
 
-一个非盈利的 **「25時、ナイトコードで。」（Nightcord）** 风格同人二次创作网页应用。既还原了经典的夜间聊天界面与成员语音列表，也内置了本地角色扮演创作、自定义发送时间、富媒体卡片以及沉浸式逐条自动播放功能，并额外提供了可独立复用的 **Nightcord 本体开源 UI 模板子页面**。
+这是一个非盈利的 **「25時、ナイトコードで。」（Nightcord）** 同人网页项目。界面参考原作里 25 时深夜语音频道与文字频道的布局，既可以用来手写编排对话并按时间流速逐条自动播放，也自带纯浏览器直连的 AI 群聊模式、可单独拿去复用的开源 UI 模板 / 风格规范 Skill，以及搭配 Cloudflare Pages 使用的隐形访问量统计。
 
-> 视频教程：[B站（Bilibili）](https://www.bilibili.com/video/BV1EgyWzfEtm) ｜ [YouTube](https://www.youtube.com/watch?v=-9kCDzlmh4s)
+> 视频演示与上手教程：[B站（Bilibili）](https://www.bilibili.com/video/BV1EgyWzfEtm) ｜ [YouTube](https://www.youtube.com/watch?v=-9kCDzlmh4s)
 
-### 核心功能一览
+### 一、主页面功能（创作与自动播放）
 
-1. **三模式切换（右上角三色圆点）**
-   - **蓝色圆点（角色切换 / 创作模式）**：
-     - 切换当前发言角色（`K`、`雪`、`えななん`、`Amia`），或新建／编辑自定义角色与头像。
-     - 发送本地图片（可选「仅显示文件名卡片」以还原原作样式，或「发送原图」）、**MP4**、**MP3** 及文本附件，支持自定义重命名文件名。
-     - **自定义发送日期与时间**：支持 `2000–3000` 年任意年/月/日/时分选择，并校验不能早于上一条消息的时间。
-     - **快捷手势**：长按底部角色头像或消息头像可快速 `@Ta`；长按已发消息可删除；长按左侧成员列表可切换「在线 / 语音聊天 / 离线」状态，点击右侧麦克风图标切换静音。
-   - **黄色圆点（沉浸模式・默认启动模式）**：
-     - 隐藏所有编辑按钮并锁定输入框，保持纯净的日文原版 Nightcord 浏览界面（切换中文或英文界面语言时，角色名与沉浸模式正文界面文字均保持日文）。
-   - **红色圆点（消息自动播放模式）**：
-     - 自动切换为沉浸模式，可选择 **按发送时间流速**（支持「完全按发送时间流速」与「等比例速度 `10×–300×`」）或 **固定时间间隔**（`0.5s – 60s`），所有消息间隔均不低于 `0.5s`。
-     - 支持选择 **锚定在今日时间** 或 **不锚定（随播放时间推进跨过 24 点自动切换「昨日 / 今日」）**，并可选择从「没有消息开始」或指定任意起始消息逐条播放。
+右上角窗口栏有**蓝、黄、红**三个小圆点，用来切换三种工作状态：
 
-2. **对话管理与本地数据持久化**
-   - 点击左上角 `25時、ナイトコードで。▾` 可切换／新建对话（空白或复制模板）、切换界面语言（`中文` / `日本語` / `EN`）、**导出 / 导入本地 JSON 备份文件**（含本地缓存图片与音视频媒体），以及二步确认的 **一键清空本地缓存**。
-   - 所有消息记录、角色设置与上传的本地媒体均保存在浏览器 `localStorage` 与 `IndexedDB` 中，不上传至任何远程服务器。
+1. **蓝色圆点：角色切换与编辑模式**
+   - **角色与头像**：默认包含 `K`、`雪`、`えななん`、`Amia` 四人，可以修改名称与头像，也可以点 `+ 添加角色` 新建任意成员（或移除多余自定义角色）。
+   - **消息与富文本**：点击输入栏里的 **`Aa`** 可以切换单条消息的粗体显示；点 **`♪`** 插入音符；点 **`时间`** 可以自定义发送日期与时分（范围 `2000–3000` 年，校验不会早于上一条消息）。
+   - **媒体与文件卡片**：支持发送图片（可选「仅显示文件名卡片」还原原作样式，或「发送原图」直接在聊天气泡区预览并支持点击放大）、**MP4** 视频、**MP3** 音频、直接调用麦克风**实时录音**，以及 `.txt` / `.md` 文本附件（卡片可直接展开阅读）；所有文件名在发送前都支持改名。
+   - **长按 / 右键快捷操作**：
+     - 长按输入栏下方角色头像或聊天里的头像：快速把 `@对方` 插入输入框。
+     - 长按任意已发消息：直接删除（会自动重算相邻日期分隔线 `昨日` / `今日`）。
+     - 长按左侧成员行：切换该成员状态为 **「在线 / 语音聊天 / 离线」**；勾选 **「为状态切换添加时间」** 后，切换时间不会直接印在画面里，只记录到时间线上用于自动播放时同步演出。点击语音成员右侧的麦克风图标可切换静音状态。
 
-3. **开源 Nightcord 本体 UI 模板子页面**
-   - 为了方便同人作者或前端开发者直接使用干净的 Nightcord 界面壳子（不含创作编辑器与自动播放逻辑），本项目内建了专门的 **UI 模板子页面**。
-   - **如何进入查看**：
-     - 在主页面点击左上角 `25時、ナイトコードで。▾` 下拉菜单中的 **「开源 UI 模板」** 按钮直接跳转；
-     - 或直接访问 URL 后缀 `#template`、`?view=template` 或 `/template`。
-   - **模板内容包含**：
-     - **实时预览**：支持桌面端与移动端宽度切换预览纯本体 UI。
-     - **配色规范（Design Tokens）**：完整色板展示，点击色值即可复制。
-     - **双版本开箱即用源码**：提供 **React + Tailwind (`.tsx`)** 组件模板 `NightcordTemplate.tsx` 与零依赖 **单文件 HTML (`.html`)** 模板 `nightcord-ui-template.html`，支持一键复制源码与直接下载文件。
+2. **黄色圆点：沉浸模式（默认启动）**
+   - 隐藏所有编辑按钮并锁定输入框，只保留干净的浏览视图。即使操作语言切到了中文或英文，沉浸模式中的角色名与默认聊天界面依然保持原版日文，方便截屏或录屏。
 
-4. **纯静态直连 AI 对话模式（`#ai` / `?view=ai` / `/ai`）**
-   - 在左上角 `25時、ナイトコードで。▾` 下拉菜单中点击 **「AI 对话模式」** 即可进入独立 AI 群聊工作区，首次进入提供 5 步专属指引，后续也可随时在同下拉菜单点击 **「AI 新手引导」** 重看；下拉菜单还聚合了 **AI 全局设置 / API 用量监测 / 会话复制到主页面 / 返回主页面**。
-   - **纯前端直连与隐私**：无需后端或代理，支持 OpenAI / DeepSeek 兼容、Google Gemini、Anthropic Claude 接口，获取模型列表严格按当前端点真实返回展示，API Key、Base URL 与角色设定均保存在浏览器本地 `localStorage`。
-   - **右上角三色圆点与成员设置**：
-     - **蓝色圆点（AI 全局设置）**：采用三栏分页（我的档案 / 对话行为 / API 与模型），可配置「我的昵称与人设」、全局共享 API 与模型、输出语言开关（`自动` / `简体中文` / `繁體中文` / `English` / `日本語`）、联网搜索开关、**深度思考模式开关**（隐藏思维链正文输出的同时照常统计思考 Token）、自然长短交织的回复篇幅与 **详细模式字数上限（`40–2000` 字）**、角色随机接话概率、**聊天时间模式**（含「AI 自主决定时间」与可选的独立时间分析补全），以及五档 **聊天频率倾向**（`高频` / `偏高频` / `均衡` / `偏低频` / `低频`）。
-     - **黄色圆点（群聊互动 / 陪伴模式）**：提供「常规连聊」与 **「陪伴模式」**（支持自定义 `5 秒 – 30 分钟` 随机回复间隔；处于 AI 推断时间时消息时间戳按随机等待时长自然推进，处于系统实时时间时则不受影响），并可勾选是否随机切换成员在线、语音或离线状态；再次点击黄色圆点即可停止。
-     - **红色圆点（自动播放）**：在 AI 对话中同样支持按时间戳流速或固定间隔逐条重放。
-     - **左侧成员长按 -> AI 设置**：可为每位成员独立配置接口、模型、性格提示词（预设贴合官方设定的 25 时成员人设），或查看其当前的「语言通话 / 文字在线 / 静音 / 离线」状态（会实时同步给模型感知）。
-   - **贴近原作的群聊机制与富文本**：
-     - 发送消息即可触发响应（`@角色名` 可指定回复对象），输入框工具栏支持 **`Aa` 加粗发送**，长按任意消息支持 **编辑、重新生成、删除**。
-     - AI 会结合语境自主判断何时自然 `@` 其他人或发送文件卡片（图片、音频、视频、文本附件），时间仅作为独立时间戳元数据写入，不会混入正文文本。
-   - **API 用量监测与复制到主页面**：
-     - 在 `25時、ナイトコードで。▾` 下拉菜单或全局设置底部可打开 **「API 用量监测」**，按真实接口返回字段统计请求次数及输入、输出、思考、缓存、总 Token（区分当前会话与历史累计，支持重置当前会话）。
-     - 点击下拉菜单中的 **「会话复制到主页面」**，输入会话名称即可把当前 AI 聊天记录完整拷入主页面新会话中继续排版编辑。
+3. **红色圆点：消息自动播放**
+   - 点击后先弹出播放设置面板，开始播放时会自动切换回沉浸模式，按顺序把当前对话内容从头或从指定位置逐条发出来：
+     - **发送节奏**：
+       - **按发送时间流速**：支持「完全按发送时间流速」（按两条消息之间真实的分钟差等待）和「等比例速度」（支持 `10×–300×` 倍率压缩），所有单步间隔保底 `0.5 秒`、等比例单步最长不超过 `1 分钟`。
+       - **固定时间间隔**：每条消息按 `0.5 秒 – 60 秒` 的固定节奏依次出现。
+     - **时间基准**：可选 **「锚定在今日时间」**，或 **「不锚定（随播放时间推进）」**——后者会随着消息跨过 24 点自动把上一批消息显示成 `昨日`。
+     - **左侧状态联动**：若勾选同步，播放时会把通过「为状态切换添加时间」记下的上线、进语音、离线变动按时间穿插触发；也可以切换为仅播放右侧聊天消息。
+   - 播放途中随时再点一次红色圆点，可以调整速度或停止播放。
 
-### 本地开发与 Cloudflare Pages 部署
+4. **左上角下拉菜单 (`25時、ナイトコードで。▾`)**
+   - 切换对话、新建空白对话、直接复制一份模板对话继续改写，或删除自建对话。
+   - 切换操作界面的显示语言（`中文` / `日本語` / `EN`）。
+   - **本地导出 / 导入（JSON）**：导出文件会一并打包普通对话、定时上下线事件、自定义角色、**AI 对话记录**、AI 全局与角色设定（含模型配置）、界面语言以及缓存在 `IndexedDB` 中的图片、音频、视频文件；清空缓存采用两步确认，防止误触。
+   - 随时重新打开 6 步新手引导。
+
+---
+
+### 二、AI 对话模式（`#ai` / `?view=ai` / `/ai`）
+
+在左上角 `25時、ナイトコードで。▾` 下拉菜单点击 **「AI 对话模式」** 即可切换进入。所有接口请求均从用户浏览器直接发出，不经过本站中转服务器；API Key、接口地址和对话记录只存在浏览器本地 `localStorage`。
+
+1. **支持的接口与模型列表**
+   - 内置适配 **OpenAI 兼容格式**、**DeepSeek 官方 (`api.deepseek.com`)**、**Google Gemini API** 和 **Anthropic Claude API**。
+   - 点击「获取列表」时，只显示当前填写的 Base URL 与 Key 实际返回的模型列表，不会混入接口并不支持的写死模型名；如果端点本身不开放 `/models` 接口，也可以直接手填模型 ID 并点「测试连接」。
+
+2. **弹窗与下拉栏布局**
+   - 左侧 `25時、ナイトコードで。▾` 下拉菜单把 **AI 全局设置**、**API 用量监测**、**会话复制到主页面**、**AI 新手引导** 和 **返回主页面** 归到了一起；所有弹出面板保留 Nightcord 配色和底部取消按钮。
+   - 点击右上角**蓝色圆点**打开 **AI 全局设置**（三栏分页）：
+     - **身份与背景**：填写你在群里的显示昵称、上传或选择快捷头像、个人身份介绍，以及写给所有成员共用的夜晚场景或剧情前提。
+     - **对话与时间**：
+       - **接话设置**：开启「偶尔让其他成员接话」并拖动接话概率（`0%–100%`）。
+       - **回复长度与上限**：提供 **简短**（支持一句话或简短单词回应）、**均衡**（长短句自然交替）、**详细**（长段为主同时交织短句，可拖动 **最大字数上限 `40–2000` 字** 进行限制）。
+       - **输出语言开关**：支持 `自动` / `简体中文` / `繁體中文` / `English` / `日本語` 独立控制模型回复语种，不影响界面语言与人设理解。
+       - **思考与检索**：可分别开关 **允许联网搜索** 和 **深度思考模式**（在支持推理链的模型上开启思考；`<think>` 等思考正文不会显示在聊天记录里，仅正常计入思考 Token）。
+       - **消息发送时间**：可选「按设备当前时间」或「由 AI 根据对话推算时间」。在 AI 推算模式下，时间通过结构化函数参数（`set_send_time`）或专门的补充解析接口写入，不会混进正文文本里，还可调节五档聊天频率倾向（`高频` / `偏高频` / `均衡` / `偏低频` / `低频`）。
+     - **接口与成员**：设置全局共享 API（供未单独填 Key 的成员兜底使用），也可在此总览或单独进入每个角色の設定；长按左侧成员头像同样可以进入 **单角色设定**（可一键填入依据 25 时成员官方性格整理的角色预设、调温度、换专属模型或单独的 API Key）。
+
+3. **右侧成员状态感知、自由互动与实用工具**
+   - 左侧成员当前的 **语音聊天 / 在线 / 静音 / 离线** 状态会实时送入模型上下文（例如谁在语音开着麦、谁静音了、谁离线不在）。成员离线时不会被点名回复；发消息时在开头或句中 `@某人` 可以指定该成员优先回答。
+   - AI 会按语境自己决定何时顺手 `@` 另一位成员，或发出贴合工作场景的 **文件卡片**（如图片草稿、音频 Demo、歌词文本等）。
+   - 输入框的 **`Aa` 加粗切换** 会实际作用于发出的消息。长按任意消息可进行 **编辑**、**重新生成** 或 **删除**；回复途中可随时点击停止生成，或直接导出 `.txt` 纯文本聊天记录。
+   - 点击右上角**黄色圆点**打开 **成员自由互动**：
+     - **标准连聊**：按固定秒数（`2–20 秒`）让在线成员轮流接话。
+     - **陪伴模式**：在设定的最小时长与最大时长之间随机等待发言（支持 `5 秒 – 30 分钟`）。处于「AI 推算时间」模式时，每轮等待多少秒，消息上面显示的时间就自然往后推多少；处于「按设备当前时间」模式时则仍按真实时间走。可勾选是否在等待间隙随机切换成员上下线或语音静音状态。再次点击黄色圆点即可停止。
+   - **API 用量监测**：直接读取各家接口响应中实际返回的输入、输出、思考、缓存和总 Token 以及每次调用明细，区分「本次会话（可手动清零）」与「历史累计」，不会为了查余额而多发额外请求；如果上游没有返回某个字段，会如实标为 `未知`。
+   - **会话复制到主页面**：点击菜单中的 **「会话复制到主页面」**，填入新对话名称即可把当前 AI 聊天流原样复制到主工作区继续手动改时间、补插媒体或做自动播放录像。
+
+---
+
+### 三、开源 UI 模板与 Nightcord 风格 Skill（`#template`）
+
+如果只想要一个干净的 Nightcord 窗口壳子（不带这里的角色编辑和播放逻辑），可以直接复用内置的模板页：
+
+- **进入方式**：点左上角 `25時、ナイトコードで。▾` 菜单里的 **「开源 UI 模板」**，或直接访问 `#template` / `?view=template` / `/template`。
+- **页面内包含**：
+  - 支持桌面端与手机宽度切换的实时预览。
+  - 完整色板表（点击色值即可复制 Hex 代码）。
+  - 双版本即用代码：**React + Tailwind (`NightcordTemplate.tsx`)** 与单文件 **HTML (`nightcord-ui-template.html`)**，支持复制与下载。
+  - **Nightcord 风格指南 Skill 入口 (`SKILL.md`)**：页面顶部专门留了跳转与一键下载入口，源码切换栏也新增了 `Style Skill (SKILL.md)` 标签页。这份 Skill 详细写明了全站配色阶梯、窗口栏与侧边栏像素尺寸、响应式抽屉写法、SVG 通道/头像路径、各类弹窗卡片模板以及常见的踩坑避让规则，适合直接保存为 `SKILL.md` 交给 AI 编程助手按这套风格搭建页面。
+
+---
+
+### 四、隐形访问计数、`/admin` 页面与 Cloudflare Pages 部署
+
+仓库里内置了一套对访客零感知的访问统计（主页不展示任何数字或入口链接），直接配套 **Cloudflare Pages**、**Pages Functions** 和 **Analytics Engine**：
+
+1. **原理与相关文件**
+   - `src/App.tsx`：只要当前不在管理页路由，会在挂载后静默请求一次 `fetch('/api/hit').catch(() => {})`。
+   - `functions/api/hit.js`：收到请求后调用 `context.env.ANALYTICS.writeDataPoint({ doubles: [1] })`，返回 `204` 空响应。
+   - `functions/api/count.js`：向 `https://api.cloudflare.com/client/v4/accounts/${env.CF_ACCOUNT_ID}/analytics_engine/sql` 发送 `POST` 请求（正文为 `SELECT SUM(_sample_interval) AS total FROM site_hits`），自动兼容全新数据集尚未写入数据前返回 `HTTP 400 unknown table` 的情况并兜底返回 `{"count": 0}`，正常返回结果后输出 `{"count": 整数}`。
+   - `public/admin/index.html`：完全独立的静态页面（未挂载主站 SPA 脚本，但视觉沿用 Nightcord 风格），打开即调用 `/api/count` 填入总访问次数并展示完整的历史更新日志。
+   - `public/_redirects`：配置了 `/admin  /admin/index.html  200`（以及 `/template`、`/ai` 静态重写规则且无循环跳转），确保访问 `/admin` 时直接命中独立静态页。
+   - `wrangler.jsonc`：按纯 **Cloudflare Pages** 格式配置（包含 `"pages_build_output_dir": "./dist"` 与 `analytics_engine_datasets` 绑定 `ANALYTICS -> site_hits`，不写入 Worker 专属的 `main`、`assets` 或 `observability` 字段，避免部署报「不能将变量添加到只有静态资产的 Worker」）。
+
+2. **Cloudflare 后台配置清单**
+   - **构建命令**：`npm run build`
+   - **构建输出目录**：`dist`（`package.json` 已将 `esbuild` 对齐为 `^0.28.0` 以匹配 Vite 8）
+   - **Analytics Engine 绑定**：已在 Cloudflare 后台或通过 `wrangler.jsonc` 绑定变量名 `ANALYTICS` -> 数据集 `site_hits`
+   - **环境变量 / Secret**（用于 `/api/count` 查询总量，仅服务端 Functions 可读取）：
+     - `CF_ACCOUNT_ID`：你的 Cloudflare Account ID
+     - `CF_API_TOKEN`：带有 **Account Analytics (Read)** 权限的 API Token
+
+---
+
+### 五、本地开发、测试与目录结构
 
 ```bash
-npm install
-npm run dev
-npm run build
+npm install      # 安装依赖
+npm run dev      # 启动本地开发服务器 (默认端口 3000)
+npm run build    # 生成生产包到 ./dist (含 dist/admin/index.html 与 dist/_redirects)
+npm run lint     # TypeScript 类型检查 (tsc --noEmit)
+npx tsx --test src/utils/nightcordState.test.ts src/utils/aiClient.test.ts
 ```
 
-> **Cloudflare Pages 部署说明**：仓库根目录已配置 `wrangler.jsonc`（`pages_build_output_dir: "./dist"` 与 `analytics_engine_datasets` 绑定 `ANALYTICS` -> `site_hits`，不含 Worker 专属的 `main` / `assets` / `observability` 字段），搭配 `public/admin/index.html`、无循环 `public/_redirects` 与 `functions/api/` 即可部署到 Cloudflare Pages。查询总访问量接口需在 Cloudflare Pages 环境变量中配置 `CF_ACCOUNT_ID` 与 `CF_API_TOKEN`。如自建自定义兼容接口需注意目标 API 须允许浏览器跨域请求（CORS）。
+> 说明：本地运行 `vite` 开发服务器时没有 Cloudflare Pages Functions 运行时，`/admin/index.html` 上访问量显示不可用（`HTTP_404` / `NON_JSON`）属于正常现象，部署到 Cloudflare Pages 并配好上述环境变量后会正常显示统计数字。自定义第三方 AI 接口同样需要上游服务端支持浏览器 CORS 跨域请求。
 
-主要核心文件说明：
+主要目录说明：
 
-- `src/components/Sidebar.tsx`：服务器下拉菜单（含 AI 对话模式、AI 新手引导、复制到主页面、API 用量监测与 UI 模板入口）、频道与成员（在线 / 语音 / 静音 / 离线）侧边栏。
-- `src/components/ChatArea.tsx`：消息流、日期分割线、文件卡片、媒体预览与长按菜单（含编辑 / 重新生成 / 删除）。
-- `src/components/NightcordArt.tsx` & `src/utils/canvasArt.ts`：Nightcord 图标与角色头像绘制。
-- `src/components/CharacterAiModal.tsx`、`src/components/AiGlobalSettingsModal.tsx`、`src/components/AiAutoChatModal.tsx`、`src/components/AiUsageModal.tsx`、`src/components/CopyAiToMainModal.tsx` & `src/utils/aiClient.ts`：纯前端直连 OpenAI / DeepSeek / Gemini / Anthropic 客户端、三栏全局配置、角色独立设置、自动群聊控制、真实 Token 用量监测与会话复制导出。
-- `src/components/OnboardingModal.tsx` & `src/components/AiOnboardingModal.tsx`：主界面 6 步新手引导与 AI 对话模式 5 步功能引导。
-- `src/components/UiTemplateSubpage.tsx` & `src/utils/nightcordTemplateCode.ts`：开源 UI 模板子页面与独立 TSX / HTML 模板源码。
-- `src/components/RoleComposerBar.tsx`、`src/components/PlaybackSetupModal.tsx`：角色编辑器、时间选择与自动播放设置（含定时上下线状态事件）。
-- `src/utils/nightcordState.ts`、`src/utils/localStorageStore.ts`：纯状态逻辑（附带 `node:test` 单元测试）与本地备份存储。
+- `functions/api/hit.js`、`functions/api/count.js`：Cloudflare Pages Functions 打点与 SQL 汇总接口
+- `public/admin/index.html`、`public/_redirects`：独立统计与更新日志页、Pages 重写规则
+- `src/App.tsx`：主应用状态调度（正常创作 / 沉浸 / 播放模式 + AI 模式 + 模板子页路由）
+- `src/components/Sidebar.tsx`：服务器下拉栏、频道、成员状态列与长按状态切换菜单
+- `src/components/ChatArea.tsx`：消息流渲染、文件卡片、音视频播放器、长按菜单与行内编辑
+- `src/components/RoleComposerBar.tsx`：底部多角色切换、时间选择器、加粗 `Aa` 与媒体发送工具条
+- `src/components/PlaybackSetupModal.tsx`：流速 / 等距播放配置、今日锚定及定时状态事件查看
+- `src/components/AiGlobalSettingsModal.tsx`、`CharacterAiModal.tsx`、`AiAutoChatModal.tsx`、`AiUsageModal.tsx`、`CopyAiToMainModal.tsx`：AI 模式设置、自由互动/陪伴控制、Token 监测与复制到主页面
+- `src/components/UiTemplateSubpage.tsx`：开源 UI 模板子页面（预览 + 色板 + `.tsx` / `.html` / `SKILL.md`）
+- `src/utils/aiClient.ts`：纯前端直连四类接口协议、真实模型列表拉取、`set_send_time` 结构化解析及思维链剥离
+- `src/utils/nightcordState.ts`、`localStorageStore.ts`：状态流转、时间夹紧校验、本地备份解析与 IndexedDB 缓存管理
+- `src/utils/nightcordTemplateCode.ts`、`nightcordSkillCode.ts`：开源模板源码与 Nightcord 风格 Skill（`SKILL.md`）内容
 
 ---
 
 ## 日本語ガイド
 
-非営利の「25時、ナイトコードで。」（Nightcord）風ファンメイドWebアプリです。深夜作業通話チャンネルのUIを再現しつつ、ローカルでの会話作成、キャラクター切替、ファイルカード／動画／音声送信、日時指定、没入モードでの自動再生、さらに**オープンソース向けの純粋な Nightcord 本体 UI テンプレートサブページ**を備えています。
+非営利の「25時、ナイトコードで。」（Nightcord）風ファンメイドWebアプリです。深夜作業通話チャンネルのUIをベースに、ロール切替での会話作成・メディア送信・流速自動再生・ブラウザ直結AIチャット・再利用可能なUIテンプレート／デザインSkill・Cloudflare Pages 向けステルスアクセス集計を備えています。
 
 > 動画チュートリアル：[Bilibili](https://www.bilibili.com/video/BV1EgyWzfEtm) ｜ [YouTube](https://www.youtube.com/watch?v=-9kCDzlmh4s)
 
 ### 主な機能
 
-1. **右上3色ドットによる3つのモード**
+1. **右上3色ドットによる表示・作成モード切替**
    - **青い点（ロール切替モード）**：
-     - 発言キャラクター（`K`・`雪`・`えななん`・`Amia`）の切替、および新規キャラ・カスタムアイコンの作成に対応。
-     - 画像（原図非表示のファイル名カード／原図プレビュー選択可）、**MP4**、**MP3**、テキストファイルの送信（ファイル名編集可）。
-     - **送信日時の指定**：2000年〜3000年の範囲で年月日・時刻を指定可能（直前のメッセージより前の日時は指定不可）。
-     - **長押し操作**：キャラやアバター長押しで `@メンション`、メッセージ長押しで削除、左サイドバーのメンバー長押しで「オンライン／ボイスチャット／オフライン」切替、マイクアイコンでミュート切替。
-   - **黄色い点（没入モード・初期起動状態）**：
-     - 編集UIをすべて隠し、メッセージ送信を無効化した閲覧専用モードです。操作言語を中国語／英語に切り替えても、キャラクター名や没入モードの画面表示は日本語のまま維持されます。
-   - **赤い点（メッセージ自動再生モード）**：
-     - 自動で没入モードに入り、設定モーダルから「送信時刻の流速（完全実時間／等比例 `10×–300×`）」または「固定時間間隔（`0.5秒〜60秒`）」を選択して1件ずつ再生します（全間隔最短 `0.5秒`）。
-     - 「今日の日時に固定」／「再生中のメッセージ日時を基準（24時跨ぎで昨日・今日が変化）」および開始位置を選択できます。
+     - 発言キャラ（`K`・`雪`・`えななん`・`Amia`）の切替、新規キャラ追加、カスタムアイコン設定、キャラ削除に対応。
+     - 画像（カード表示／原図プレビュー）、**MP4**、**MP3**、マイク録音、テキストファイル（展開表示付き）の送信に対応し、送信前のファイル名変更も可能です。
+     - 入力欄の **`Aa`** で太字送信、**`♪`** 挿入、**`時刻`** ボタンで `2000年〜3000年` の任意送信日時を指定可能（直前のメッセージより前の日時は指定不可）。
+     - アイコン長押しで `@メンション`、メッセージ長押しで削除、左メンバー長押しで「オンライン／ボイスチャット／オフライン」切替および「状態切替に時間を設定」、マイクアイコンクリックでミュート切替ができます。
+   - **黄色い点（没入モード・起動時の初期状態）**：
+     - 編集欄をすべて隠す閲覧専用画面です。操作言語を中国語や英語に切り替えても、キャラ名と没入画面のUI文言は日本語のまま維持されます。
+   - **赤い点（自動再生モード）**：
+     - 「送信時刻の流速（完全実時間／等比例 `10×–300×`）」または「固定時間間隔（`0.5秒〜60秒`）」で再生（全ステップ最短 `0.5秒`）。
+     - 「今日の日時に固定」／「再生中のメッセージ日時を基準（24時跨ぎで昨日・今日が変化）」、開始位置、予約済み状態切替イベントの同時再生を設定できます。
 
-2. **会話管理とローカル保存**
-   - 左上「25時、ナイトコードで。▾」から会話の切替・作成（空またはテンプレート複製）、言語切替（`中文` / `日本語` / `EN`）、JSON バックアップの書き出し／読み込み（ローカル保存メディア含む）、2段階確認付きローカルキャッシュ全消去が可能です。
-   - すべてのデータはブラウザの `localStorage` と `IndexedDB` のみに保存されます。
+2. **会話管理とバックアップ（左上 `25時、ナイトコードで。▾`）**
+   - 会話の切替・新規作成（空／テンプレート複製）・削除、操作UI言語切替（`中文` / `日本語` / `EN`）。
+   - JSON バックアップは通常会話・予約状態イベント・カスタムキャラ・**AI 会話と設定**・操作言語・`IndexedDB` 内のローカルメディアをまとめて書き出し／読み込みできます。
 
-3. **オープンソース向け Nightcord 本体 UI テンプレートサブページ**
-   - 制作ツール機能を取り除き、純粋な Nightcord ウィンドウ構成だけを他プロジェクトで再利用できるよう、専用の **UI テンプレートサブページ**を用意しました。
-   - **アクセス方法**：
-     - 左上「25時、ナイトコードで。▾」メニュー内の **「UI テンプレート」** をクリック；
-     - または URL に `#template`、`?view=template`、`/template` を付けてアクセス。
-   - **収録内容**：
-     - PC／スマホ幅を切り替えられるライブプレビュー。
-     - クリックでコピーできる Nightcord カラーパレット一覧。
-     - そのまま貼り付けて使える **React + Tailwind (`NightcordTemplate.tsx`)** および単一 **HTML (`nightcord-ui-template.html`)** のコピー＆ダウンロード機能。
+3. **ブラウザ直結 AI 会話モード（`#ai` / `?view=ai` / `/ai`）**
+   - **完全クライアント直結**：OpenAI 互換・DeepSeek 公式・Google Gemini・Anthropic Claude に対応。モデル一覧取得では選択中のエンドポイントが実際に返したモデルのみを表示し、API キーと会話ログは `localStorage` のみに保存します。
+   - **青い点（AI 全体設定・3タブ）**：自分の名前・アイコン・立ち位置・共通背景、モデル出力言語（`自動` / `简体中文` / `繁體中文` / `English` / `日本語`）、Web 検索、**深い思考モード**（思考テキストを画面から隠しトークン数のみ集計）、短め／ふつう／くわしくの文長リズムと上限文字数（`40–2000`）、追い返信確率、構造化 `set_send_time` による送信時刻決定と5段階ペース設定をまとめて調整できます。
+   - **黄色い点（フリートーク／寄り添いモード）**：「通常連続」と **「寄り添いモード」**（`5秒〜30分` のランダム間隔、AI 時刻推算モードでは待機時間分だけ送信時刻が進行し、端末時刻モードは影響を受けません）を選べます。途中のランダム状態切替にも対応し、再度黄色い点を押すと停止します。
+   - **メンバー長押し -> AI 設定＆状態連携**：25時メンバー4名の公式設定に沿ったプロンプトプリセット入力に対応。現在の通話／オンライン／ミュート／オフライン状態は AI コンテキストへ自動連携されます。
+   - **使用量モニター・操作・メインへ複製**：左メニュー内に全体設定・**API 使用量モニター**（今セッションと累計の実測トークン）・**通常会話へコピー**・**AI ガイド**を統合。メッセージ長押しで編集・再生成・削除、`Aa` 太字入力、`.txt` 書き出しにも対応しています。
 
-4. **ブラウザ直結 AI 会話モード（`#ai` / `?view=ai` / `/ai`）**
-   - 左上メニューの **「AI 会話モード」** から専用の AI グループチャット画面へ移動できます（初回は 5 ステップガイドを表示、同メニューの **「AI 初心者ガイド」** からいつでも再確認可能。AI 全体設定・API 使用量モニター・メインへコピー・メインへ戻るも同じ枠に整理されています）。
-   - **完全静的・ローカル保存**：OpenAI / DeepSeek 互換、Google Gemini、Anthropic Claude へブラウザから直接接続し、モデル取得時は該当プロバイダーから返却された実在モデルのみを表示します。API キーや設定は `localStorage` のみに保存されます。
-   - **右上3色ドットとメンバー連動**：
-     - **青い点（AI 全体設定）**：プロフィール／会話の振る舞い／API・モデルの3タブ構成で、自分の設定、共有 API キー、モデル出力言語（`自動` / `简体中文` / `繁體中文` / `English` / `日本語`）、Web 検索、**思考モード ON/OFF**（思考過程は画面に漏らさず思考トークンとして集計）、**詳細モードの上限文字数（`40–2000`）**、追い返信確率、送信時刻モード（AI 自律判断＋時刻補完解析）、5段階の**会話頻度**を設定できます。
-     - **黄色い点（フリートーク / 寄り添いモード）**：「通常掛け合い」に加えて **「寄り添いモード」**（`5秒〜30分` のランダム待機で送信、AI 推測時刻モードでは待機時間に応じてメッセージ時刻が進行し、端末時刻モードは影響を受けません）を選択でき、会話中に再クリックで停止します。
-     - **赤い点（自動再生）**：AI 会話ログも送信時刻や固定間隔で再生可能です。
-     - **メンバー長押し -> AI 設定**：キャラ別の API・プロンプト編集に対応し、「通話中／オンライン／ミュート／オフライン」状態もモデルへ自動共有されます。
-   - **自然なチャット挙動・用量モニター・メインへ複製**：
-     - メッセージ送信や `@キャラ名` での指名返信、`Aa` 太字入力、長押しによる **編集・再生成・削除** に加え、文脈に応じた自然なファイルカード送信や `@メンション`、送信時刻の構造化メタデータ記録に対応。
-     - **API 使用量モニター** でリクエスト数や入力・出力・思考・キャッシュ・合計トークンを実測集計し、**「メイン画面へ会話をコピー」** から任意の会話名で通常モードへそのまま複製できます。
+4. **オープンソース UI テンプレート & Nightcord スタイル Skill（`#template`）**
+   - 左上メニュー「UI テンプレート」または `#template` から開けます。PC／スマホ幅プレビュー、クリックコピー可能なカラーコード、**`NightcordTemplate.tsx`**、単一 HTML、さらに今回追加された **Nightcord スタイル Skill（`SKILL.md`）** の閲覧・コピー・保存が可能です。
 
-### ローカル開発・Cloudflare Pages デプロイ
-
-```bash
-npm install
-npm run dev
-npm run build
-```
-
-> `wrangler.jsonc`（`pages_build_output_dir: "./dist"` と `analytics_engine_datasets` バインディング `ANALYTICS` / `site_hits`）、`public/admin/index.html`、ループのない `public/_redirects`、および `functions/api/` により Cloudflare Pages へデプロイできます（集計取得には環境変数 `CF_ACCOUNT_ID`・`CF_API_TOKEN` が必要です）。カスタムAPIエンドポイント利用時は対象サーバー側の CORS 許可設定をご確認ください。
+5. **Cloudflare Pages 向けアクセス集計 & 独立 `/admin` ページ**
+   - 通常ページ表示時に `/api/hit` へサイレント送信（`ANALYTICS` -> `site_hits`）。メイン UI には一切表示しません。
+   - `/admin` は `public/admin/index.html` と `public/_redirects`（`/admin /admin/index.html 200`）で独立配信され、`/api/count` 経由で総アクセス数を取得し更新履歴を表示します。
+   - Pages 側環境変数に `CF_ACCOUNT_ID` と `CF_API_TOKEN`（Account Analytics Read 権限）を設定してください。
 
 ---
 
 ## English Guide
 
-A non-profit fan-made **"25-ji, Nightcord de."** web application recreating the late-night chat workspace with local roleplay authoring, custom timestamps, Nightcord-style file cards, step-by-step auto-playback, and a dedicated **Open-Source Core UI Template Subpage** for developers who want to reuse the pure Nightcord interface shell.
+A non-profit **"25-ji, Nightcord de."** fan-made web workspace recreating the late-night channel interface. You can author roleplay logs with custom dates and media files, replay them chronologically or at scaled speed, talk with the members through a zero-backend AI group chat mode, grab a clean open-source UI shell + `SKILL.md` style guide, or deploy it directly on Cloudflare Pages with silent Analytics Engine visit tracking.
 
 > Video Tutorials: [Bilibili](https://www.bilibili.com/video/BV1EgyWzfEtm) | [YouTube](https://www.youtube.com/watch?v=-9kCDzlmh4s)
 
-### Key Features
+### 1. Main Workspace & Auto-Playback (Top-Right 3 Dots)
 
-1. **Three Window Modes (Top-Right Dots)**
-   - **1st Cyan Dot — Role-Switch / Studio Mode**:
-     - Switch active speakers (`K`, `雪`, `えななん`, `Amia`) or create/edit custom characters and avatars.
-     - Send local images (either as classic Nightcord filename cards or inline image previews), **MP4**, **MP3**, and text files with editable filenames.
-     - **Custom Date & Time**: Pick any date between `2000` and `3000` plus time, validated so new messages cannot precede the previous message.
-     - **Long-Press Controls**: Long-press character chips or avatars to `@mention`, long-press messages to delete, long-press sidebar members to switch `Online / Voice Chat / Offline`, and click mic icons to mute/unmute.
-   - **2nd Yellow Dot — Immersive Mode (Default on Launch)**:
-     - Hides all editing controls and locks sending for an authentic read-only Japanese Nightcord screen. Character names and the Immersive Mode chat interface stay in Japanese regardless of your chosen UI language (`中文` / `日本語` / `EN`).
-   - **3rd Red Dot — Auto-Playback Mode**:
-     - Switches into Immersive Mode and replays messages one by one using either **Timestamp Flow** (`Exact Real-Time` or `Proportional 10×–300×`) or a **Fixed Interval** (`0.5s – 60s`), with a `0.5s` minimum interval floor.
-     - Choose between **Anchor to Today** and **Dynamic Playback Date Rollover**, plus any starting message position.
+- **1st Cyan Dot — Role-Switch / Authoring Mode**:
+  - Switch between `K`, `雪`, `えななん`, and `Amia`, or add/edit/remove custom characters and upload local avatars.
+  - Send images (classic Nightcord filename card or inline image preview), **MP4** videos, **MP3** audio files, live microphone voice recordings, and expandable text attachments with editable filenames.
+  - Toggle **`Aa` bold**, insert **`♪`**, and pick any custom date/time (`2000–3000`, prevented from predating the previous message).
+  - **Gestures**: Long-press character pills/avatars to insert `@mention`; long-press messages to delete; long-press sidebar members to switch `Online / Voice Chat / Offline` (with optional timed transitions stored silently for playback); click mic icons to toggle mute.
+- **2nd Yellow Dot — Immersive Mode (Default on Launch)**:
+  - Hides all authoring controls and locks input. Character names and the Immersive chat view stay in authentic Japanese even when the control UI is switched to Chinese or English.
+- **3rd Red Dot — Auto-Playback Mode**:
+  - Replays messages (and optionally scheduled sidebar status transitions) starting from empty or any chosen message.
+  - Choose **Timestamp Flow** (`Exact Real-Time` or `Proportional 10x–300x`) or **Fixed Interval** (`0.5s – 60s`), all respecting a `0.5s` minimum step floor, plus **Anchor to Today** vs **Dynamic Midnight Rollover** (`昨日` / `今日`).
+- **Top-Left Menu (`25時、ナイトコードで。▾`)**:
+  - Switch/create/delete conversations, switch UI language (`中文` / `日本語` / `EN`), export/import full JSON backups (including AI chats, configs, language, and IndexedDB media), two-step cache clear, and reopen the 6-step walkthrough.
 
-2. **Local Persistence & Backups**
-   - From the top-left `25時、ナイトコードで。▾` dropdown, create/switch conversations, change UI language, **Export / Import JSON backups** (including embedded local media), or perform a two-step **Clear Local Cache**.
-   - Everything is stored purely client-side in `localStorage` and `IndexedDB`.
+### 2. Zero-Backend AI Group Chat Mode (`#ai` / `?view=ai` / `/ai`)
 
-3. **Open-Source Core UI Template Subpage**
-   - Want only the clean Nightcord chat window shell without authoring or playback logic? Open the built-in **UI Template Subpage**:
-     - Click **UI Template** inside the `25時、ナイトコードで。▾` dropdown;
-     - Or navigate directly via `#template`, `?view=template`, or `/template`.
-   - **What you get on the template subpage**:
-     - Live interactive preview with Desktop / Mobile width toggle.
-     - Click-to-copy Nightcord hex color tokens.
-     - Ready-to-use **React + Tailwind (`NightcordTemplate.tsx`)** and zero-dependency **Standalone HTML (`nightcord-ui-template.html`)** source tabs with one-click copy and file download.
+- Open **AI Chat Mode** from the top-left `25時、ナイトコードで。▾` dropdown. Connects straight from the browser to **OpenAI-compatible**, **DeepSeek**, **Google Gemini**, and **Anthropic Claude** endpoints; API keys and logs stay strictly in `localStorage`.
+- Fetching models renders only models actually returned by your endpoint.
+- **Cyan Dot (AI Settings — 3 Tabs)**: Configure your profile/avatar & shared setting, model output language (`Auto` / `简体中文` / `繁體中文` / `English` / `日本語`), Web Search toggle, **Deep Thinking toggle** (strips `<think>`/thought prose from chat while still logging reasoning tokens), reply cadence (`Short` including crisp single-line/word replies, `Normal`, or `Detailed` with a `40–2000` char ceiling), follow-up banter probability, and autonomous `set_send_time` timestamping across 5 chat frequency presets.
+- **Yellow Dot (Group Auto-Chat & Companion Mode)**: Run steady turn-by-turn banter or **Companion Mode** (`5s–30m` randomized waits; advances timestamps naturally under AI-Inferred Timing while leaving Real-Time clock unaffected), with optional random voice/online/mute/offline shifts. Click the Yellow Dot again to stop.
+- **Sidebar Long-Press -> AI Settings & Status Sync**: Updated official-lore character presets for `K`, `雪`, `えななん`, and `Amia`; live voice/online/muted/offline presence is passed into model context. Models naturally decide `@mentions` and contextual file attachments.
+- **Tools Inside the AI Dropdown**: Consolidated AI Settings, **API Usage Monitor** (tracks actual reported tokens per session & all-time without extra API calls), **Copy Chat to Main**, `.txt` transcript export, long-press **Edit / Regenerate / Delete**, and **Aa** bold message sending.
 
-4. **Pure-Static Direct AI Chat Mode (`#ai` / `?view=ai` / `/ai`)**
-   - Click **AI Chat Mode** in the `25時、ナイトコードで。▾` dropdown to enter the AI group chat workspace (with a 5-step guide on first visit, replayable anytime from **AI Beginner Guide** in the same menu; AI settings, usage monitor, copy-to-main, and return-to-main are grouped together cleanly inside the AI dropdown).
-   - **Zero Backend / Local Storage Only**: Connects directly from the browser to OpenAI / DeepSeek-compatible, Google Gemini, or Anthropic Claude APIs, showing only provider-returned models after fetching. Keys and character prompts are stored strictly in `localStorage`.
-   - **Top-Right Dots & Member Sync**:
-     - **1st Cyan Dot (AI Global Settings)**: Organized into 3 tabs (`My Profile`, `Chat Behavior`, `API & Model`) covering your persona, shared API key, independent model output language (`Auto` / `简体中文` / `繁體中文` / `English` / `日本語`), web search toggle, **Deep Thinking toggle** (strips internal thoughts from replies while still tracking reasoning tokens), varied reply lengths with a configurable **Detailed Max Chars cap (`40–2000`)**, follow-up chance, autonomous message time inference (with dedicated time-analyzer fallback), and 5-level **Chat Frequency** bias.
-     - **2nd Yellow Dot (Autonomous / Companion Chat)**: Supports **Standard** continuous banter or **Companion Mode** (customizable `5s–30m` random intervals; under AI-Inferred Time timestamps advance by the random interval waited, while Real-Time device clock mode remains unaffected) plus optional presence transitions; click the Yellow Dot again anytime to stop.
-     - **3rd Red Dot (Auto-Playback)**: Replays AI chat logs at real-time speed or fixed intervals.
-     - **Sidebar Long-Press -> AI Settings**: Configure per-character API overrides and updated official Nightcord lore prompts; each member's live status (`Voice / Online / Muted / Offline`) is automatically passed to the AI context.
-   - **Natural Replies, Usage Monitor & Copy to Main**:
-     - Reply directly or target speakers with `@Name`, toggle `Aa` bold formatting when sending messages, and long-press any message to **Edit, Regenerate, or Delete**. Models decide message timestamps as structured metadata (never printed in message body) and may naturally `@mention` members or share contextual file cards.
-     - Inspect real API token metrics (requests, input, output, reasoning, cached, and total tokens for session & lifetime) in **API Usage Monitor**, or use **Copy Chat to Main** to transfer an AI session straight into a new conversation in the main editor.
+### 3. Open-Source UI Template & Nightcord Style Skill (`#template`)
 
-### Local Development & Cloudflare Pages
+- Open via **UI Template** inside `25時、ナイトコードで。▾` or go straight to `#template`, `?view=template`, or `/template`.
+- Includes Desktop/Mobile live shell preview, click-to-copy palette tokens, clean **`NightcordTemplate.tsx`** and **`nightcord-ui-template.html`** source exports, plus a dedicated top entry and **`Style Skill (SKILL.md)`** viewer/download tab containing exact Nightcord design rules, SVG paths, component snippets, and anti-patterns for AI coding tools.
+
+### 4. Stealth Visit Counter, `/admin` Page & Cloudflare Pages Setup
+
+- **How it works**: Main routes run a silent background `fetch('/api/hit').catch(() => {})` wired to `functions/api/hit.js` (`ANALYTICS.writeDataPoint({ doubles: [1] })`). Zero counters or admin links appear in the main app.
+- **`/admin` Route**: Served directly from static `public/admin/index.html` via `public/_redirects` (`/admin  /admin/index.html  200`), displaying total visits from `/api/count` (queries Analytics Engine SQL on `site_hits`, returning `0` on uninitialized empty datasets) alongside the full release changelog.
+- **Cloudflare Pages Configuration (`wrangler.jsonc`)**:
+  - Build command: `npm run build` -> output directory `./dist` (`esbuild@^0.28.0` aligned for Vite 8)
+  - Binding: `analytics_engine_datasets` binding `ANALYTICS` -> dataset `site_hits` (pure Pages config, no Worker-only `main`/`assets` keys)
+  - Environment Secrets on Pages: `CF_ACCOUNT_ID` and `CF_API_TOKEN` (with **Account Analytics: Read** permission).
+
+### 5. Local Development & Commands
 
 ```bash
 npm install
-npm run dev
-npm run build
+npm run dev      # Dev server on port 3000
+npm run build    # Build production bundle into ./dist
+npm run lint     # tsc --noEmit
+npx tsx --test src/utils/nightcordState.test.ts src/utils/aiClient.test.ts
 ```
 
-> Configured via `wrangler.jsonc` (`pages_build_output_dir: "./dist"` and `analytics_engine_datasets` binding `ANALYTICS` to `site_hits`), static `public/admin/index.html`, loop-free `public/_redirects`, and `functions/api/` for Cloudflare Pages (`CF_ACCOUNT_ID` and `CF_API_TOKEN` env secrets required for reading analytics totals). When using custom third-party endpoints, ensure the upstream API supports browser CORS requests.
+> Note: Plain `vite` dev mode does not run Cloudflare Pages Functions (`/api/count` returns unavailable locally until deployed to Cloudflare Pages with credentials). Custom AI API endpoints must permit browser CORS requests.
 
 ---
 
@@ -202,9 +249,9 @@ npm run build
   - キャラクター設定・名称・ビジュアル原案および「25時、ナイトコードで。」（Nightcord）に関する権利は **SEGA** および原著作権者に帰属します。
   - Character designs, names, visual motifs, and **Nightcord** intellectual property belong to **SEGA** and the original copyright holders.
 - **Open-Source License / 开源协议 / ライセンス**：
-  - 本项目自身的原创代码与 UI 模板实现采用 **[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)**（署名-非商业性使用-相同方式共享 4.0 国际许可协议）开源。使用或二次分发时请保留原作者署名、禁止商业用途，并以相同协议共享；此协议不影响 SEGA 对原作内容享有的权利。
-  - 本プロジェクトのオリジナルコードおよび UI テンプレート部分は **[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)**（表示 - 非営利 - 継承 4.0 国際）の下で公開されています。
-  - Original source code and UI template implementations in this repository are licensed under **[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)** (Attribution-NonCommercial-ShareAlike 4.0 International), without affecting SEGA's rights over the original IP.
+  - 本项目自身的原创代码、UI 模板及风格规范 Skill 采用 **[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)**（署名-非商业性使用-相同方式共享 4.0 国际许可协议）开源。使用或二次分发时请保留原作者署名、禁止商业用途，并以相同协议共享；此协议不影响 SEGA 对原作内容享有的权利。
+  - 本プロジェクトのオリジナルコードおよび UI テンプレート・スタイル Skill 部分は **[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)**（表示 - 非営利 - 継承 4.0 国際）の下で公開されています。
+  - Original source code, UI template implementations, and the Style Skill in this repository are licensed under **[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)** (Attribution-NonCommercial-ShareAlike 4.0 International), without affecting SEGA's rights over the original IP.
 
 ### 相关链接 / リンク / Links
 
