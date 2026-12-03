@@ -1,4 +1,6 @@
+// 查询 Analytics Engine 中 site_hits 数据集的总访问量
 export async function onRequest(context) {
+  // 严格从 Cloudflare Pages 环境变量读取凭证，禁止硬编码
   const accountId =
     typeof context?.env?.CF_ACCOUNT_ID === 'string' ? context.env.CF_ACCOUNT_ID.trim() : '';
   const apiToken =

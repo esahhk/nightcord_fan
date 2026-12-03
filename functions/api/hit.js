@@ -1,3 +1,4 @@
+// 静默记录网页访问量到 Analytics Engine（site_hits）
 export async function onRequest(context) {
   try {
     if (
@@ -11,6 +12,13 @@ export async function onRequest(context) {
       });
     }
   } catch {
+    // 忽略异常以保证访问打点不影响前端主流程
   }
-  return new Response(null, { status: 204 });
+
+  return new Response(null, {
+    status: 204,
+    headers: {
+      'Cache-Control': 'no-store',
+    },
+  });
 }

@@ -1,0 +1,1038 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>25時、ナイトコードで。 - Admin</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        background: #3f3352;
+        color: #efebf5;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans SC", "Noto Sans JP", sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .app {
+        display: flex;
+        flex-direction: column;
+        height: 100dvh;
+        width: 100%;
+        overflow: hidden;
+        background: #3f3352;
+      }
+
+      /* 顶部装饰窗口栏，保持与主页面一致 */
+      .titlebar {
+        height: 28px;
+        min-height: 28px;
+        background: #211a2c;
+        border-bottom: 1px solid #191322;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        padding: 0 14px;
+        gap: 8px;
+        flex-shrink: 0;
+        user-select: none;
+      }
+
+      .dot {
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+      }
+
+      .body {
+        position: relative;
+        display: flex;
+        flex: 1;
+        min-height: 0;
+      }
+
+      .backdrop {
+        display: none;
+        position: fixed;
+        inset: 28px 0 0 0;
+        z-index: 20;
+        background: rgba(0, 0, 0, 0.5);
+      }
+
+      .backdrop.open {
+        display: block;
+      }
+
+      /* 左侧 Nightcord 风格导航栏 */
+      .sidebar {
+        width: 228px;
+        flex-shrink: 0;
+        display: flex;
+        flex-direction: column;
+        border-right: 1px solid #241b30;
+        background: #2e243d;
+        z-index: 30;
+      }
+
+      .server-head {
+        height: 54px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid #241b30;
+        padding: 0 16px;
+        gap: 8px;
+      }
+
+      .server-name {
+        font-size: 13.5px;
+        font-weight: 500;
+        color: #eae6f1;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .server-tag {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        color: #9a90a8;
+      }
+
+      .sidebar-content {
+        flex: 1;
+        overflow-y: auto;
+        padding-top: 12px;
+      }
+
+      .section-label {
+        margin-bottom: 6px;
+        padding: 0 14px;
+        font-size: 11px;
+        font-weight: 500;
+        color: #9e95b0;
+      }
+
+      .section-label.spaced {
+        margin-top: 20px;
+      }
+
+      .channel-wrap {
+        padding: 0 10px;
+      }
+
+      .channel-item {
+        height: 34px;
+        border-radius: 6px;
+        background: #3e3252;
+        padding: 0 10px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 13.5px;
+        font-weight: 500;
+        color: #ffffff;
+      }
+
+      .dataset-row {
+        margin: 0 6px;
+        height: 36px;
+        padding: 0 12px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .dataset-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+      }
+
+      .dataset-avatar {
+        position: relative;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: #4c3e65;
+        flex-shrink: 0;
+      }
+
+      .status-indicator {
+        position: absolute;
+        right: -2px;
+        bottom: -2px;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        border: 2px solid #2e243d;
+        background: #55d8c1;
+      }
+
+      .status-indicator.error {
+        background: #eb7f97;
+      }
+
+      .dataset-name {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 12px;
+        font-weight: 500;
+        color: #dcd7e5;
+      }
+
+      .dataset-type {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 10.5px;
+        color: #9a90a8;
+      }
+
+      .sidebar-footer {
+        border-top: 1px solid #241b30;
+        padding: 12px;
+      }
+
+      .lang-switch {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 2px;
+        border-radius: 7px;
+        border: 1px solid #3c3052;
+        background: #1f172b;
+        padding: 2px;
+      }
+
+      .lang-btn {
+        cursor: pointer;
+        border: none;
+        border-radius: 5px;
+        padding: 4px 0;
+        background: transparent;
+        font-size: 11px;
+        font-weight: 500;
+        color: #9b90ad;
+        transition: background-color 0.15s, color 0.15s;
+      }
+
+      .lang-btn:hover {
+        color: #ffffff;
+      }
+
+      .lang-btn.active {
+        background: #4c3e65;
+        color: #ffffff;
+      }
+
+      /* 右侧主区域 */
+      .main {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        background: #3f3352;
+      }
+
+      .chat-head {
+        height: 52px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid #2f2540;
+        padding: 0 20px;
+        gap: 12px;
+      }
+
+      .head-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+      }
+
+      .menu-btn {
+        display: none;
+        width: 32px;
+        height: 32px;
+        border: none;
+        border-radius: 6px;
+        background: transparent;
+        color: #cfc8dc;
+        cursor: pointer;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+
+      .menu-btn:hover {
+        background: #4a3c60;
+      }
+
+      .head-title {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 700;
+        color: #efebf5;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .refresh-btn {
+        flex-shrink: 0;
+        cursor: pointer;
+        border-radius: 6px;
+        border: 1px solid #524468;
+        background: #2e243d;
+        padding: 6px 12px;
+        font-size: 12px;
+        font-weight: 500;
+        color: #efebf5;
+        transition: border-color 0.15s, background-color 0.15s, opacity 0.15s;
+      }
+
+      .refresh-btn:hover:not(:disabled) {
+        border-color: rgba(100, 210, 230, 0.6);
+        background: #3a2d4d;
+      }
+
+      .refresh-btn:disabled {
+        cursor: not-allowed;
+        opacity: 0.55;
+      }
+
+      .stream {
+        flex: 1;
+        overflow-y: auto;
+        padding: 24px 28px;
+      }
+
+      .stream-inner {
+        max-width: 820px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+
+      .stat-card {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 16px;
+        border-radius: 8px;
+        border: 1px solid #524468;
+        background: rgba(46, 36, 61, 0.9);
+        padding: 16px 20px;
+      }
+
+      .stat-label {
+        font-size: 12px;
+        font-weight: 500;
+        color: #9a90a8;
+      }
+
+      .stat-value {
+        margin-top: 6px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 38px;
+        line-height: 1;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        font-variant-numeric: tabular-nums;
+        color: #efebf5;
+      }
+
+      .stat-meta {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 11.5px;
+        color: #9a90a8;
+      }
+
+      .meta-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #f6ce71;
+      }
+
+      .meta-dot.ready {
+        background: #55d8c1;
+      }
+
+      .meta-dot.error {
+        background: #eb7f97;
+      }
+
+      .changelog-section {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .divider-head {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .divider-head h2 {
+        margin: 0;
+        font-size: 13px;
+        font-weight: 700;
+        color: #dcd7e5;
+      }
+
+      .divider-line {
+        height: 1px;
+        flex: 1;
+        background: #504266;
+      }
+
+      .log-list {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .log-card {
+        border-radius: 8px;
+        border: 1px solid #524468;
+        background: rgba(46, 36, 61, 0.85);
+        padding: 14px 20px;
+      }
+
+      .log-top {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .log-title-group {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        min-width: 0;
+      }
+
+      .log-version {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 12.5px;
+        font-weight: 700;
+      }
+
+      .log-title {
+        margin: 0;
+        font-size: 13.5px;
+        font-weight: 700;
+        color: #efebf5;
+      }
+
+      .log-latest {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 10.5px;
+        font-weight: 500;
+        color: #64d2e6;
+      }
+
+      .log-date {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+        color: #9a90a8;
+      }
+
+      .log-items {
+        margin: 10px 0 0;
+        padding: 0;
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .log-items li {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        font-size: 12.5px;
+        line-height: 1.55;
+        color: #d7d0e4;
+      }
+
+      .log-bullet {
+        margin-top: 7px;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        flex-shrink: 0;
+      }
+
+      @media (max-width: 767px) {
+        .sidebar {
+          position: fixed;
+          top: 28px;
+          bottom: 0;
+          left: 0;
+          transform: translateX(-100%);
+          transition: transform 0.2s ease;
+        }
+
+        .sidebar.open {
+          transform: translateX(0);
+        }
+
+        .menu-btn {
+          display: flex;
+        }
+
+        .chat-head {
+          padding: 0 16px;
+        }
+
+        .stream {
+          padding: 20px 16px;
+        }
+
+        .stat-value {
+          font-size: 32px;
+        }
+
+        .log-card {
+          padding: 14px 16px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app" data-testid="admin-subpage">
+      <div class="titlebar">
+        <span class="dot" style="background: #64d2e6"></span>
+        <span class="dot" style="background: #f6ce71"></span>
+        <span class="dot" style="background: #eb7f97"></span>
+      </div>
+
+      <div class="body">
+        <div id="mobile-backdrop" class="backdrop"></div>
+
+        <aside id="sidebar" class="sidebar">
+          <div class="server-head">
+            <span class="server-name">25時、ナイトコードで。</span>
+            <span class="server-tag">ADMIN</span>
+          </div>
+
+          <div class="sidebar-content">
+            <div id="label-nav" class="section-label">频道</div>
+            <div class="channel-wrap">
+              <div class="channel-item">
+                <svg width="17" height="17" viewBox="0 0 100 100" aria-hidden="true">
+                  <path
+                    fill-rule="evenodd"
+                    d="M 50 7 A 43 43 0 1 0 50 93 A 43 43 0 1 0 50 7 Z M 58.8 17.5 A 32.5 32.5 0 1 1 58.8 82.5 A 32.5 32.5 0 1 1 58.8 17.5 Z"
+                    fill="#FFFFFF"
+                  />
+                  <circle cx="48.3" cy="50" r="5.6" fill="#FFFFFF" />
+                  <circle cx="69.3" cy="50" r="5.6" fill="#FFFFFF" />
+                </svg>
+                <span id="nav-overview">数据概览</span>
+              </div>
+            </div>
+
+            <div id="label-dataset" class="section-label spaced">数据源</div>
+            <div class="dataset-row">
+              <div class="dataset-left">
+                <span class="dataset-avatar">
+                  <span id="sidebar-status-dot" class="status-indicator"></span>
+                </span>
+                <span class="dataset-name">site_hits</span>
+              </div>
+              <span class="dataset-type">AE</span>
+            </div>
+          </div>
+
+          <div class="sidebar-footer">
+            <div class="lang-switch">
+              <button type="button" class="lang-btn active" data-lang="zh" data-action="admin-lang-zh">
+                中文
+              </button>
+              <button type="button" class="lang-btn" data-lang="ja" data-action="admin-lang-ja">
+                日本語
+              </button>
+              <button type="button" class="lang-btn" data-lang="en" data-action="admin-lang-en">
+                EN
+              </button>
+            </div>
+          </div>
+        </aside>
+
+        <main class="main">
+          <header class="chat-head">
+            <div class="head-left">
+              <button id="menu-btn" type="button" class="menu-btn" aria-label="Menu">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path
+                    d="M2.5 4H13.5M2.5 8H13.5M2.5 12H13.5"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                  />
+                </svg>
+              </button>
+              <svg width="20" height="20" viewBox="0 0 100 100" aria-hidden="true">
+                <path
+                  fill-rule="evenodd"
+                  d="M 50 7 A 43 43 0 1 0 50 93 A 43 43 0 1 0 50 7 Z M 58.8 17.5 A 32.5 32.5 0 1 1 58.8 82.5 A 32.5 32.5 0 1 1 58.8 17.5 Z"
+                  fill="#FFFFFF"
+                />
+                <circle cx="48.3" cy="50" r="5.6" fill="#FFFFFF" />
+                <circle cx="69.3" cy="50" r="5.6" fill="#FFFFFF" />
+              </svg>
+              <h1 id="head-title" class="head-title">访问统计与更新日志</h1>
+            </div>
+
+            <button
+              id="refresh-btn"
+              type="button"
+              class="refresh-btn"
+              data-action="admin-refresh-count"
+            >
+              刷新
+            </button>
+          </header>
+
+          <div class="stream">
+            <div class="stream-inner">
+              <section class="stat-card">
+                <div>
+                  <div id="visits-label" class="stat-label">总访问次数</div>
+                  <div id="visit-count" class="stat-value" data-testid="admin-visit-count">...</div>
+                </div>
+                <div class="stat-meta">
+                  <span id="meta-dot" class="meta-dot"></span>
+                  <span id="meta-text">正在查询...</span>
+                </div>
+              </section>
+
+              <section class="changelog-section">
+                <div class="divider-head">
+                  <h2 id="changelog-title">更新日志</h2>
+                  <div class="divider-line"></div>
+                </div>
+                <div id="log-list" class="log-list"></div>
+              </section>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        // 多语言界面文案配置
+        var COPY = {
+          zh: {
+            channelTitle: '访问统计与更新日志',
+            sectionNav: '频道',
+            navOverview: '数据概览',
+            sectionDataset: '数据源',
+            visitsLabel: '总访问次数',
+            visitsLoading: '正在查询...',
+            visitsUnavailable: '暂不可用',
+            refreshBtn: '刷新',
+            changelogTitle: '更新日志',
+            latestTag: '最新',
+          },
+          ja: {
+            channelTitle: 'アクセス統計・更新履歴',
+            sectionNav: 'チャンネル',
+            navOverview: '概要',
+            sectionDataset: 'データソース',
+            visitsLabel: '総アクセス数',
+            visitsLoading: '取得中...',
+            visitsUnavailable: '取得不可',
+            refreshBtn: '更新',
+            changelogTitle: '更新履歴',
+            latestTag: '最新',
+          },
+          en: {
+            channelTitle: 'Analytics & Changelog',
+            sectionNav: 'Channels',
+            navOverview: 'Overview',
+            sectionDataset: 'Dataset',
+            visitsLabel: 'Total Visits',
+            visitsLoading: 'Loading...',
+            visitsUnavailable: 'Unavailable',
+            refreshBtn: 'Refresh',
+            changelogTitle: 'Changelog',
+            latestTag: 'Latest',
+          },
+        };
+
+        // 更新日志数据
+        var CHANGELOG = [
+          {
+            version: 'v2.4',
+            date: '2026-12-03',
+            accent: '#64D2E6',
+            locales: {
+              zh: {
+                title: '界面精简与访问统计上线',
+                items: [
+                  '接入 Cloudflare Pages Functions 与 Analytics Engine 隐形访问计数',
+                  '独立静态管理页 /admin，自动查询总访问量并展示更新日志',
+                  '精简各弹窗冗余说明与防御性提示，完善主界面与 AI 新手引导细节',
+                ],
+              },
+              ja: {
+                title: 'UI整理・アクセス集計対応',
+                items: [
+                  'Cloudflare Pages Functions + Analytics Engine によるステルス訪問カウントを追加',
+                  '独立管理ページ /admin を実装し、総アクセス数取得と更新履歴を掲載',
+                  '各モーダルの冗長な説明文を整理し、通常・AI ガイドの案内内容を改善',
+                ],
+              },
+              en: {
+                title: 'UI Copy Cleanup & Analytics Route',
+                items: [
+                  'Added silent hit tracking via Cloudflare Pages Functions and Analytics Engine',
+                  'Added standalone /admin page displaying total visits and release changelog',
+                  'Trimmed redundant helper text across modals and refined onboarding steps',
+                ],
+              },
+            },
+          },
+          {
+            version: 'v2.3',
+            date: '2026-11-30',
+            accent: '#F6CE71',
+            locales: {
+              zh: {
+                title: 'AI 对话功能深化与用量监测',
+                items: [
+                  '自由活动新增「陪伴模式」（5 秒–30 分钟随机等待，支持推进模拟时间戳）',
+                  '新增深度思考模式开关、独立模型输出语言开关及详细篇幅上限调节',
+                  '新增真实 API Token 用量监测（区分当前会话与历史累计）与会话复制到主页面',
+                ],
+              },
+              ja: {
+                title: 'AI会話拡張・トークン使用量モニター',
+                items: [
+                  'フリートークに「寄り添いモード」（5秒〜30分のランダム待機・時刻連動）を追加',
+                  '思考モード切替・モデル出力言語設定・詳細モード上限文字数設定を追加',
+                  '実測 API トークン使用量モニターとメイン画面への会話コピー機能を実装',
+                ],
+              },
+              en: {
+                title: 'AI Companion Mode & Token Usage Monitor',
+                items: [
+                  'Added Companion Mode with customizable 5s–30m autonomous interval timing',
+                  'Added Deep Thinking toggle, output language selector, and detailed length cap',
+                  'Added real API token usage tracking modal and one-click Copy Chat to Main',
+                ],
+              },
+            },
+          },
+          {
+            version: 'v2.2',
+            date: '2026-11-18',
+            accent: '#EB7F97',
+            locales: {
+              zh: {
+                title: '时间推理、成员状态联动与富文本',
+                items: [
+                  '模型自主决定消息发送时间并写入结构化时间戳字段，支持五档聊天频率倾向',
+                  '左侧成员的语言通话 / 文字在线 / 静音 / 离线状态实时同步给模型感知',
+                  '支持模型按情景自主发送文件卡片与自然 @提及，修复输入框 Aa 加粗效果',
+                ],
+              },
+              ja: {
+                title: '送信時刻推論・通話状態連動・太字対応',
+                items: [
+                  '構造化タイムスタンプによる自律時刻決定と5段階の会話頻度設定を導入',
+                  '通話中 / オンライン / ミュート / オフライン状態をモデルコンテキストへ連携',
+                  '文脈に応じたファイル送信・自然な @メンション・Aa 太字入力に対応',
+                ],
+              },
+              en: {
+                title: 'Structured AI Timing & Presence Sync',
+                items: [
+                  'Added autonomous structured message timestamps with 5-level frequency bias',
+                  'Synced live member voice, online, muted, and offline presence into AI context',
+                  'Added contextual AI file attachments, natural @mentions, and bold Aa input',
+                ],
+              },
+            },
+          },
+          {
+            version: 'v2.1',
+            date: '2026-11-05',
+            accent: '#55D8C1',
+            locales: {
+              zh: {
+                title: '开源 UI 模板子页面与备份完善',
+                items: [
+                  '新增 #template 开源 UI 模板子页面，支持桌面/移动预览与 TSX / HTML 导出',
+                  'JSON 本地备份同步保存 AI 会话记录、角色配置与本地缓存媒体文件',
+                ],
+              },
+              ja: {
+                title: 'オープンソース UI テンプレート公開・バックアップ強化',
+                items: [
+                  'TSX / 単一 HTML をコピー・保存できる #template サブページを追加',
+                  'JSON バックアップに AI 会話履歴と各種設定・ローカルメディアを統合',
+                ],
+              },
+              en: {
+                title: 'Open-Source UI Template & Unified Backups',
+                items: [
+                  'Added #template subpage with live viewport toggle and TSX / HTML code export',
+                  'Included AI conversations, configs, and cached media inside local JSON backups',
+                ],
+              },
+            },
+          },
+          {
+            version: 'v2.0',
+            date: '2026-10-20',
+            accent: '#9A90A8',
+            locales: {
+              zh: {
+                title: 'Nightcord 创作与自动播放核心架构',
+                items: [
+                  '支持多角色切换、自定义角色头像与 2000–3000 年任意发送时间编辑',
+                  '支持图片卡片/原图、MP4、MP3、文本文件及流速/等距逐条自动播放',
+                ],
+              },
+              ja: {
+                title: 'Nightcord 制作・自動再生コア実装',
+                items: [
+                  'ロール切替・カスタムアイコン・2000〜3000年の日時指定送信を実装',
+                  'ファイルカード・動画・音声送信およびタイムライン流速自動再生に対応',
+                ],
+              },
+              en: {
+                title: 'Core Studio & Auto-Playback Engine',
+                items: [
+                  'Implemented role switching, custom avatars, and 2000–3000 custom timestamps',
+                  'Added file cards, audio/video attachments, and timeline-paced auto-playback',
+                ],
+              },
+            },
+          },
+        ];
+
+        var currentLang = 'zh';
+        try {
+          var savedLang = localStorage.getItem('nightcord_lang_v1');
+          if (savedLang === 'zh' || savedLang === 'ja' || savedLang === 'en') {
+            currentLang = savedLang;
+          }
+        } catch (e) {}
+
+        var statusState = 'loading';
+        var visitCount = null;
+
+        var sidebarEl = document.getElementById('sidebar');
+        var backdropEl = document.getElementById('mobile-backdrop');
+        var menuBtn = document.getElementById('menu-btn');
+        var refreshBtn = document.getElementById('refresh-btn');
+        var countEl = document.getElementById('visit-count');
+        var metaDotEl = document.getElementById('meta-dot');
+        var metaTextEl = document.getElementById('meta-text');
+        var sidebarStatusDotEl = document.getElementById('sidebar-status-dot');
+        var logListEl = document.getElementById('log-list');
+        var langButtons = document.querySelectorAll('.lang-btn');
+
+        function closeMobileMenu() {
+          sidebarEl.classList.remove('open');
+          backdropEl.classList.remove('open');
+        }
+
+        menuBtn.addEventListener('click', function () {
+          var willOpen = !sidebarEl.classList.contains('open');
+          sidebarEl.classList.toggle('open', willOpen);
+          backdropEl.classList.toggle('open', willOpen);
+        });
+
+        backdropEl.addEventListener('click', closeMobileMenu);
+
+        function renderStatus() {
+          var copy = COPY[currentLang];
+          metaDotEl.className = 'meta-dot';
+          sidebarStatusDotEl.className = 'status-indicator';
+
+          if (statusState === 'ready' && visitCount !== null) {
+            countEl.textContent = visitCount.toLocaleString();
+            metaDotEl.classList.add('ready');
+            metaTextEl.textContent = '/api/count';
+            refreshBtn.disabled = false;
+          } else if (statusState === 'loading') {
+            countEl.textContent = '...';
+            metaTextEl.textContent = copy.visitsLoading;
+            refreshBtn.disabled = true;
+          } else {
+            countEl.textContent = '--';
+            metaDotEl.classList.add('error');
+            sidebarStatusDotEl.classList.add('error');
+            metaTextEl.textContent = copy.visitsUnavailable;
+            refreshBtn.disabled = false;
+          }
+        }
+
+        function renderChangelog() {
+          var copy = COPY[currentLang];
+          logListEl.textContent = '';
+
+          for (var i = 0; i < CHANGELOG.length; i++) {
+            var entry = CHANGELOG[i];
+            var localized = entry.locales[currentLang];
+
+            var card = document.createElement('article');
+            card.className = 'log-card';
+
+            var top = document.createElement('div');
+            top.className = 'log-top';
+
+            var titleGroup = document.createElement('div');
+            titleGroup.className = 'log-title-group';
+
+            var ver = document.createElement('span');
+            ver.className = 'log-version';
+            ver.style.color = entry.accent;
+            ver.textContent = entry.version;
+            titleGroup.appendChild(ver);
+
+            var title = document.createElement('h3');
+            title.className = 'log-title';
+            title.textContent = localized.title;
+            titleGroup.appendChild(title);
+
+            if (i === 0) {
+              var latest = document.createElement('span');
+              latest.className = 'log-latest';
+              latest.textContent = copy.latestTag;
+              titleGroup.appendChild(latest);
+            }
+
+            var date = document.createElement('time');
+            date.className = 'log-date';
+            date.textContent = entry.date;
+
+            top.appendChild(titleGroup);
+            top.appendChild(date);
+            card.appendChild(top);
+
+            var ul = document.createElement('ul');
+            ul.className = 'log-items';
+
+            for (var j = 0; j < localized.items.length; j++) {
+              var li = document.createElement('li');
+              var bullet = document.createElement('span');
+              bullet.className = 'log-bullet';
+              bullet.style.backgroundColor = entry.accent;
+              var span = document.createElement('span');
+              span.textContent = localized.items[j];
+              li.appendChild(bullet);
+              li.appendChild(span);
+              ul.appendChild(li);
+            }
+
+            card.appendChild(ul);
+            logListEl.appendChild(card);
+          }
+        }
+
+        function applyLanguage(nextLang) {
+          currentLang = nextLang;
+          var copy = COPY[currentLang];
+
+          document.getElementById('label-nav').textContent = copy.sectionNav;
+          document.getElementById('nav-overview').textContent = copy.navOverview;
+          document.getElementById('label-dataset').textContent = copy.sectionDataset;
+          document.getElementById('head-title').textContent = copy.channelTitle;
+          document.getElementById('refresh-btn').textContent = copy.refreshBtn;
+          document.getElementById('visits-label').textContent = copy.visitsLabel;
+          document.getElementById('changelog-title').textContent = copy.changelogTitle;
+
+          for (var i = 0; i < langButtons.length; i++) {
+            var btn = langButtons[i];
+            btn.classList.toggle('active', btn.getAttribute('data-lang') === currentLang);
+          }
+
+          renderStatus();
+          renderChangelog();
+        }
+
+        for (var i = 0; i < langButtons.length; i++) {
+          langButtons[i].addEventListener('click', function () {
+            var next = this.getAttribute('data-lang');
+            if (next === 'zh' || next === 'ja' || next === 'en') {
+              applyLanguage(next);
+            }
+          });
+        }
+
+        // 从 /api/count 查询 Analytics Engine 统计总数
+        function loadVisitCount() {
+          statusState = 'loading';
+          renderStatus();
+
+          fetch('/api/count', {
+            method: 'GET',
+            cache: 'no-store',
+            headers: {
+              Accept: 'application/json',
+            },
+          })
+            .then(function (response) {
+              if (!response.ok) {
+                throw new Error('HTTP ' + response.status);
+              }
+              var contentType = response.headers.get('content-type') || '';
+              if (contentType.toLowerCase().indexOf('application/json') === -1) {
+                throw new Error('Non-JSON response');
+              }
+              return response.json();
+            })
+            .then(function (payload) {
+              if (!payload || typeof payload !== 'object') {
+                throw new Error('Invalid payload');
+              }
+              var raw = payload.count;
+              var numeric = typeof raw === 'number' ? raw : Number(raw);
+              if (!Number.isFinite(numeric) || numeric < 0) {
+                throw new Error('Invalid count value');
+              }
+              visitCount = Math.round(numeric);
+              statusState = 'ready';
+              renderStatus();
+            })
+            .catch(function () {
+              statusState = 'error';
+              renderStatus();
+            });
+        }
+
+        refreshBtn.addEventListener('click', loadVisitCount);
+
+        applyLanguage(currentLang);
+        loadVisitCount();
+      })();
+    </script>
+  </body>
+</html>

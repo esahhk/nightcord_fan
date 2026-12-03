@@ -540,7 +540,8 @@ test('timed member status events merge chronologically with messages and respect
   assert.equal(remaining[0].status, 'voice');
 });
 
-test('Cloudflare Pages wrangler.jsonc and public/_redirects have valid Analytics Engine, observability, and loop-free SPA config', async () => {
+// 校验 Cloudflare Pages 配置、静态管理页文件以及无循环的路由重写规则
+test('Cloudflare Pages wrangler.jsonc, public/admin/index.html, and public/_redirects have valid Pages config', async () => {
   const fs = await import('node:fs');
   const path = await import('node:path');
   const rootDir = path.resolve(import.meta.dirname, '../..');
@@ -548,23 +549,25 @@ test('Cloudflare Pages wrangler.jsonc and public/_redirects have valid Analytics
   const wranglerRaw = fs.readFileSync(path.join(rootDir, 'wrangler.jsonc'), 'utf-8');
   const wranglerConfig = JSON.parse(wranglerRaw) as {
     pages_build_output_dir?: string;
-    observability?: {
-      logs?: { enabled?: boolean; invocation_logs?: boolean; persist?: boolean };
-    };
+    main?: unknown;
+    assets?: unknown;
+    observability?: unknown;
     analytics_engine_datasets?: Array<{ binding?: string; dataset?: string }>;
   };
   assert.equal(wranglerConfig.pages_build_output_dir, './dist');
-  assert.deepEqual(wranglerConfig.observability, {
-    logs: {
-      enabled: true,
-      invocation_logs: true,
-      persist: true,
-    },
-  });
+  assert.equal(wranglerConfig.main, undefined);
+  assert.equal(wranglerConfig.assets, undefined);
+  assert.equal(wranglerConfig.observability, undefined);
   assert.deepEqual(wranglerConfig.analytics_engine_datasets, [
     { binding: 'ANALYTICS', dataset: 'site_hits' },
   ]);
   assert.equal(fs.existsSync(path.join(rootDir, 'wrangler.toml')), false);
+
+  const adminHtmlPath = path.join(rootDir, 'public/admin/index.html');
+  assert.equal(fs.existsSync(adminHtmlPath), true);
+  const adminHtml = fs.readFileSync(adminHtmlPath, 'utf-8');
+  assert.ok(adminHtml.includes('/api/count'));
+  assert.ok(adminHtml.includes('admin-visit-count'));
 
   const redirectsRaw = fs.readFileSync(path.join(rootDir, 'public/_redirects'), 'utf-8');
   const rules = redirectsRaw
@@ -574,6 +577,9 @@ test('Cloudflare Pages wrangler.jsonc and public/_redirects have valid Analytics
     .map((line) => line.split(/\s+/));
 
   assert.ok(rules.length > 0);
+  const adminRule = rules.find(([source]) => source === '/admin');
+  assert.deepEqual(adminRule, ['/admin', '/admin/index.html', '200']);
+
   const sources = new Set<string>();
   for (const parts of rules) {
     const [source, destination] = parts;

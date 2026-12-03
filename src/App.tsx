@@ -430,11 +430,12 @@ export default function App({ actions }: AppProps) {
     };
   }, []);
 
+  // 主页面加载时静默触发访问打点请求（仅在非管理页面执行）
   useEffect(() => {
     if (typeof window === 'undefined' || isAdminSubpageLocation(window.location)) {
       return;
     }
-    void fetch('/api/hit', { method: 'POST', keepalive: true }).catch(() => {});
+    fetch('/api/hit').catch(() => {});
   }, []);
 
   useEffect(() => {

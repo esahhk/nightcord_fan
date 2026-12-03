@@ -61,7 +61,7 @@ npm run dev
 npm run build
 ```
 
-> **Cloudflare Pages 部署说明**：仓库根目录已配置 `wrangler.jsonc`（`pages_build_output_dir: "./dist"`、`observability.logs` 与 `analytics_engine_datasets` 绑定 `ANALYTICS` -> `site_hits`），搭配无循环 `public/_redirects` 与 `functions/api/` 即可部署到 Cloudflare Pages。查询总访问量接口需在 Cloudflare Pages 环境变量中配置 `CF_ACCOUNT_ID` 与 `CF_API_TOKEN`。如自建自定义兼容接口需注意目标 API 须允许浏览器跨域请求（CORS）。
+> **Cloudflare Pages 部署说明**：仓库根目录已配置 `wrangler.jsonc`（`pages_build_output_dir: "./dist"` 与 `analytics_engine_datasets` 绑定 `ANALYTICS` -> `site_hits`，不含 Worker 专属的 `main` / `assets` / `observability` 字段），搭配 `public/admin/index.html`、无循环 `public/_redirects` 与 `functions/api/` 即可部署到 Cloudflare Pages。查询总访问量接口需在 Cloudflare Pages 环境变量中配置 `CF_ACCOUNT_ID` 与 `CF_API_TOKEN`。如自建自定义兼容接口需注意目标 API 须允许浏览器跨域请求（CORS）。
 
 主要核心文件说明：
 
@@ -130,7 +130,7 @@ npm run dev
 npm run build
 ```
 
-> `wrangler.jsonc`（`pages_build_output_dir: "./dist"`、`observability.logs`、および `analytics_engine_datasets` バインディング `ANALYTICS` / `site_hits`）、ループのない `public/_redirects`、および `functions/api/` により Cloudflare Pages へデプロイできます（集計取得には環境変数 `CF_ACCOUNT_ID`・`CF_API_TOKEN` が必要です）。カスタムAPIエンドポイント利用時は対象サーバー側の CORS 許可設定をご確認ください。
+> `wrangler.jsonc`（`pages_build_output_dir: "./dist"` と `analytics_engine_datasets` バインディング `ANALYTICS` / `site_hits`）、`public/admin/index.html`、ループのない `public/_redirects`、および `functions/api/` により Cloudflare Pages へデプロイできます（集計取得には環境変数 `CF_ACCOUNT_ID`・`CF_API_TOKEN` が必要です）。カスタムAPIエンドポイント利用時は対象サーバー側の CORS 許可設定をご確認ください。
 
 ---
 
@@ -187,7 +187,7 @@ npm run dev
 npm run build
 ```
 
-> Configured via `wrangler.jsonc` (`pages_build_output_dir: "./dist"`, `observability.logs`, and `analytics_engine_datasets` binding `ANALYTICS` to `site_hits`), loop-free `public/_redirects`, and `functions/api/` for Cloudflare Pages (`CF_ACCOUNT_ID` and `CF_API_TOKEN` env secrets required for reading analytics totals). When using custom third-party endpoints, ensure the upstream API supports browser CORS requests.
+> Configured via `wrangler.jsonc` (`pages_build_output_dir: "./dist"` and `analytics_engine_datasets` binding `ANALYTICS` to `site_hits`), static `public/admin/index.html`, loop-free `public/_redirects`, and `functions/api/` for Cloudflare Pages (`CF_ACCOUNT_ID` and `CF_API_TOKEN` env secrets required for reading analytics totals). When using custom third-party endpoints, ensure the upstream API supports browser CORS requests.
 
 ---
 
