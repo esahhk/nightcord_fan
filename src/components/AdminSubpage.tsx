@@ -68,10 +68,12 @@ export function AdminSubpage({ lang, onSelectLanguage }: AdminSubpageProps) {
   const copy = ADMIN_COPY[lang];
   const [visitCount, setVisitCount] = useState<number | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [errorCode, setErrorCode] = useState('');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const loadCount = useCallback(async (signal?: AbortSignal) => {
     setStatus('loading');
+    setErrorCode('');
     try {
       const response = await fetch('/api/count', {
         method: 'GET',
@@ -81,17 +83,21 @@ export function AdminSubpage({ lang, onSelectLanguage }: AdminSubpageProps) {
         },
         signal,
       });
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
-      }
       const contentType = response.headers.get('content-type') ?? '';
       if (!contentType.toLowerCase().includes('application/json')) {
-        throw new Error('Non-JSON response');
+        throw new Error(response.ok ? 'NON_JSON' : `HTTP_${response.status}`);
       }
       const payload: unknown = await response.json();
+      if (!response.ok) {
+        const apiError =
+          payload && typeof payload === 'object' && typeof (payload as { error?: unknown }).error === 'string'
+            ? (payload as { error: string }).error
+            : `HTTP_${response.status}`;
+        throw new Error(apiError);
+      }
       const parsed = parseAnalyticsCountResponse(payload);
       if (parsed === null) {
-        throw new Error('Invalid count payload');
+        throw new Error('INVALID_COUNT');
       }
       setVisitCount(parsed);
       setStatus('ready');
@@ -99,6 +105,7 @@ export function AdminSubpage({ lang, onSelectLanguage }: AdminSubpageProps) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         return;
       }
+      setErrorCode(err instanceof Error && err.message ? err.message.slice(0, 40) : 'ERROR');
       setStatus('error');
     }
   }, []);
@@ -280,7 +287,9 @@ export function AdminSubpage({ lang, onSelectLanguage }: AdminSubpageProps) {
                       ? '/api/count'
                       : status === 'loading'
                         ? copy.visitsLoading
-                        : copy.visitsUnavailable}
+                        : errorCode
+                          ? `${copy.visitsUnavailable} (${errorCode})`
+                          : copy.visitsUnavailable}
                   </span>
                 </div>
               </section>

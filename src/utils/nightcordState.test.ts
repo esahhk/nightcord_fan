@@ -867,9 +867,47 @@ test('Cloudflare Pages Functions hit.js and count.js log datapoints and query An
       (capturedInit?.headers as Record<string, string> | undefined)?.Authorization,
       'Bearer secret-token-xyz'
     );
+    assert.equal(
+      (capturedInit?.headers as Record<string, string> | undefined)?.['Content-Type'],
+      'text/plain'
+    );
     assert.equal(capturedInit?.body, 'SELECT SUM(_sample_interval) AS total FROM site_hits');
     const json = (await countRes.json()) as { count: number };
     assert.deepEqual(json, { count: 321 });
+
+    globalThis.fetch = (async () =>
+      new Response('unknown table site_hits', { status: 400 })) as typeof fetch;
+    const emptyTableRes = await countModule.onRequest({
+      env: { CF_ACCOUNT_ID: 'acc_12345', CF_API_TOKEN: 'secret-token-xyz' },
+    });
+    assert.equal(emptyTableRes.status, 200);
+    assert.deepEqual(await emptyTableRes.json(), { count: 0 });
+
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ errors: [{ message: 'Authentication error' }] }), {
+        status: 403,
+        headers: { 'Content-Type': 'application/json' },
+      })) as typeof fetch;
+    const forbiddenRes = await countModule.onRequest({
+      env: { CF_ACCOUNT_ID: 'acc_12345', CF_API_TOKEN: 'bad-token' },
+    });
+    assert.equal(forbiddenRes.status, 502);
+    assert.deepEqual(await forbiddenRes.json(), {
+      count: null,
+      error: 'UPSTREAM_403',
+      detail: 'Authentication error',
+    });
+
+    globalThis.fetch = (async () =>
+      new Response('{"total":88}\n', {
+        status: 200,
+        headers: { 'Content-Type': 'text/plain' },
+      })) as typeof fetch;
+    const ndjsonRes = await countModule.onRequest({
+      env: { CF_ACCOUNT_ID: 'acc_12345', CF_API_TOKEN: 'secret-token-xyz' },
+    });
+    assert.equal(ndjsonRes.status, 200);
+    assert.deepEqual(await ndjsonRes.json(), { count: 88 });
   } finally {
     globalThis.fetch = origFetch;
   }

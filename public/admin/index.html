@@ -845,6 +845,7 @@
         } catch (e) {}
 
         var statusState = 'loading';
+        var statusErrorCode = '';
         var visitCount = null;
 
         var sidebarEl = document.getElementById('sidebar');
@@ -889,7 +890,9 @@
             countEl.textContent = '--';
             metaDotEl.classList.add('error');
             sidebarStatusDotEl.classList.add('error');
-            metaTextEl.textContent = copy.visitsUnavailable;
+            metaTextEl.textContent = statusErrorCode
+              ? copy.visitsUnavailable + ' (' + statusErrorCode + ')'
+              : copy.visitsUnavailable;
             refreshBtn.disabled = false;
           }
         }
@@ -990,6 +993,7 @@
         // 从 /api/count 查询 Analytics Engine 统计总数
         function loadVisitCount() {
           statusState = 'loading';
+          statusErrorCode = '';
           renderStatus();
 
           fetch('/api/count', {
@@ -1000,30 +1004,40 @@
             },
           })
             .then(function (response) {
-              if (!response.ok) {
-                throw new Error('HTTP ' + response.status);
+              var contentType = (response.headers.get('content-type') || '').toLowerCase();
+              if (contentType.indexOf('application/json') === -1) {
+                throw new Error(response.ok ? 'NON_JSON' : 'HTTP_' + response.status);
               }
-              var contentType = response.headers.get('content-type') || '';
-              if (contentType.toLowerCase().indexOf('application/json') === -1) {
-                throw new Error('Non-JSON response');
-              }
-              return response.json();
+              return response.json().then(function (payload) {
+                if (!response.ok) {
+                  var errCode =
+                    payload && typeof payload.error === 'string' && payload.error
+                      ? payload.error
+                      : 'HTTP_' + response.status;
+                  throw new Error(errCode);
+                }
+                return payload;
+              });
             })
             .then(function (payload) {
               if (!payload || typeof payload !== 'object') {
-                throw new Error('Invalid payload');
+                throw new Error('INVALID_PAYLOAD');
               }
               var raw = payload.count;
               var numeric = typeof raw === 'number' ? raw : Number(raw);
               if (!Number.isFinite(numeric) || numeric < 0) {
-                throw new Error('Invalid count value');
+                throw new Error(
+                  typeof payload.error === 'string' && payload.error ? payload.error : 'INVALID_COUNT'
+                );
               }
               visitCount = Math.round(numeric);
               statusState = 'ready';
+              statusErrorCode = '';
               renderStatus();
             })
-            .catch(function () {
+            .catch(function (err) {
               statusState = 'error';
+              statusErrorCode = err && err.message ? String(err.message).slice(0, 40) : 'ERROR';
               renderStatus();
             });
         }
