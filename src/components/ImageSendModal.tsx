@@ -74,44 +74,41 @@ export function ImageSendModal({
       <form
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="nc-modal-enter flex max-h-[90dvh] w-full max-w-[400px] flex-col overflow-hidden rounded-[12px] border border-[#524468] bg-[#2E243D] text-[#EFEBF5] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        className="nc-modal-enter flex max-h-[90dvh] w-full max-w-[400px] flex-col overflow-hidden rounded-[12px] border border-[#6B6483] bg-[#3E365B] text-[#EFEBF5] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
       >
-        <div className="flex shrink-0 items-center justify-between border-b border-[#241C30] bg-[#211A2C] px-4 py-3">
+        <div className="flex shrink-0 items-center justify-between border-b border-[#29203B] bg-[#322B4A] px-4 py-3">
           <div className="flex items-center gap-2">
             <WorkChannelIcon size={17} />
             <h2 id="image-send-modal-title" className="text-[13.5px] font-bold text-[#EFEBF5]">
               {kind === 'image' ? t.imageModalTitle : t.fileModalTitle}
             </h2>
           </div>
-          <button
-            type="button"
-            aria-label={t.cancel}
-            onClick={onCancel}
-            className="cursor-pointer rounded px-2 py-0.5 text-[#9A90A8] hover:text-white"
-          >
-            ×
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5" aria-hidden="true">
+            <span className="h-[9px] w-[9px] rounded-full bg-[#45DDFD]" />
+            <span className="h-[9px] w-[9px] rounded-full bg-[#FFDD57]" />
+            <span className="h-[9px] w-[9px] rounded-full bg-[#FE55A8]" />
+          </div>
         </div>
 
         <div className="nc-scroll flex flex-col gap-3.5 p-4">
-          <div className="flex items-center justify-center rounded-[8px] border border-[#453859] bg-[#3F3352] p-3">
+          <div className="flex items-center justify-center rounded-[8px] border border-[#5E547A] bg-[#51476A] p-3">
             {kind === 'image' && displayMode === 'image' ? (
               previewUrl && (
                 <img
                   src={previewUrl}
                   alt={safeName}
-                  className="max-h-[160px] max-w-full rounded-[6px] border border-[#61527A] object-contain"
+                  className="max-h-[160px] max-w-full rounded-[6px] border border-[#7D7694] object-contain"
                 />
               )
             ) : (
-              <div className="flex h-[54px] w-full max-w-[290px] items-center justify-between rounded-[6px] border border-[#61527A] bg-[#524468] px-3.5">
+              <div className="flex h-[54px] w-full max-w-[290px] items-center justify-between rounded-[6px] border border-[#7D7694] bg-[#6B6483] px-3.5">
                 <span className="flex min-w-0 items-center gap-3">
                   <NightcordFileGlyph kind={kind} fileType={fileType} />
                   <span className="flex min-w-0 flex-col">
                     <span className="truncate text-[13.5px] leading-[1.25] font-bold text-white">
                       {safeName}
                     </span>
-                    <span className="mt-0.5 text-[10.5px] font-normal text-[#9A90A8]">
+                    <span className="mt-0.5 text-[10.5px] font-normal text-[#D8D2E3]">
                       {sizeLabel}
                     </span>
                   </span>
@@ -128,7 +125,7 @@ export function ImageSendModal({
 
           {kind === 'image' && (
             <div className="flex flex-col gap-1.5">
-              <span className="text-[11.5px] font-bold text-[#9A90A8]">{t.imageModeLabel}</span>
+              <span className="text-[11.5px] font-bold text-[#C7BED8]">{t.imageModeLabel}</span>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <button
                   type="button"
@@ -137,12 +134,12 @@ export function ImageSendModal({
                   onClick={() => setDisplayMode('card')}
                   className={`flex cursor-pointer flex-col items-start rounded-[8px] border p-2.5 text-left transition-colors ${
                     displayMode === 'card'
-                      ? 'border-[#64D2E6] bg-[#473A5C] text-white'
-                      : 'border-[#524468] bg-[#362B47] text-[#DCD7E5] hover:bg-[#3F3352]'
+                      ? 'border-[#45DDFD] bg-[#51476A] text-white'
+                      : 'border-[#5E547A] bg-[#322B4A] text-[#DCD7E5] hover:bg-[#51476A]/70'
                   }`}
                 >
                   <span className="text-[12.5px] font-bold">{t.imageModeCard}</span>
-                  <span className="mt-0.5 text-[11px] leading-[1.4] text-[#B4A9C6]">
+                  <span className="mt-0.5 text-[11px] leading-[1.4] text-[#C7BED8]">
                     {t.imageModeCardSub}
                   </span>
                 </button>
@@ -153,12 +150,12 @@ export function ImageSendModal({
                   onClick={() => setDisplayMode('image')}
                   className={`flex cursor-pointer flex-col items-start rounded-[8px] border p-2.5 text-left transition-colors ${
                     displayMode === 'image'
-                      ? 'border-[#64D2E6] bg-[#473A5C] text-white'
-                      : 'border-[#524468] bg-[#362B47] text-[#DCD7E5] hover:bg-[#3F3352]'
+                      ? 'border-[#45DDFD] bg-[#51476A] text-white'
+                      : 'border-[#5E547A] bg-[#322B4A] text-[#DCD7E5] hover:bg-[#51476A]/70'
                   }`}
                 >
                   <span className="text-[12.5px] font-bold">{t.imageModeFull}</span>
-                  <span className="mt-0.5 text-[11px] leading-[1.4] text-[#B4A9C6]">
+                  <span className="mt-0.5 text-[11px] leading-[1.4] text-[#C7BED8]">
                     {t.imageModeFullSub}
                   </span>
                 </button>
@@ -167,7 +164,7 @@ export function ImageSendModal({
           )}
 
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="image-send-filename" className="text-[11.5px] font-bold text-[#9A90A8]">
+            <label htmlFor="image-send-filename" className="text-[11.5px] font-bold text-[#C7BED8]">
               {t.imageFilenameLabel}
             </label>
             <input
@@ -176,24 +173,24 @@ export function ImageSendModal({
               value={filename}
               onChange={(e) => setFilename(e.target.value)}
               placeholder={t.imageFilenamePlaceholder}
-              className="w-full rounded-[6px] border border-[#453859] bg-[#332844] px-3 py-2 text-[13px] text-[#EFEBF5] outline-none placeholder:text-[#857A99] focus:border-[#64D2E6]"
+              className="w-full rounded-[6px] border border-[#6B6483] bg-[#29203B] px-3 py-2 text-[13px] text-[#EFEBF5] outline-none placeholder:text-[#9A90AC] focus:border-[#45DDFD]"
             />
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-[#241C30] bg-[#261D33] px-4 py-3">
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-[#2C2946] bg-[#322B4A] px-4 py-3">
           <button
             type="button"
             data-action="image-send-cancel"
             onClick={onCancel}
-            className="cursor-pointer rounded-[6px] px-3 py-1.5 text-[12.5px] font-medium text-[#9A90A8] hover:text-white"
+            className="cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-3 py-1.5 text-[12.5px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#51476A] hover:text-white"
           >
             {t.cancel}
           </button>
           <button
             type="submit"
             data-action="image-send-confirm"
-            className="cursor-pointer rounded-[6px] bg-[#5C4D74] px-4 py-1.5 text-[12.5px] font-bold text-white transition-colors hover:bg-[#6D5C8A]"
+            className="cursor-pointer rounded-[6px] border border-[#7D7694] bg-[#51476A] px-4 py-1.5 text-[12.5px] font-bold text-white transition-colors hover:bg-[#6B6483]"
           >
             {t.send}
           </button>

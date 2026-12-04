@@ -151,25 +151,25 @@ export function AiUsageModal({
     return (
       <div
         data-testid={testId}
-        className="flex flex-col rounded-[8px] border border-[#453859] bg-[#241C32] p-3.5"
+        className="flex flex-col rounded-[8px] border border-[#5E547A] bg-[#29203B] p-3.5"
       >
-        <div className="flex items-center justify-between gap-2 border-b border-[#382C4A] pb-2.5">
+        <div className="flex items-center justify-between gap-2 border-b border-[#51476A] pb-2.5">
           <span className="flex items-center gap-2 text-[12.5px] font-bold text-[#EFEBF5]">
             <span className={`h-2 w-2 rounded-full ${dotClass}`} />
             <span>{title}</span>
           </span>
-          <span className="font-mono text-[11px] tabular-nums text-[#9A90A8]">
+          <span className="font-mono text-[11px] tabular-nums text-[#C7BED8]">
             {t.aiUsageRequestsLabel} {totals.requestCount}
           </span>
         </div>
 
-        <dl className="mt-2 divide-y divide-[#332844] text-[12px]">
+        <dl className="mt-2 divide-y divide-[#3E365B] text-[12px]">
           {rows.map((row) => (
             <div key={row.label} className="flex items-baseline justify-between gap-3 py-1.5">
-              <dt className="shrink-0 text-[#9A90A8]">{row.label}</dt>
+              <dt className="shrink-0 text-[#C7BED8]">{row.label}</dt>
               <dd
                 className={`min-w-0 text-right font-mono text-[11.5px] tabular-nums ${
-                  row.highlight ? 'font-bold text-[#64D2E6]' : 'font-medium text-[#EFEBF5]'
+                  row.highlight ? 'font-bold text-[#45DDFD]' : 'font-medium text-[#EFEBF5]'
                 }`}
               >
                 {row.value}
@@ -179,7 +179,7 @@ export function AiUsageModal({
         </dl>
 
         {extraEntries.length > 0 && (
-          <div className="mt-2 border-t border-[#382C4A] pt-2 text-[11px] text-[#9A90A8]">
+          <div className="mt-2 border-t border-[#51476A] pt-2 text-[11px] text-[#C7BED8]">
             <span>{t.aiUsageExtraLabel}: </span>
             <span className="font-mono tabular-nums text-[#DCD7E5]">
               {extraEntries.map(([k, v]) => `${k} ${v.toLocaleString()}`).join(' · ')}
@@ -203,16 +203,16 @@ export function AiUsageModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="nc-modal-enter flex max-h-[85dvh] w-full max-w-[680px] flex-col overflow-hidden rounded-[12px] border border-[#524468] bg-[#2E243D] shadow-[0_24px_60px_rgba(0,0,0,0.68)] sm:max-h-[90dvh]"
+        className="nc-modal-enter flex max-h-[85dvh] w-full max-w-[680px] flex-col overflow-hidden rounded-[12px] border border-[#6B6483] bg-[#3E365B] shadow-[0_24px_60px_rgba(0,0,0,0.68)] sm:max-h-[90dvh]"
       >
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#241C30] bg-[#211A2C] px-4 py-3 sm:px-5 sm:py-3.5">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#29203B] bg-[#322B4A] px-4 py-3 sm:px-5 sm:py-3.5">
           <h2 className="min-w-0 truncate text-[15px] font-bold text-[#EFEBF5]">
             {t.aiUsageModalTitle}
           </h2>
           <div className="flex shrink-0 items-center gap-1.5" aria-hidden="true">
-            <span className="h-[9px] w-[9px] rounded-full bg-[#64D2E6]" />
-            <span className="h-[9px] w-[9px] rounded-full bg-[#F6CE71]" />
-            <span className="h-[9px] w-[9px] rounded-full bg-[#EB7F97]" />
+            <span className="h-[9px] w-[9px] rounded-full bg-[#45DDFD]" />
+            <span className="h-[9px] w-[9px] rounded-full bg-[#FFDD57]" />
+            <span className="h-[9px] w-[9px] rounded-full bg-[#FE55A8]" />
           </div>
         </div>
 
@@ -221,31 +221,31 @@ export function AiUsageModal({
             {renderSummaryBlock(
               t.aiUsageSessionTitle,
               usageState.session,
-              'bg-[#64D2E6]',
+              'bg-[#45DDFD]',
               'usage-summary-session'
             )}
             {renderSummaryBlock(
               t.aiUsageHistoryTitle,
               usageState.history,
-              'bg-[#F6CE71]',
+              'bg-[#FFDD57]',
               'usage-summary-history'
             )}
           </div>
 
-          <div className="space-y-2.5 border-t border-[#3F3352] pt-3.5">
+          <div className="space-y-2.5 border-t border-[#51476A] pt-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-[12.5px] font-semibold text-[#EFEBF5]">
                 {t.aiUsageBreakdownTitle}
               </div>
-              <div className="flex items-center gap-1 rounded-[6px] bg-[#211A2C] p-0.5">
+              <div className="flex items-center gap-1 rounded-[6px] bg-[#29203B] p-0.5">
                 <button
                   type="button"
                   data-action="usage-tab-session"
                   onClick={() => setActiveTab('session')}
                   className={`cursor-pointer rounded-[5px] px-2.5 py-1 text-[11px] font-medium tabular-nums transition-colors ${
                     activeTab === 'session'
-                      ? 'bg-[#4A3C63] text-white'
-                      : 'text-[#9A90A8] hover:text-white'
+                      ? 'bg-[#51476A] text-white'
+                      : 'text-[#C7BED8] hover:text-white'
                   }`}
                 >
                   {t.aiUsageFilterSession} ({usageState.sessionRecords.length})
@@ -256,8 +256,8 @@ export function AiUsageModal({
                   onClick={() => setActiveTab('history')}
                   className={`cursor-pointer rounded-[5px] px-2.5 py-1 text-[11px] font-medium tabular-nums transition-colors ${
                     activeTab === 'history'
-                      ? 'bg-[#4A3C63] text-white'
-                      : 'text-[#9A90A8] hover:text-white'
+                      ? 'bg-[#51476A] text-white'
+                      : 'text-[#C7BED8] hover:text-white'
                   }`}
                 >
                   {t.aiUsageFilterHistory} ({usageState.historyRecords.length})
@@ -266,11 +266,11 @@ export function AiUsageModal({
             </div>
 
             {displayedRecords.length === 0 ? (
-              <div className="rounded-[7px] border border-[#453859] bg-[#241C32] px-3 py-5 text-center text-[11.5px] text-[#9A90A8]">
+              <div className="rounded-[7px] border border-[#5E547A] bg-[#29203B] px-3 py-5 text-center text-[11.5px] text-[#C7BED8]">
                 {t.aiUsageNoRecords}
               </div>
             ) : (
-              <div className="nc-scroll max-h-[250px] divide-y divide-[#382C4A] rounded-[8px] border border-[#453859] bg-[#241C32]">
+              <div className="nc-scroll max-h-[250px] divide-y divide-[#51476A] rounded-[8px] border border-[#5E547A] bg-[#29203B]">
                 {displayedRecords.map((rec) => {
                   const recExtras = rec.extraTokens
                     ? Object.entries(rec.extraTokens).filter(([, v]) => v > 0)
@@ -285,21 +285,21 @@ export function AiUsageModal({
                         <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-[#EFEBF5]">
                           <span
                             className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                              rec.status === 'ok' ? 'bg-[#64D2E6]' : 'bg-[#EB7F97]'
+                              rec.status === 'ok' ? 'bg-[#45DDFD]' : 'bg-[#FE55A8]'
                             }`}
                           />
                           <span className="font-semibold">
                             {rec.characterName || rec.characterId}
                           </span>
-                          <span className="text-[#7C7191]" aria-hidden="true">·</span>
+                          <span className="text-[#9A90AC]" aria-hidden="true">·</span>
                           <span className="text-[#DCD7E5]">{getPurposeLabel(rec.purpose, t)}</span>
-                          <span className="text-[#7C7191]" aria-hidden="true">·</span>
-                          <span className="text-[11px] text-[#9A90A8]">
+                          <span className="text-[#9A90AC]" aria-hidden="true">·</span>
+                          <span className="text-[11px] text-[#C7BED8]">
                             {rec.protocol} / {rec.model}
                           </span>
                         </div>
-                        <div className="flex shrink-0 items-center gap-2 font-mono text-[10.5px] tabular-nums text-[#9A90A8]">
-                          <span className={rec.status === 'ok' ? 'text-[#64D2E6]' : 'text-[#EB7F97]'}>
+                        <div className="flex shrink-0 items-center gap-2 font-mono text-[10.5px] tabular-nums text-[#C7BED8]">
+                          <span className={rec.status === 'ok' ? 'text-[#45DDFD]' : 'text-[#FE55A8]'}>
                             {rec.status === 'ok' ? t.aiUsageStatusOk : t.aiUsageStatusError}
                           </span>
                           {typeof rec.latencyMs === 'number' && <span>{rec.latencyMs}ms</span>}
@@ -307,7 +307,7 @@ export function AiUsageModal({
                         </div>
                       </div>
 
-                      <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 pl-3 font-mono text-[11px] tabular-nums text-[#9A90A8]">
+                      <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 pl-3 font-mono text-[11px] tabular-nums text-[#C7BED8]">
                         <span>
                           {t.aiUsageInputLabel}{' '}
                           <strong className="font-medium text-[#DCD7E5]">
@@ -322,7 +322,7 @@ export function AiUsageModal({
                         </span>
                         <span>
                           {t.aiUsageTotalLabel}{' '}
-                          <strong className="font-semibold text-[#64D2E6]">
+                          <strong className="font-semibold text-[#45DDFD]">
                             {formatRecordMetric(rec.totalTokens, rec.usageKnown, t.aiUsageUnknown)}
                           </strong>
                         </span>
@@ -359,12 +359,12 @@ export function AiUsageModal({
           </div>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#241C30] bg-[#261D33] px-4 py-3 sm:px-5">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#2C2946] bg-[#322B4A] px-4 py-3 sm:px-5">
           <button
             type="button"
             data-action="usage-reset-session"
             onClick={onResetSession}
-            className="h-[34px] cursor-pointer rounded-[6px] border border-[#6E3B4E] bg-[#36202E] px-3 text-[11.5px] font-medium text-[#F2B3C2] transition-colors hover:border-[#EB7F97]/75 hover:bg-[#47293B] hover:text-white"
+            className="h-[34px] cursor-pointer rounded-[6px] border border-[#FE55A8]/60 bg-[#542842] px-3 text-[11.5px] font-medium text-[#FFD5E8] transition-colors hover:bg-[#6B3154] hover:text-white"
           >
             {t.aiUsageResetSessionBtn}
           </button>
@@ -372,7 +372,7 @@ export function AiUsageModal({
             type="button"
             data-action="usage-modal-close"
             onClick={onClose}
-            className="h-[34px] cursor-pointer rounded-[6px] bg-[#5C4D74] px-4 text-[12px] font-bold text-white transition-colors hover:bg-[#6D5C8A]"
+            className="h-[34px] cursor-pointer rounded-[6px] border border-[#7D7694] bg-[#51476A] px-4 text-[12px] font-bold text-white transition-colors hover:bg-[#6B6483]"
           >
             {t.closeModal}
           </button>

@@ -77,8 +77,8 @@ export function AiOnboardingModal({
       aria-labelledby="ai-onboarding-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4"
     >
-      <div className="nc-modal-enter flex max-h-[90dvh] w-full max-w-[440px] flex-col overflow-hidden rounded-[12px] border border-[#524468] bg-[#2E243D] text-[#EFEBF5] shadow-[0_24px_60px_rgba(0,0,0,0.68)]">
-        <div className="flex shrink-0 items-center justify-between border-b border-[#241C30] bg-[#211A2C] px-4 py-3">
+      <div className="nc-modal-enter flex max-h-[90dvh] w-full max-w-[440px] flex-col overflow-hidden rounded-[12px] border border-[#6B6483] bg-[#3E365B] text-[#EFEBF5] shadow-[0_24px_60px_rgba(0,0,0,0.68)]">
+        <div className="flex shrink-0 items-center justify-between border-b border-[#29203B] bg-[#322B4A] px-4 py-3">
           <div className="flex items-center gap-2">
             <WorkChannelIcon size={18} />
             <span className="text-[13px] font-bold tracking-wide text-[#EFEBF5]">
@@ -86,68 +86,68 @@ export function AiOnboardingModal({
             </span>
           </div>
           <div className="flex items-center gap-2.5">
-            <span className="font-mono text-[11px] font-semibold tabular-nums text-[#C2B8D3]">
+            <span className="font-mono text-[11px] font-semibold tabular-nums text-[#DCD7E5]">
               {current.badge}
             </span>
             <div className="flex items-center gap-1" aria-hidden="true">
-              <span className="h-[8px] w-[8px] rounded-full bg-[#64D2E6]" />
-              <span className="h-[8px] w-[8px] rounded-full bg-[#F6CE71]" />
-              <span className="h-[8px] w-[8px] rounded-full bg-[#EB7F97]" />
+              <span className="h-[8px] w-[8px] rounded-full bg-[#45DDFD]" />
+              <span className="h-[8px] w-[8px] rounded-full bg-[#FFDD57]" />
+              <span className="h-[8px] w-[8px] rounded-full bg-[#FE55A8]" />
             </div>
           </div>
         </div>
 
         <div className="nc-scroll px-5 py-5">
-          <div className="mb-4 flex min-h-[82px] items-center justify-center rounded-[8px] border border-[#453859] bg-[#3F3352] px-4 py-3">
+          <div className="mb-4 flex min-h-[82px] items-center justify-center rounded-[8px] border border-[#5E547A] bg-[#51476A] px-4 py-3">
             {current.visual === 'entry' && (
-              <div className="flex items-center gap-3 rounded-[6px] border border-[#524468] bg-[#241C32] px-3.5 py-2">
-                <span className="inline-flex h-4 w-4 rounded-full bg-[#64D2E6] ring-4 ring-[#64D2E6]/20" />
+              <div className="flex items-center gap-3 rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-3.5 py-2">
+                <span className="inline-flex h-4 w-4 rounded-full bg-[#45DDFD] ring-4 ring-[#45DDFD]/20" />
                 <span className="text-[12.5px] font-semibold text-[#EFEBF5]">
                   {t.aiGlobalModalTitle}
                 </span>
-                <span className="text-[#7C7191]" aria-hidden="true">·</span>
-                <span className="text-[11.5px] text-[#C5BBD6]">{t.aiWebSearchToggle}</span>
+                <span className="text-[#9A90AC]" aria-hidden="true">·</span>
+                <span className="text-[11.5px] text-[#D8D2E3]">{t.aiWebSearchToggle}</span>
               </div>
             )}
 
             {current.visual === 'member' && (
-              <div className="flex w-full items-center justify-between gap-2 rounded-[6px] border border-[#524468] bg-[#241C32] px-3.5 py-2.5">
+              <div className="flex w-full items-center justify-between gap-2 rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-3.5 py-2.5">
                 <div className="flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#64D2E6]" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#45DDFD]" />
                   <span className="text-[12px] font-semibold text-[#EFEBF5]">K / えななん</span>
                 </div>
-                <span className="text-[11px] text-[#BEB5D0]">OpenAI · DeepSeek · Gemini · Claude</span>
+                <span className="text-[11px] text-[#D8D2E3]">OpenAI · DeepSeek · Gemini · Claude</span>
               </div>
             )}
 
             {current.visual === 'timing' && (
-              <div className="flex items-center gap-2.5 rounded-[6px] border border-[#524468] bg-[#241C32] px-3.5 py-2 text-[11.5px]">
-                <span className="h-2 w-2 rounded-full bg-[#64D2E6]" />
+              <div className="flex items-center gap-2.5 rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-3.5 py-2 text-[11.5px]">
+                <span className="h-2 w-2 rounded-full bg-[#45DDFD]" />
                 <span className="font-medium text-[#EFEBF5]">{t.statusVoiceBtn}</span>
-                <span className="text-[#7C7191]" aria-hidden="true">·</span>
-                <span className="text-[#9A90A8]">{t.aiOfflineStatusBadge}</span>
-                <span className="text-[#7C7191]" aria-hidden="true">·</span>
-                <span className="text-[#64D2E6]">{t.aiTimeFreqBalanced}</span>
+                <span className="text-[#9A90AC]" aria-hidden="true">·</span>
+                <span className="text-[#C7BED8]">{t.aiOfflineStatusBadge}</span>
+                <span className="text-[#9A90AC]" aria-hidden="true">·</span>
+                <span className="text-[#45DDFD]">{t.aiTimeFreqBalanced}</span>
               </div>
             )}
 
             {current.visual === 'autochat' && (
-              <div className="flex items-center gap-3 rounded-[6px] border border-[#524468] bg-[#241C32] px-3.5 py-2">
-                <span className="inline-flex h-4 w-4 rounded-full bg-[#F6CE71] ring-4 ring-[#F6CE71]/20" />
+              <div className="flex items-center gap-3 rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-3.5 py-2">
+                <span className="inline-flex h-4 w-4 rounded-full bg-[#FFDD57] ring-4 ring-[#FFDD57]/20" />
                 <span className="text-[12.5px] font-semibold text-[#EFEBF5]">
                   {t.aiAutoChatModalTitle}
                 </span>
-                <span className="text-[#7C7191]" aria-hidden="true">·</span>
-                <span className="text-[11.5px] text-[#C5BBD6]">{t.aiOutputLanguageLabel}</span>
+                <span className="text-[#9A90AC]" aria-hidden="true">·</span>
+                <span className="text-[11.5px] text-[#D8D2E3]">{t.aiOutputLanguageLabel}</span>
               </div>
             )}
 
             {current.visual === 'tools' && (
-              <div className="flex flex-wrap items-center justify-center gap-2 rounded-[6px] border border-[#524468] bg-[#241C32] px-3.5 py-2 text-[11.5px]">
-                <span className="font-medium text-[#64D2E6]">{t.aiUsageBtn}</span>
-                <span className="text-[#7C7191]" aria-hidden="true">·</span>
+              <div className="flex flex-wrap items-center justify-center gap-2 rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-3.5 py-2 text-[11.5px]">
+                <span className="font-medium text-[#45DDFD]">{t.aiUsageBtn}</span>
+                <span className="text-[#9A90AC]" aria-hidden="true">·</span>
                 <span className="text-[#DCD7E5]">{t.regenerateMessageBtn}</span>
-                <span className="text-[#7C7191]" aria-hidden="true">·</span>
+                <span className="text-[#9A90AC]" aria-hidden="true">·</span>
                 <span className="text-[#DCD7E5]">{t.aiCopyToMainBtn}</span>
               </div>
             )}
@@ -158,18 +158,18 @@ export function AiOnboardingModal({
           </h2>
           <p className="text-[13px] leading-[1.68] text-[#DCD7E5]">{current.description}</p>
           {current.note && (
-            <p className="mt-2.5 text-[11.5px] leading-[1.55] text-[#9A90A8]">{current.note}</p>
+            <p className="mt-2.5 text-[11.5px] leading-[1.55] text-[#C7BED8]">{current.note}</p>
           )}
 
           {isLast && (
             <div className="mt-4 space-y-2.5">
               <div
                 data-testid="ai-onboarding-reopen-hint"
-                className="flex items-center justify-center gap-2 rounded-[7px] border border-[#453859] bg-[#241C32] px-3 py-2 text-[11.5px] font-medium text-[#C5BBD6]"
+                className="flex items-center justify-center gap-2 rounded-[7px] border border-[#5E547A] bg-[#29203B] px-3 py-2 text-[11.5px] font-medium text-[#D8D2E3]"
               >
                 <span className="truncate font-semibold text-[#EFEBF5]">25時、ナイトコードで。▾</span>
-                <span className="text-[#7C7191]">→</span>
-                <span className="shrink-0 font-semibold text-[#64D2E6]">{t.aiGuideMenuBtn}</span>
+                <span className="text-[#9A90AC]">→</span>
+                <span className="shrink-0 font-semibold text-[#45DDFD]">{t.aiGuideMenuBtn}</span>
               </div>
               <button
                 type="button"
@@ -178,9 +178,9 @@ export function AiOnboardingModal({
                   onComplete();
                   onOpenGlobalSettings();
                 }}
-                className="flex h-[36px] w-full cursor-pointer items-center justify-center gap-2 rounded-[6px] border border-[#524468] bg-[#332844] px-3 text-[12px] font-semibold text-[#EFEBF5] transition-colors hover:border-[#64D2E6]/65 hover:bg-[#3F3352] hover:text-white"
+                className="flex h-[36px] w-full cursor-pointer items-center justify-center gap-2 rounded-[6px] border border-[#6B6483] bg-[#51476A] px-3 text-[12px] font-semibold text-[#EFEBF5] transition-colors hover:border-[#45DDFD]/65 hover:bg-[#6B6483] hover:text-white"
               >
-                <span className="h-2 w-2 rounded-full bg-[#64D2E6]" />
+                <span className="h-2 w-2 rounded-full bg-[#45DDFD]" />
                 <span>{t.aiGuideOpenConfigBtn}</span>
               </button>
             </div>
@@ -191,19 +191,19 @@ export function AiOnboardingModal({
               <span
                 key={step.badge}
                 className={`h-1.5 rounded-full transition-all ${
-                  idx === stepIndex ? 'w-5 bg-[#64D2E6]' : 'w-1.5 bg-[#524468]'
+                  idx === stepIndex ? 'w-5 bg-[#45DDFD]' : 'w-1.5 bg-[#6B6483]'
                 }`}
               />
             ))}
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center justify-between border-t border-[#241C30] bg-[#261D33] px-4 py-3">
+        <div className="flex shrink-0 items-center justify-between border-t border-[#2C2946] bg-[#322B4A] px-4 py-3">
           <button
             type="button"
             data-action="ai-onboarding-skip"
             onClick={onComplete}
-            className="cursor-pointer rounded px-2.5 py-1.5 text-[12px] font-medium text-[#9A90A8] transition-colors hover:text-[#EFEBF5]"
+            className="cursor-pointer rounded px-2.5 py-1.5 text-[12px] font-medium text-[#C7BED8] transition-colors hover:text-[#EFEBF5]"
           >
             {t.skip}
           </button>
@@ -213,7 +213,7 @@ export function AiOnboardingModal({
                 type="button"
                 data-action="ai-onboarding-prev"
                 onClick={() => setStepIndex((prev) => Math.max(0, prev - 1))}
-                className="cursor-pointer rounded-[6px] border border-[#524468] bg-[#332844] px-3 py-1.5 text-[12.5px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#3F3352]"
+                className="cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-3 py-1.5 text-[12.5px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#51476A]"
               >
                 {t.back}
               </button>
@@ -228,7 +228,7 @@ export function AiOnboardingModal({
                   setStepIndex((prev) => prev + 1);
                 }
               }}
-              className="cursor-pointer rounded-[6px] bg-[#5C4D74] px-4 py-1.5 text-[12.5px] font-bold text-white transition-colors hover:bg-[#6D5C8A]"
+              className="cursor-pointer rounded-[6px] border border-[#7D7694] bg-[#51476A] px-4 py-1.5 text-[12.5px] font-bold text-white transition-colors hover:bg-[#6B6483]"
             >
               {isLast ? t.start : t.next}
             </button>

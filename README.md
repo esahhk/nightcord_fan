@@ -22,6 +22,7 @@
      - 长按输入栏下方角色头像或聊天里的头像：快速把 `@对方` 插入输入框。
      - 长按任意已发消息：直接删除（会自动重算相邻日期分隔线 `昨日` / `今日`）。
      - 长按左侧成员行：切换该成员状态为 **「在线 / 语音聊天 / 离线」**；勾选 **「为状态切换添加时间」** 后，切换时间不会直接印在画面里，只记录到时间线上用于自动播放时同步演出。点击语音成员右侧的麦克风图标可切换静音状态。
+   - **界面配色与移动端适配**：严格还原原版 Nightcord 配色（深紫 `#3E365B`、淡紫 `#51476A`、文件卡片 `#6B6483`、三色圆点 `#45DDFD` / `#FFDD57` / `#FE55A8`、顶部双分界线 `#29203B` / `#2C2946`），并在 iOS 移动端输入收起键盘后自动复原视口高度，防止操作栏被裁切卡住。
 
 2. **黄色圆点：沉浸模式（默认启动）**
    - 隐藏所有编辑按钮并锁定输入框，只保留干净的浏览视图。即使操作语言切到了中文或英文，沉浸模式中的角色名与默认聊天界面依然保持原版日文，方便截屏或录屏。
@@ -153,6 +154,7 @@ npx tsx --test src/utils/nightcordState.test.ts src/utils/aiClient.test.ts
      - 画像（カード表示／原図プレビュー）、**MP4**、**MP3**、マイク録音、テキストファイル（展開表示付き）の送信に対応し、送信前のファイル名変更も可能です。
      - 入力欄の **`Aa`** で太字送信、**`♪`** 挿入、**`時刻`** ボタンで `2000年〜3000年` の任意送信日時を指定可能（直前のメッセージより前の日時は指定不可）。
      - アイコン長押しで `@メンション`、メッセージ長押しで削除、左メンバー長押しで「オンライン／ボイスチャット／オフライン」切替および「状態切替に時間を設定」、マイクアイコンクリックでミュート切替ができます。
+     - **原版準拠配色・iOS 入力対応**：全体配色を原版 Nightcord（深紫 `#3E365B`・淡紫 `#51476A`・ファイルカード `#6B6483`・3色ドット `#45DDFD` / `#FFDD57` / `#FE55A8`・上部境界線 `#29203B` / `#2C2946`）に揃え、iOS で入力後にキーボードを閉じた際のビューポートずれを自動復帰します。
    - **黄色い点（没入モード・起動時の初期状態）**：
      - 編集欄をすべて隠す閲覧専用画面です。操作言語を中国語や英語に切り替えても、キャラ名と没入画面のUI文言は日本語のまま維持されます。
    - **赤い点（自動再生モード）**：
@@ -193,6 +195,7 @@ A non-profit **"25-ji, Nightcord de."** fan-made web workspace recreating the la
   - Send images (classic Nightcord filename card or inline image preview), **MP4** videos, **MP3** audio files, live microphone voice recordings, and expandable text attachments with editable filenames.
   - Toggle **`Aa` bold**, insert **`♪`**, and pick any custom date/time (`2000–3000`, prevented from predating the previous message).
   - **Gestures**: Long-press character pills/avatars to insert `@mention`; long-press messages to delete; long-press sidebar members to switch `Online / Voice Chat / Offline` (with optional timed transitions stored silently for playback); click mic icons to toggle mute.
+  - **Canonical Palette & iOS Keyboard Fix**: Uses the canonical Nightcord color palette (`#3E365B`, `#51476A`, `#6B6483`, `#45DDFD` / `#FFDD57` / `#FE55A8`, `#29203B` / `#2C2946`) and automatically restores viewport layout after dismissing the iOS Safari keyboard in Edit mode.
 - **2nd Yellow Dot — Immersive Mode (Default on Launch)**:
   - Hides all authoring controls and locks input. Character names and the Immersive chat view stay in authentic Japanese even when the control UI is switched to Chinese or English.
 - **3rd Red Dot — Auto-Playback Mode**:

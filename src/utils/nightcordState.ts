@@ -1488,3 +1488,47 @@ export function invokeAction<K extends keyof NightcordActions>(
   }
   return false;
 }
+
+export function isEditableFieldElement(tagName?: string | null): boolean {
+  if (!tagName) {
+    return false;
+  }
+  const upper = tagName.toUpperCase();
+  return upper === 'INPUT' || upper === 'TEXTAREA' || upper === 'SELECT';
+}
+
+export function computeVisualViewportLayout(params: {
+  layoutHeight: number;
+  visualHeight: number;
+  visualOffsetTop?: number;
+  hasFocusedInput: boolean;
+}): {
+  keyboardOpen: boolean;
+  heightPx: number | null;
+  offsetTopPx: number;
+} {
+  const layoutHeight = Number.isFinite(params.layoutHeight) ? params.layoutHeight : 0;
+  const visualHeight = Number.isFinite(params.visualHeight) ? params.visualHeight : 0;
+  const visualOffsetTop = Number.isFinite(params.visualOffsetTop ?? 0)
+    ? (params.visualOffsetTop ?? 0)
+    : 0;
+
+  const heightDrop = layoutHeight - visualHeight;
+  const keyboardOpen =
+    params.hasFocusedInput && layoutHeight > 0 && visualHeight > 0 && heightDrop > 120;
+
+  if (!keyboardOpen) {
+    return {
+      keyboardOpen: false,
+      heightPx: null,
+      offsetTopPx: 0,
+    };
+  }
+
+  return {
+    keyboardOpen: true,
+    heightPx: Math.max(240, Math.round(visualHeight)),
+    offsetTopPx: Math.max(0, Math.round(visualOffsetTop)),
+  };
+}
+

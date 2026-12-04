@@ -189,9 +189,9 @@ export function CharacterAiModal({
       <form
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="nc-modal-enter flex max-h-[90dvh] w-full max-w-[460px] flex-col overflow-hidden rounded-[12px] border border-[#524468] bg-[#2E243D] shadow-[0_24px_60px_rgba(0,0,0,0.68)]"
+        className="nc-modal-enter flex max-h-[90dvh] w-full max-w-[460px] flex-col overflow-hidden rounded-[12px] border border-[#6B6483] bg-[#3E365B] shadow-[0_24px_60px_rgba(0,0,0,0.68)]"
       >
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#241C30] bg-[#211A2C] px-4 py-3 sm:px-5 sm:py-3.5">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#29203B] bg-[#322B4A] px-4 py-3 sm:px-5 sm:py-3.5">
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <CharacterAvatar
               avatarType={character.avatarType}
@@ -202,32 +202,32 @@ export function CharacterAiModal({
               <h2 className="truncate text-[14.5px] font-bold text-[#EFEBF5]">
                 {t.aiCharModalTitle(character.name)}
               </h2>
-              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#9A90A8]">
+              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#C7BED8]">
                 <span
                   className={`inline-block h-1.5 w-1.5 rounded-full ${
                     !isOnline
-                      ? 'bg-[#EB7F97]'
+                      ? 'bg-[#FE55A8]'
                       : effectiveCred.ready
-                        ? 'bg-[#64D2E6]'
-                        : 'bg-[#7A708D]'
+                        ? 'bg-[#45DDFD]'
+                        : 'bg-[#8D83A3]'
                   }`}
                 />
-                <span className={effectiveCred.ready ? 'text-[#DCD7E5]' : 'text-[#9A90A8]'}>
+                <span className={effectiveCred.ready ? 'text-[#DCD7E5]' : 'text-[#C7BED8]'}>
                   {effectiveCred.ready ? t.aiReadyBadge : t.aiUnconfiguredBadge}
                 </span>
                 {!isOnline && (
                   <>
                     <span aria-hidden="true">·</span>
-                    <span className="text-[#EB7F97]">{t.aiOfflineStatusBadge}</span>
+                    <span className="text-[#FE55A8]">{t.aiOfflineStatusBadge}</span>
                   </>
                 )}
               </div>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1.5" aria-hidden="true">
-            <span className="h-[9px] w-[9px] rounded-full bg-[#64D2E6]" />
-            <span className="h-[9px] w-[9px] rounded-full bg-[#F6CE71]" />
-            <span className="h-[9px] w-[9px] rounded-full bg-[#EB7F97]" />
+            <span className="h-[9px] w-[9px] rounded-full bg-[#45DDFD]" />
+            <span className="h-[9px] w-[9px] rounded-full bg-[#FFDD57]" />
+            <span className="h-[9px] w-[9px] rounded-full bg-[#FE55A8]" />
           </div>
         </div>
 
@@ -240,7 +240,7 @@ export function CharacterAiModal({
               data-action="char-ai-protocol"
               value={protocol}
               onChange={(e) => handleProtocolChange(e.target.value as AiProtocol)}
-              className="h-[36px] w-full cursor-pointer rounded-[6px] border border-[#493B62] bg-[#332844] px-2.5 text-[12.5px] text-[#EFEBF5] outline-none focus:border-[#64D2E6]"
+              className="h-[36px] w-full cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#29203B] px-2.5 text-[12.5px] text-[#EFEBF5] outline-none focus:border-[#45DDFD]"
             >
               <option value="openai">{t.aiProtocolOpenai}</option>
               <option value="deepseek">{t.aiProtocolDeepseek}</option>
@@ -249,7 +249,7 @@ export function CharacterAiModal({
             </select>
           </div>
 
-          <div className="space-y-1.5 border-t border-[#3F3352] pt-3.5">
+          <div className="space-y-1.5 border-t border-[#51476A] pt-3.5">
             <div className="flex items-center justify-between gap-2">
               <label className="block text-[11.5px] font-semibold text-[#DCD7E5]">
                 {t.aiBaseUrlLabel}
@@ -262,7 +262,7 @@ export function CharacterAiModal({
                   setFetchedModels([]);
                   setFetchStatus(null);
                 }}
-                className="cursor-pointer text-[11px] text-[#64D2E6] hover:underline"
+                className="cursor-pointer text-[11px] text-[#45DDFD] hover:underline"
               >
                 {t.aiResetDefaultUrl}
               </button>
@@ -277,17 +277,17 @@ export function CharacterAiModal({
                 setFetchStatus(null);
               }}
               placeholder={AI_PROTOCOL_METAS[protocol].defaultBaseUrl}
-              className="h-[36px] w-full rounded-[6px] border border-[#493B62] bg-[#241C32] px-3 text-[12.5px] text-[#EFEBF5] placeholder-[#7C7191] outline-none focus:border-[#64D2E6]"
+              className="h-[36px] w-full rounded-[6px] border border-[#6B6483] bg-[#29203B] px-3 text-[12.5px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
             />
           </div>
 
-          <div className="space-y-1.5 border-t border-[#3F3352] pt-3.5">
+          <div className="space-y-1.5 border-t border-[#51476A] pt-3.5">
             <div className="flex items-center justify-between gap-2">
               <label className="block text-[11.5px] font-semibold text-[#DCD7E5]">
                 {t.aiApiKeyLabel}
               </label>
               {globalConfig.useGlobalApi && globalConfig.apiKey.trim() && !apiKey.trim() && (
-                <span className="text-[11px] text-[#64D2E6]">
+                <span className="text-[11px] text-[#45DDFD]">
                   {t.aiUsingGlobalKeyBadge}
                 </span>
               )}
@@ -300,20 +300,20 @@ export function CharacterAiModal({
                 onChange={(e) => setApiKey(e.target.value)}
                 placeholder={t.aiApiKeyPlaceholder}
                 autoComplete="off"
-                className="h-[36px] min-w-0 flex-1 rounded-[6px] border border-[#493B62] bg-[#241C32] px-3 text-[12.5px] text-[#EFEBF5] placeholder-[#7C7191] outline-none focus:border-[#64D2E6]"
+                className="h-[36px] min-w-0 flex-1 rounded-[6px] border border-[#6B6483] bg-[#29203B] px-3 text-[12.5px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
               />
               <button
                 type="button"
                 data-action="char-ai-toggle-key"
                 onClick={() => setShowKey((prev) => !prev)}
-                className="flex h-[36px] shrink-0 cursor-pointer items-center justify-center rounded-[6px] border border-[#493B62] bg-[#332844] px-2.5 text-[11.5px] text-[#DCD7E5] transition-colors hover:bg-[#3F3352] hover:text-white"
+                className="flex h-[36px] shrink-0 cursor-pointer items-center justify-center rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2.5 text-[11.5px] text-[#DCD7E5] transition-colors hover:bg-[#6B6483] hover:text-white"
               >
                 {showKey ? '🙈' : '👁'}
               </button>
             </div>
           </div>
 
-          <div className="space-y-2 border-t border-[#3F3352] pt-3.5">
+          <div className="space-y-2 border-t border-[#51476A] pt-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="block text-[11.5px] font-semibold text-[#DCD7E5]">
                 {t.aiModelLabel}
@@ -333,7 +333,7 @@ export function CharacterAiModal({
                   data-action="char-ai-fetch-models"
                   disabled={fetchingModels}
                   onClick={handleFetchModels}
-                  className="cursor-pointer font-medium text-[#64D2E6] hover:underline disabled:opacity-50"
+                  className="cursor-pointer font-medium text-[#45DDFD] hover:underline disabled:opacity-50"
                 >
                   {fetchingModels ? t.aiFetchingModels : t.aiFetchModelsBtn}
                 </button>
@@ -347,7 +347,7 @@ export function CharacterAiModal({
                   setModel(e.target.value);
                 }
               }}
-              className="h-[36px] w-full cursor-pointer rounded-[6px] border border-[#493B62] bg-[#332844] px-2.5 text-[12.5px] text-[#EFEBF5] outline-none focus:border-[#64D2E6]"
+              className="h-[36px] w-full cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#29203B] px-2.5 text-[12.5px] text-[#EFEBF5] outline-none focus:border-[#45DDFD]"
             >
               {!modelChoices.includes(model) && (
                 <option value="" disabled>
@@ -366,20 +366,20 @@ export function CharacterAiModal({
               value={model}
               onChange={(e) => setModel(e.target.value)}
               placeholder={t.aiCustomModelPlaceholder}
-              className="h-[34px] w-full rounded-[6px] border border-[#493B62] bg-[#241C32] px-3 text-[12px] text-[#EFEBF5] placeholder-[#7C7191] outline-none focus:border-[#64D2E6]"
+              className="h-[34px] w-full rounded-[6px] border border-[#6B6483] bg-[#29203B] px-3 text-[12px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
             />
-            {fetchStatus && <p className="text-[11px] text-[#64D2E6]">{fetchStatus}</p>}
+            {fetchStatus && <p className="text-[11px] text-[#45DDFD]">{fetchStatus}</p>}
             {connStatus && (
               <p
                 data-testid="char-ai-conn-status"
-                className={`text-[11px] ${connStatus.ok ? 'text-[#64D2E6]' : 'text-[#EB7F97]'}`}
+                className={`text-[11px] ${connStatus.ok ? 'text-[#45DDFD]' : 'text-[#FE55A8]'}`}
               >
                 {connStatus.text}
               </p>
             )}
           </div>
 
-          <div className="space-y-1.5 border-t border-[#3F3352] pt-3.5">
+          <div className="space-y-1.5 border-t border-[#51476A] pt-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11.5px] font-medium tabular-nums text-[#DCD7E5]">
                 {t.aiTemperatureLabel(effectiveTemp)}
@@ -389,7 +389,7 @@ export function CharacterAiModal({
                   type="button"
                   data-action="char-ai-temp-reset"
                   onClick={() => setTemperature(undefined)}
-                  className="cursor-pointer text-[11px] text-[#64D2E6] hover:underline"
+                  className="cursor-pointer text-[11px] text-[#45DDFD] hover:underline"
                 >
                   {t.aiCharTempUseGlobalBtn}
                 </button>
@@ -403,11 +403,11 @@ export function CharacterAiModal({
               data-action="char-ai-temp-range"
               value={effectiveTemp}
               onChange={(e) => setTemperature(clampAiTemperature(Number(e.target.value)))}
-              className="w-full cursor-pointer accent-[#64D2E6]"
+              className="w-full cursor-pointer accent-[#45DDFD]"
             />
           </div>
 
-          <div className="space-y-1.5 border-t border-[#3F3352] pt-3.5">
+          <div className="space-y-1.5 border-t border-[#51476A] pt-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="block text-[11.5px] font-semibold text-[#DCD7E5]">
                 {t.aiPromptLabel}
@@ -423,7 +423,7 @@ export function CharacterAiModal({
                   );
                   setSystemPrompt(preset);
                 }}
-                className="cursor-pointer text-[11px] font-medium text-[#64D2E6] hover:underline"
+                className="cursor-pointer text-[11px] font-medium text-[#45DDFD] hover:underline"
               >
                 {t.aiFillPresetBtn}
               </button>
@@ -434,24 +434,24 @@ export function CharacterAiModal({
               onChange={(e) => setSystemPrompt(e.target.value)}
               rows={4}
               placeholder={t.aiPromptPlaceholder}
-              className="nc-scroll w-full resize-y rounded-[6px] border border-[#493B62] bg-[#241C32] px-3 py-2 text-[12.5px] leading-[1.5] text-[#EFEBF5] placeholder-[#7C7191] outline-none focus:border-[#64D2E6]"
+              className="nc-scroll w-full resize-y rounded-[6px] border border-[#6B6483] bg-[#29203B] px-3 py-2 text-[12.5px] leading-[1.5] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
             />
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-[#241C30] bg-[#261D33] px-4 py-3 sm:px-5">
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-[#2C2946] bg-[#322B4A] px-4 py-3 sm:px-5">
           <button
             type="button"
             data-action="char-ai-cancel"
             onClick={onClose}
-            className="h-[34px] cursor-pointer rounded-[6px] border border-[#524468] bg-[#332844] px-3.5 text-[12px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#3F3352] hover:text-white"
+            className="h-[34px] cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-3.5 text-[12px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#51476A] hover:text-white"
           >
             {t.cancel}
           </button>
           <button
             type="submit"
             data-action="char-ai-save"
-            className="h-[34px] cursor-pointer rounded-[6px] bg-[#5C4D74] px-4 text-[12px] font-bold text-white transition-colors hover:bg-[#6D5C8A]"
+            className="h-[34px] cursor-pointer rounded-[6px] border border-[#7D7694] bg-[#51476A] px-4 text-[12px] font-bold text-white transition-colors hover:bg-[#6B6483]"
           >
             {t.save}
           </button>

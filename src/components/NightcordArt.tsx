@@ -153,7 +153,7 @@ export function NightcordAvatar({
       {showOnlineDot && (
         <span
           data-status={isOnline ? 'online' : 'offline'}
-          className={`pointer-events-none absolute -bottom-0.5 -right-0.5 block h-2.5 w-2.5 rounded-full border-2 border-[#2E243D] transition-colors ${
+          className={`pointer-events-none absolute -bottom-0.5 -right-0.5 block h-2.5 w-2.5 rounded-full border-2 border-[#3E365B] transition-colors ${
             isOnline ? 'bg-[#55D8C1]' : 'bg-[#857A99]'
           }`}
           aria-hidden="true"

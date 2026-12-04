@@ -222,15 +222,15 @@ export function ChatArea({
   };
 
   return (
-    <main className="flex min-w-0 flex-1 flex-col bg-[#3F3352]">
-      <header className="flex h-[52px] min-h-[52px] w-full shrink-0 select-none items-center justify-between gap-2 border-b border-[#2F2540] px-2.5 sm:px-5">
+    <main className="flex min-w-0 flex-1 flex-col bg-[#51476A]">
+      <header className="flex h-[52px] min-h-[52px] w-full shrink-0 select-none items-center justify-between gap-2 border-b border-[#2C2946] px-2.5 sm:px-5">
         <div className="flex min-w-0 items-center gap-1">
           <button
             type="button"
             data-action="sidebar-open"
             aria-label="チャンネル一覧を開く"
             onClick={onOpenSidebar}
-            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-md text-[#DCD7E5] transition-colors hover:bg-[#473A5C] hover:text-white md:hidden"
+            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-md text-[#EFEBF5] transition-colors hover:bg-[#6B6483] hover:text-white md:hidden"
           >
             <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
               <path
@@ -261,9 +261,9 @@ export function ChatArea({
       >
         {messages.length === 0 ? (
           isPlaying ? null : (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2.5 py-12 text-center text-[#9A90A8]">
+            <div className="flex flex-1 flex-col items-center justify-center gap-2.5 py-12 text-center text-[#C5BED4]">
               <WorkChannelIcon size={34} />
-              <div className="text-[13.5px] font-semibold text-[#DCD7E5]">
+              <div className="text-[13.5px] font-semibold text-[#EFEBF5]">
                 {aiMode ? t.aiEmptyTitle(channelTitle) : t.emptyConvTitle(channelTitle)}
               </div>
               <div className="max-w-[380px] px-4 text-[12px] leading-[1.5]">
@@ -285,11 +285,11 @@ export function ChatArea({
                       shouldAnimate ? 'nc-msg-enter' : ''
                     }`}
                   >
-                    <div className="h-px flex-1 bg-[#504266]" />
-                    <span className="shrink-0 whitespace-nowrap text-[11px] font-medium text-[#9A90A8]">
+                    <div className="h-px flex-1 bg-[#6B6483]" />
+                    <span className="shrink-0 whitespace-nowrap text-[11px] font-medium text-[#D5CFE1]">
                       {msg.dividerBefore}
                     </span>
-                    <div className="h-px flex-1 bg-[#504266]" />
+                    <div className="h-px flex-1 bg-[#6B6483]" />
                   </div>
                 )}
 
@@ -320,7 +320,7 @@ export function ChatArea({
                       setDeleteMenuMsgId(msg.id);
                     }
                   }}
-                  className={`relative flex touch-manipulation select-none items-start gap-[13px] rounded-[6px] transition-colors hover:bg-[#2E243D]/30 ${
+                  className={`relative flex touch-manipulation select-none items-start gap-[13px] rounded-[6px] transition-colors hover:bg-[#3E365B]/40 ${
                     shouldAnimate ? 'nc-msg-enter' : ''
                   }`}
                 >
@@ -393,7 +393,7 @@ export function ChatArea({
                           className="fixed inset-0 z-40 cursor-default bg-transparent"
                         />
                         <div
-                          className={`nc-modal-enter absolute left-0 z-50 min-w-[120px] max-w-[calc(100vw-32px)] rounded-[8px] border border-[#524468] bg-[#211A2C] p-1 shadow-[0_10px_28px_rgba(0,0,0,0.55)] ${
+                          className={`nc-modal-enter absolute left-0 z-50 min-w-[120px] max-w-[calc(100vw-32px)] rounded-[8px] border border-[#6B6483] bg-[#29203B] p-1 shadow-[0_10px_28px_rgba(0,0,0,0.55)] ${
                             avatarMenuFlipUp ? 'bottom-[40px]' : 'top-[40px]'
                           }`}
                         >
@@ -404,7 +404,7 @@ export function ChatArea({
                               e.stopPropagation();
                               handleMentionPick(msg.username);
                             }}
-                            className="w-full cursor-pointer rounded-[6px] px-2.5 py-1.5 text-left text-[12px] font-medium text-[#EFEBF5] transition-colors hover:bg-[#473A5C]"
+                            className="w-full cursor-pointer rounded-[6px] px-2.5 py-1.5 text-left text-[12px] font-medium text-[#EFEBF5] transition-colors hover:bg-[#51476A]"
                           >
                             {t.mentionTargetBtn(msg.username)}
                           </button>
@@ -423,7 +423,7 @@ export function ChatArea({
                       >
                         {msg.username}
                       </button>
-                      <span className="shrink-0 whitespace-nowrap text-[10.5px] font-normal text-[#9A90A8]">
+                      <span className="shrink-0 whitespace-nowrap text-[10.5px] font-normal text-[#C5BED4]">
                         {msg.timestamp}
                       </span>
                     </div>
@@ -454,7 +454,7 @@ export function ChatArea({
                             data-action={`download-${file.id}`}
                             aria-label={`${file.filename}をダウンロード`}
                             onClick={() => onFileDownload(file)}
-                            className="flex h-[54px] w-full max-w-[310px] cursor-pointer items-center justify-between rounded-[6px] border border-[#61527A] bg-[#524468] px-3.5 text-left transition-all hover:bg-[#5C4D74] active:scale-[0.99]"
+                            className="flex h-[54px] w-full max-w-[310px] cursor-pointer items-center justify-between rounded-[6px] border border-[#7D7694] bg-[#6B6483] px-3.5 text-left transition-all hover:bg-[#766F8E] active:scale-[0.99]"
                           >
                             <span className="flex min-w-0 items-center gap-3">
                               <svg
@@ -467,13 +467,13 @@ export function ChatArea({
                               >
                                 <path
                                   d="M3 1.5H17.5L23.5 7.5V29.5C23.5 30.1 23.0 30.5 22.4 30.5H3C2.4 30.5 2 30.1 2 29.5V2.5C2 1.9 2.4 1.5 3 1.5Z"
-                                  stroke="#C2B8D3"
+                                  stroke="#E2DCEB"
                                   strokeWidth="1.5"
                                   strokeLinejoin="round"
                                 />
                                 <path
                                   d="M17.5 1.5V7.5H23.5"
-                                  stroke="#C2B8D3"
+                                  stroke="#E2DCEB"
                                   strokeWidth="1.5"
                                   strokeLinejoin="round"
                                 />
@@ -481,7 +481,7 @@ export function ChatArea({
                                   x="12.8"
                                   y="21.5"
                                   textAnchor="middle"
-                                  fill="#C2B8D3"
+                                  fill="#E2DCEB"
                                   fontSize="7"
                                   fontWeight="700"
                                   fontFamily="Inter, sans-serif"
@@ -493,7 +493,7 @@ export function ChatArea({
                                 <span className="truncate text-[13.5px] leading-[1.25] font-bold text-white">
                                   {file.filename}
                                 </span>
-                                <span className="mt-0.5 text-[10.5px] font-normal text-[#9A90A8]">
+                                <span className="mt-0.5 text-[10.5px] font-normal text-[#D8D2E3]">
                                   {file.sizeLabel}
                                 </span>
                               </span>
@@ -519,7 +519,7 @@ export function ChatArea({
                       <div
                         onClick={(e) => e.stopPropagation()}
                         onPointerDown={(e) => e.stopPropagation()}
-                        className="mt-1 flex flex-col gap-1.5 rounded-[7px] border border-[#524468] bg-[#2D233E] p-2"
+                        className="mt-1 flex flex-col gap-1.5 rounded-[7px] border border-[#6B6483] bg-[#29203B] p-2"
                       >
                         <textarea
                           autoFocus
@@ -541,14 +541,14 @@ export function ChatArea({
                             }
                           }}
                           rows={2}
-                          className="nc-scroll w-full resize-y rounded-[5px] border border-[#4D3F66] bg-[#1E1729] px-2.5 py-1.5 text-[13px] text-[#EFEBF5] outline-none focus:border-[#64D2E6]"
+                          className="nc-scroll w-full resize-y rounded-[5px] border border-[#6B6483] bg-[#3E365B] px-2.5 py-1.5 text-[13px] text-[#EFEBF5] outline-none focus:border-[#45DDFD]"
                         />
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             type="button"
                             data-action={`edit-message-cancel-${msg.id}`}
                             onClick={() => setEditingMsgId(null)}
-                            className="cursor-pointer rounded-[5px] bg-[#362B4A] px-2.5 py-1 text-[11px] font-medium text-[#CFC7DD] hover:bg-[#493B62]"
+                            className="cursor-pointer rounded-[5px] bg-[#3E365B] px-2.5 py-1 text-[11px] font-medium text-[#D5CFE1] hover:bg-[#51476A]"
                           >
                             {t.cancel}
                           </button>
@@ -561,7 +561,7 @@ export function ChatArea({
                               }
                               setEditingMsgId(null);
                             }}
-                            className="cursor-pointer rounded-[5px] bg-[#52436B] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#645283]"
+                            className="cursor-pointer rounded-[5px] border border-[#7D7694] bg-[#51476A] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#6B6483]"
                           >
                             {t.saveEditBtn}
                           </button>
@@ -571,7 +571,7 @@ export function ChatArea({
                       msg.text && (
                         <div
                           className={`break-words text-[13.5px] leading-[1.44] ${
-                            msg.isBold ? 'font-bold text-[#F5F2FA]' : 'font-normal text-[#E2DCEB]'
+                            msg.isBold ? 'font-bold text-white' : 'font-normal text-[#EFEBF5]'
                           } ${
                             msg.fileMedia || msg.imageMedia || msg.attachments?.length ? 'mt-2' : ''
                           }`}
@@ -594,7 +594,7 @@ export function ChatArea({
                         className="fixed inset-0 z-40 cursor-default bg-transparent"
                       />
                       <div
-                        className={`nc-modal-enter absolute right-2 z-50 min-w-[126px] max-w-[calc(100vw-32px)] rounded-[8px] border border-[#524468] bg-[#211A2C] p-1 shadow-[0_10px_28px_rgba(0,0,0,0.55)] ${
+                        className={`nc-modal-enter absolute right-2 z-50 min-w-[126px] max-w-[calc(100vw-32px)] rounded-[8px] border border-[#6B6483] bg-[#29203B] p-1 shadow-[0_10px_28px_rgba(0,0,0,0.55)] ${
                           deleteMenuFlipUp ? 'bottom-8' : 'top-1'
                         }`}
                       >
@@ -608,7 +608,7 @@ export function ChatArea({
                               onRegenerateMessage(msg.id);
                               setDeleteMenuMsgId(null);
                             }}
-                            className="w-full cursor-pointer rounded-[6px] px-2.5 py-1.5 text-left text-[12px] font-medium text-[#64D2E6] transition-colors hover:bg-[#342947] hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
+                            className="w-full cursor-pointer rounded-[6px] px-2.5 py-1.5 text-left text-[12px] font-medium text-[#45DDFD] transition-colors hover:bg-[#51476A] hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
                           >
                             {t.regenerateMessageBtn}
                           </button>
@@ -623,7 +623,7 @@ export function ChatArea({
                               setEditingDraft(msg.text ?? '');
                               setDeleteMenuMsgId(null);
                             }}
-                            className="w-full cursor-pointer rounded-[6px] px-2.5 py-1.5 text-left text-[12px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#342947] hover:text-white"
+                            className="w-full cursor-pointer rounded-[6px] px-2.5 py-1.5 text-left text-[12px] font-medium text-[#E2DCEB] transition-colors hover:bg-[#51476A] hover:text-white"
                           >
                             {t.editMessageBtn}
                           </button>
@@ -636,7 +636,7 @@ export function ChatArea({
                             onDeleteMessage(msg.id);
                             setDeleteMenuMsgId(null);
                           }}
-                          className="w-full cursor-pointer rounded-[6px] px-2.5 py-1.5 text-left text-[12px] font-medium text-[#FFB6C7] transition-colors hover:bg-[#4B2538] hover:text-white"
+                          className="w-full cursor-pointer rounded-[6px] px-2.5 py-1.5 text-left text-[12px] font-medium text-[#FF9BC9] transition-colors hover:bg-[#FE55A8]/25 hover:text-white"
                         >
                           {t.deleteMessageBtn}
                         </button>
@@ -652,10 +652,10 @@ export function ChatArea({
         {aiMode && aiGeneratingName && (
           <div
             data-testid="ai-generating-indicator"
-            className="nc-msg-enter flex items-center justify-between gap-2 px-1 py-1 text-[12px] text-[#B8AED0]"
+            className="nc-msg-enter flex items-center justify-between gap-2 px-1 py-1 text-[12px] text-[#D5CFE1]"
           >
             <span className="flex items-center gap-2">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-[#64D2E6]" />
+              <span className="h-2 w-2 animate-pulse rounded-full bg-[#45DDFD]" />
               <span>{t.aiGeneratingStatus(aiGeneratingName)}</span>
             </span>
             {onStopAi && (
@@ -663,7 +663,7 @@ export function ChatArea({
                 type="button"
                 data-action="ai-inline-stop"
                 onClick={onStopAi}
-                className="cursor-pointer rounded-[5px] border border-[#524468] bg-[#332844] px-2.5 py-0.5 text-[11px] font-medium text-[#DCD7E5] transition-colors hover:border-[#EB7F97]/70 hover:text-white"
+                className="cursor-pointer rounded-[5px] border border-[#6B6483] bg-[#3E365B] px-2.5 py-0.5 text-[11px] font-medium text-[#EFEBF5] transition-colors hover:border-[#FE55A8]/80 hover:text-white"
               >
                 {t.aiHeaderStopBtn}
               </button>
@@ -702,8 +702,8 @@ export function ChatArea({
               onClick={() => setMentionPickerOpen(false)}
               className="fixed inset-0 z-40 cursor-default bg-transparent"
             />
-            <div className="nc-modal-enter absolute bottom-[62px] right-4 z-50 min-w-[165px] rounded-[8px] border border-[#524468] bg-[#211A2C] p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.6)] sm:right-6">
-              <div className="mb-1 px-2 text-[11px] font-bold text-[#9A90A8]">
+            <div className="nc-modal-enter absolute bottom-[62px] right-4 z-50 min-w-[165px] rounded-[8px] border border-[#6B6483] bg-[#29203B] p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.6)] sm:right-6">
+              <div className="mb-1 px-2 text-[11px] font-bold text-[#C5BED4]">
                 {t.mentionPickerTitle}
               </div>
               <div className="flex flex-col gap-0.5">
@@ -713,7 +713,7 @@ export function ChatArea({
                     type="button"
                     data-action={`mention-option-${char.id}`}
                     onClick={() => handleMentionPick(char.name)}
-                    className="flex w-full cursor-pointer items-center gap-2 rounded-[6px] px-2 py-1.5 text-left text-[12.5px] font-medium text-[#EFEBF5] transition-colors hover:bg-[#473A5C]"
+                    className="flex w-full cursor-pointer items-center gap-2 rounded-[6px] px-2 py-1.5 text-left text-[12.5px] font-medium text-[#EFEBF5] transition-colors hover:bg-[#51476A]"
                   >
                     <CharacterAvatar
                       avatarType={char.avatarType}
@@ -730,7 +730,7 @@ export function ChatArea({
 
         <form
           onSubmit={onSubmitMessage}
-          className="flex h-[44px] w-full items-center justify-between gap-2 rounded-[6px] border border-[#453859] bg-[#332844] px-3 transition-colors focus-within:border-[#675882] sm:h-[42px] sm:px-[15px]"
+          className="flex h-[44px] w-full items-center justify-between gap-2 rounded-[6px] border border-[#6B6483]/85 bg-[#3E365B] px-3 transition-colors focus-within:border-[#8D85A8] sm:h-[42px] sm:px-[15px]"
         >
           <input
             ref={inputRef}
@@ -752,7 +752,7 @@ export function ChatArea({
                   : 'メッセージを送信'
             }
             autoComplete="off"
-            className={`min-w-0 flex-1 border-none bg-transparent text-[16px] text-[#EFEBF5] outline-none placeholder:text-[#857A99] sm:text-[13px] ${
+            className={`min-w-0 flex-1 border-none bg-transparent text-[16px] text-[#EFEBF5] outline-none placeholder:text-[#A8A0B9] sm:text-[13px] ${
               formatActive && canCompose ? 'font-bold' : 'font-normal'
             } ${!canCompose ? 'cursor-default select-none' : ''}`}
           />
@@ -769,7 +769,7 @@ export function ChatArea({
                 }
               }}
               className={`flex items-center justify-center bg-transparent p-0 text-[13.5px] font-semibold transition-colors ${
-                canCompose && mentionPickerOpen ? 'text-[#64D2E6]' : 'text-[#9A90A8]'
+                canCompose && mentionPickerOpen ? 'text-[#45DDFD]' : 'text-[#A8A0B9]'
               } ${canCompose ? 'cursor-pointer hover:text-white' : 'cursor-default'}`}
             >
               @
@@ -782,7 +782,7 @@ export function ChatArea({
               title="書式"
               onClick={onFormatClick}
               className={`flex items-center justify-center bg-transparent p-0 text-[13.5px] font-semibold transition-colors ${
-                formatActive && canCompose ? 'text-white' : 'text-[#9A90A8]'
+                formatActive && canCompose ? 'text-white' : 'text-[#A8A0B9]'
               } ${canCompose ? 'cursor-pointer hover:text-white' : 'cursor-default'}`}
             >
               Aa
@@ -799,11 +799,11 @@ export function ChatArea({
             >
               <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                 <circle cx="10" cy="10" r="8.5" fill="currentColor" />
-                <circle cx="7.2" cy="8.2" r="1.15" fill="#332844" />
-                <circle cx="12.8" cy="8.2" r="1.15" fill="#332844" />
+                <circle cx="7.2" cy="8.2" r="1.15" fill="#3E365B" />
+                <circle cx="12.8" cy="8.2" r="1.15" fill="#3E365B" />
                 <path
                   d="M6.8 11.8C7.5 13.3 8.7 14 10 14C11.3 14 12.5 13.3 13.2 11.8"
-                  stroke="#332844"
+                  stroke="#3E365B"
                   strokeWidth="1.5"
                   strokeLinecap="round"
                 />
@@ -815,7 +815,7 @@ export function ChatArea({
               aria-label="ファイルを添付"
               title="ファイルを添付"
               onClick={onAttachClick}
-              className={`flex items-center justify-center bg-transparent p-0 text-[#B4A9C6] transition-colors ${
+              className={`flex items-center justify-center bg-transparent p-0 text-[#C5BED4] transition-colors ${
                 canCompose ? 'cursor-pointer hover:text-white' : 'cursor-default'
               }`}
             >
@@ -824,7 +824,7 @@ export function ChatArea({
                   d="M2.5 1.5H10.2L14 5.3V16C14 16.55 13.55 17 13 17H2.5C1.95 17 1.5 16.55 1.5 16V2.5C1.5 1.95 1.95 1.5 2.5 1.5Z"
                   fill="currentColor"
                 />
-                <path d="M10 1.5V5.5H14" fill="#332844" />
+                <path d="M10 1.5V5.5H14" fill="#3E365B" />
               </svg>
             </button>
           </div>
@@ -841,17 +841,19 @@ export function ChatArea({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[90vh] max-w-[92vw] flex-col overflow-hidden rounded-[10px] border border-[#524468] bg-[#211A2C]"
+            className="flex max-h-[90vh] max-w-[92vw] flex-col overflow-hidden rounded-[10px] border border-[#6B6483] bg-[#3E365B]"
           >
-            <div className="flex items-center justify-between border-b border-[#332844] px-3.5 py-2 text-[12.5px] text-[#EFEBF5]">
-              <span className="truncate">{previewImage.filename}</span>
+            <div className="flex items-center justify-between gap-3 border-b border-[#29203B] bg-[#322B4A] px-3.5 py-2 text-[12.5px] text-[#EFEBF5]">
+              <span className="truncate font-semibold">{previewImage.filename}</span>
               <button
                 type="button"
-                aria-label="閉じる"
+                aria-label={t.cancel}
                 onClick={() => setPreviewImage(null)}
-                className="cursor-pointer rounded px-2 py-0.5 text-[#9A90A8] hover:text-white"
+                className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded px-1 py-0.5 transition-opacity hover:opacity-85"
               >
-                ×
+                <span className="h-2.5 w-2.5 rounded-full bg-[#45DDFD]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[#FFDD57]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[#FE55A8]" />
               </button>
             </div>
             <img
@@ -873,17 +875,19 @@ export function ChatArea({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[90vh] max-w-[92vw] flex-col overflow-hidden rounded-[10px] border border-[#524468] bg-[#211A2C]"
+            className="flex max-h-[90vh] max-w-[92vw] flex-col overflow-hidden rounded-[10px] border border-[#6B6483] bg-[#3E365B]"
           >
-            <div className="flex items-center justify-between border-b border-[#332844] px-3.5 py-2 text-[12.5px] text-[#EFEBF5]">
-              <span className="truncate">{previewVideo.filename}</span>
+            <div className="flex items-center justify-between gap-3 border-b border-[#29203B] bg-[#322B4A] px-3.5 py-2 text-[12.5px] text-[#EFEBF5]">
+              <span className="truncate font-semibold">{previewVideo.filename}</span>
               <button
                 type="button"
-                aria-label="閉じる"
+                aria-label={t.cancel}
                 onClick={() => setPreviewVideo(null)}
-                className="cursor-pointer rounded px-2 py-0.5 text-[#9A90A8] hover:text-white"
+                className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded px-1 py-0.5 transition-opacity hover:opacity-85"
               >
-                ×
+                <span className="h-2.5 w-2.5 rounded-full bg-[#45DDFD]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[#FFDD57]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[#FE55A8]" />
               </button>
             </div>
             <video

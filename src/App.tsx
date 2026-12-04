@@ -110,6 +110,7 @@ import {
   computeDisplayMessagesForPlayback,
   computePlaybackStepDelayMs,
   computePlaybackStepState,
+  computeVisualViewportLayout,
   createFileMessage,
   createInitialAiConversations,
   createInitialConversations,
@@ -124,6 +125,7 @@ import {
   getSuggestedStatusEventTime,
   hydrateLegacyMessagesSentAt,
   invokeAction,
+  isEditableFieldElement,
   parseNightcordBackup,
   removeCharacterAndMember,
   removeMemberStatusEvent,
@@ -667,6 +669,93 @@ export default function App({ actions }: AppProps) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') {
+      return;
+    }
+    const rootStyle = document.documentElement.style;
+    const resetTimers: number[] = [];
+
+    const clearResetTimers = () => {
+      while (resetTimers.length > 0) {
+        const id = resetTimers.pop();
+        if (id !== undefined) {
+          window.clearTimeout(id);
+        }
+      }
+    };
+
+    const syncViewportLayout = () => {
+      const activeEl = document.activeElement;
+      const hasFocusedInput = isEditableFieldElement(activeEl?.tagName);
+      const vv = window.visualViewport;
+      const layout = computeVisualViewportLayout({
+        layoutHeight: window.innerHeight || document.documentElement.clientHeight || 0,
+        visualHeight: vv ? vv.height : window.innerHeight,
+        visualOffsetTop: vv ? vv.offsetTop : 0,
+        hasFocusedInput,
+      });
+
+      if (layout.heightPx !== null) {
+        rootStyle.setProperty('--nc-app-height', `${layout.heightPx}px`);
+        rootStyle.setProperty('--nc-app-offset-top', `${layout.offsetTopPx}px`);
+      } else {
+        rootStyle.setProperty('--nc-app-height', '100dvh');
+        rootStyle.setProperty('--nc-app-offset-top', '0px');
+        if (!hasFocusedInput && (window.scrollX !== 0 || window.scrollY !== 0)) {
+          window.scrollTo(0, 0);
+        }
+      }
+    };
+
+    const handleFocusOut = () => {
+      clearResetTimers();
+      syncViewportLayout();
+      window.requestAnimationFrame(syncViewportLayout);
+      for (const delay of [80, 280, 480]) {
+        resetTimers.push(
+          window.setTimeout(() => {
+            if (!isEditableFieldElement(document.activeElement?.tagName)) {
+              rootStyle.setProperty('--nc-app-height', '100dvh');
+              rootStyle.setProperty('--nc-app-offset-top', '0px');
+              if (window.scrollX !== 0 || window.scrollY !== 0) {
+                window.scrollTo(0, 0);
+              }
+              if (document.documentElement.scrollTop !== 0) {
+                document.documentElement.scrollTop = 0;
+              }
+              if (document.body.scrollTop !== 0) {
+                document.body.scrollTop = 0;
+              }
+            }
+            syncViewportLayout();
+          }, delay)
+        );
+      }
+    };
+
+    const vv = window.visualViewport;
+    syncViewportLayout();
+    vv?.addEventListener('resize', syncViewportLayout);
+    vv?.addEventListener('scroll', syncViewportLayout);
+    window.addEventListener('resize', syncViewportLayout);
+    window.addEventListener('orientationchange', handleFocusOut);
+    document.addEventListener('focusin', syncViewportLayout);
+    document.addEventListener('focusout', handleFocusOut);
+
+    return () => {
+      clearResetTimers();
+      vv?.removeEventListener('resize', syncViewportLayout);
+      vv?.removeEventListener('scroll', syncViewportLayout);
+      window.removeEventListener('resize', syncViewportLayout);
+      window.removeEventListener('orientationchange', handleFocusOut);
+      document.removeEventListener('focusin', syncViewportLayout);
+      document.removeEventListener('focusout', handleFocusOut);
+      rootStyle.setProperty('--nc-app-height', '100dvh');
+      rootStyle.setProperty('--nc-app-offset-top', '0px');
+    };
   }, []);
 
   const playbackStepState = useMemo(() => {
@@ -2193,7 +2282,13 @@ export default function App({ actions }: AppProps) {
   }
 
   return (
-    <div className="flex h-dvh w-full flex-col overflow-hidden bg-[#3F3352] shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
+    <div
+      className="fixed inset-x-0 top-0 flex w-full flex-col overflow-hidden bg-[#51476A] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+      style={{
+        height: 'var(--nc-app-height, 100dvh)',
+        top: 'var(--nc-app-offset-top, 0px)',
+      }}
+    >
       <input
         ref={imageInputRef}
         type="file"
@@ -2230,7 +2325,7 @@ export default function App({ actions }: AppProps) {
         className="hidden"
       />
 
-      <div className="flex h-[28px] min-h-[28px] w-full shrink-0 select-none items-center justify-end border-b border-[#191322] bg-[#211A2C] px-3.5">
+      <div className="flex h-[28px] min-h-[28px] w-full shrink-0 select-none items-center justify-end border-b border-[#29203B] bg-[#3E365B] px-3.5">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -2239,7 +2334,7 @@ export default function App({ actions }: AppProps) {
             aria-pressed={isAiMode ? aiGlobalModalOpen : mode === 'studio'}
             title={isAiMode ? t.aiGlobalModalTitle : 'ロール切替モード'}
             onClick={handleSwitchStudioMode}
-            className="h-[11px] w-[11px] cursor-pointer rounded-full bg-[#64D2E6] transition-transform hover:scale-110 hover:brightness-110"
+            className="h-[11px] w-[11px] cursor-pointer rounded-full bg-[#45DDFD] transition-transform hover:scale-110 hover:brightness-110"
           />
           <button
             type="button"
@@ -2260,8 +2355,8 @@ export default function App({ actions }: AppProps) {
                 : '没入モード'
             }
             onClick={handleSwitchImmersiveMode}
-            className={`h-[11px] w-[11px] cursor-pointer rounded-full bg-[#F6CE71] transition-transform hover:scale-110 hover:brightness-110 ${
-              isAiMode && aiAutoChatRunning ? 'animate-pulse ring-2 ring-[#F6CE71]/55' : ''
+            className={`h-[11px] w-[11px] cursor-pointer rounded-full bg-[#FFDD57] transition-transform hover:scale-110 hover:brightness-110 ${
+              isAiMode && aiAutoChatRunning ? 'animate-pulse ring-2 ring-[#FFDD57]/55' : ''
             }`}
           />
           <button
@@ -2271,8 +2366,8 @@ export default function App({ actions }: AppProps) {
             aria-pressed={playbackConfig !== null}
             title={t.playbackModalTitle}
             onClick={handlePlaybackTrigger}
-            className={`h-[11px] w-[11px] cursor-pointer rounded-full bg-[#EB7F97] transition-transform hover:scale-110 hover:brightness-110 ${
-              playbackConfig !== null ? 'animate-pulse ring-2 ring-[#EB7F97]/50' : ''
+            className={`h-[11px] w-[11px] cursor-pointer rounded-full bg-[#FE55A8] transition-transform hover:scale-110 hover:brightness-110 ${
+              playbackConfig !== null ? 'animate-pulse ring-2 ring-[#FE55A8]/55' : ''
             }`}
           />
         </div>
@@ -2514,7 +2609,7 @@ export default function App({ actions }: AppProps) {
       <div
         role="status"
         aria-live="polite"
-        className={`pointer-events-none fixed right-3.5 top-[38px] z-50 flex max-w-[calc(100vw-28px)] items-center gap-2 rounded-lg border border-[#524468] bg-[#211A2C] px-3.5 py-2 text-[12.5px] text-[#EFEBF5] shadow-[0_8px_24px_rgba(0,0,0,0.48)] transition-all duration-200 sm:right-6 ${
+        className={`pointer-events-none fixed right-3.5 top-[38px] z-50 flex max-w-[calc(100vw-28px)] items-center gap-2 rounded-lg border border-[#6B6483] bg-[#29203B] px-3.5 py-2 text-[12.5px] text-[#EFEBF5] shadow-[0_8px_24px_rgba(0,0,0,0.48)] transition-all duration-200 sm:right-6 ${
           toastText ? 'translate-y-0 opacity-100' : '-translate-y-2 opacity-0'
         }`}
       >

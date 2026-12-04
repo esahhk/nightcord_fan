@@ -269,7 +269,7 @@ export function Sidebar({
     }
     const options: { value: MemberPresenceStatus; label: string; dotClass: string }[] = [
       { value: 'online', label: t.statusOnlineBtn, dotClass: 'bg-[#55D8C1]' },
-      { value: 'voice', label: t.statusVoiceBtn, dotClass: 'bg-[#64D2E6]' },
+      { value: 'voice', label: t.statusVoiceBtn, dotClass: 'bg-[#45DDFD]' },
       { value: 'offline', label: t.statusOfflineBtn, dotClass: 'bg-[#857A99]' },
     ];
     const memberEvents = activeStatusEvents.filter((ev) => ev.memberId === member.id);
@@ -278,7 +278,7 @@ export function Sidebar({
     return (
       <div
         role="menu"
-        className={`nc-modal-enter nc-scroll absolute left-1.5 z-50 max-h-[min(68dvh,360px)] w-[216px] max-w-[calc(100vw-24px)] overflow-y-auto overflow-x-hidden rounded-[9px] border border-[#524468] bg-[#211A2C] p-1.5 shadow-[0_12px_28px_rgba(0,0,0,0.68)] ${
+        className={`nc-modal-enter nc-scroll absolute left-1.5 z-50 max-h-[min(68dvh,360px)] w-[216px] max-w-[calc(100vw-24px)] overflow-y-auto overflow-x-hidden rounded-[9px] border border-[#6B6483] bg-[#29203B] p-1.5 shadow-[0_12px_28px_rgba(0,0,0,0.68)] ${
           memberMenuFlipUp ? 'bottom-[38px]' : 'top-[38px]'
         }`}
         onClick={(e) => e.stopPropagation()}
@@ -293,25 +293,25 @@ export function Sidebar({
                 onOpenMemberAiSettings(member);
                 setMemberMenuId(null);
               }}
-              className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[6px] bg-[#362B4A] px-2.5 py-1.5 text-left text-[12px] font-semibold text-[#EFEBF5] transition-colors hover:bg-[#46385F] hover:text-white"
+              className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[6px] bg-[#3E365B] px-2.5 py-1.5 text-left text-[12px] font-semibold text-[#EFEBF5] transition-colors hover:bg-[#51476A] hover:text-white"
             >
               <span className="flex items-center gap-2 truncate">
                 <span
                   className={`h-2 w-2 shrink-0 rounded-full ${
-                    isAiReady ? 'bg-[#64D2E6]' : 'bg-[#7A708D]'
+                    isAiReady ? 'bg-[#45DDFD]' : 'bg-[#857A99]'
                   }`}
                 />
                 <span className="truncate">{t.aiCharSettingsBtn}</span>
               </span>
               <span
                 className={`shrink-0 text-[10.5px] font-normal ${
-                  isAiReady ? 'text-[#64D2E6]' : 'text-[#9A90A8]'
+                  isAiReady ? 'text-[#45DDFD]' : 'text-[#C5BED4]'
                 }`}
               >
                 {isAiReady ? t.aiReadyBadge : t.aiUnconfiguredBadge}
               </span>
             </button>
-            <div className="my-1 h-px w-full bg-[#362B49]" />
+            <div className="my-1 h-px w-full bg-[#3E365B]" />
           </>
         )}
         {options.map((opt) => {
@@ -343,25 +343,25 @@ export function Sidebar({
               }}
               className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[12px] transition-colors ${
                 isCurrent
-                  ? 'bg-[#3C2F52] font-medium text-white'
-                  : 'text-[#DCD7E5] hover:bg-[#342946] hover:text-white'
+                  ? 'bg-[#51476A] font-medium text-white'
+                  : 'text-[#E2DCEB] hover:bg-[#3E365B] hover:text-white'
               }`}
             >
               <span className="flex items-center gap-2">
                 <span className={`h-2 w-2 rounded-full ${opt.dotClass}`} />
                 <span>{opt.label}</span>
               </span>
-              {isCurrent && <span className="text-[10px] text-[#64D2E6]">✓</span>}
+              {isCurrent && <span className="text-[10px] text-[#45DDFD]">✓</span>}
             </button>
           );
         })}
 
         {!aiMode && (
           <>
-            <div className="my-1 h-px w-full bg-[#362B49]" />
+            <div className="my-1 h-px w-full bg-[#3E365B]" />
 
             <div className="rounded-[6px] px-1 py-1">
-              <label className="flex cursor-pointer items-start gap-2 px-1.5 py-0.5 text-[11.5px] font-medium text-[#DCD7E5] hover:text-white">
+              <label className="flex cursor-pointer items-start gap-2 px-1.5 py-0.5 text-[11.5px] font-medium text-[#E2DCEB] hover:text-white">
                 <input
                   type="checkbox"
                   data-action="toggle-member-status-time"
@@ -372,21 +372,21 @@ export function Sidebar({
                     setStatusTimeError(null);
                     setMemberMenuFlipUp(computeFlipUp(activeMemberRowRef.current, next));
                   }}
-                  className="mt-0.5 shrink-0 accent-[#64D2E6]"
+                  className="mt-0.5 shrink-0 accent-[#45DDFD]"
                 />
                 <span className="leading-[1.35]">{t.statusAddTimeToggle}</span>
               </label>
 
               {statusTimeEnabled && (
-                <div className="mt-1.5 flex flex-col gap-1.5 rounded-[6px] border border-[#3E3254] bg-[#292038] p-2">
-                  <p className="text-[10px] leading-[1.35] text-[#A499B8]">{t.statusAddTimeHint}</p>
+                <div className="mt-1.5 flex flex-col gap-1.5 rounded-[6px] border border-[#52486E] bg-[#322B4A] p-2">
+                  <p className="text-[10px] leading-[1.35] text-[#C5BED4]">{t.statusAddTimeHint}</p>
                   <div className="grid grid-cols-[1.3fr_0.9fr_0.8fr] gap-1">
                     <select
                       data-action="member-status-year"
                       aria-label={t.yearUnit}
                       value={statusTimeYear}
                       onChange={(e) => updateStatusYearOrMonth(Number(e.target.value), statusTimeMonth)}
-                      className="min-w-0 w-full cursor-pointer rounded-[5px] border border-[#4D3F66] bg-[#332844] px-1 py-0.5 text-[10.5px] text-[#EFEBF5] outline-none focus:border-[#64D2E6]"
+                      className="min-w-0 w-full cursor-pointer rounded-[5px] border border-[#6B6483] bg-[#3E365B] px-1 py-0.5 text-[10.5px] text-[#EFEBF5] outline-none focus:border-[#45DDFD]"
                     >
                       {STATUS_YEARS.map((y) => (
                         <option key={y} value={y}>
@@ -399,7 +399,7 @@ export function Sidebar({
                       aria-label={t.monthUnit}
                       value={statusTimeMonth}
                       onChange={(e) => updateStatusYearOrMonth(statusTimeYear, Number(e.target.value))}
-                      className="min-w-0 w-full cursor-pointer rounded-[5px] border border-[#4D3F66] bg-[#332844] px-1 py-0.5 text-[10.5px] text-[#EFEBF5] outline-none focus:border-[#64D2E6]"
+                      className="min-w-0 w-full cursor-pointer rounded-[5px] border border-[#6B6483] bg-[#3E365B] px-1 py-0.5 text-[10.5px] text-[#EFEBF5] outline-none focus:border-[#45DDFD]"
                     >
                       {STATUS_MONTHS.map((m) => (
                         <option key={m} value={m}>
@@ -416,7 +416,7 @@ export function Sidebar({
                         setStatusTimeDay(Number(e.target.value));
                         setStatusTimeError(null);
                       }}
-                      className="min-w-0 w-full cursor-pointer rounded-[5px] border border-[#4D3F66] bg-[#332844] px-1 py-0.5 text-[10.5px] text-[#EFEBF5] outline-none focus:border-[#64D2E6]"
+                      className="min-w-0 w-full cursor-pointer rounded-[5px] border border-[#6B6483] bg-[#3E365B] px-1 py-0.5 text-[10.5px] text-[#EFEBF5] outline-none focus:border-[#45DDFD]"
                     >
                       {statusDaysList.map((d) => (
                         <option key={d} value={d}>
@@ -436,7 +436,7 @@ export function Sidebar({
                         setStatusTimeClock(e.target.value);
                         setStatusTimeError(null);
                       }}
-                      className="min-w-0 flex-1 rounded-[5px] border border-[#4D3F66] bg-[#332844] px-1.5 py-0.5 text-[11px] text-[#EFEBF5] outline-none focus:border-[#64D2E6]"
+                      className="min-w-0 flex-1 rounded-[5px] border border-[#6B6483] bg-[#3E365B] px-1.5 py-0.5 text-[11px] text-[#EFEBF5] outline-none focus:border-[#45DDFD]"
                     />
                     <button
                       type="button"
@@ -448,23 +448,23 @@ export function Sidebar({
                         setStatusTimeClock(suggestedStatusTime.time);
                         setStatusTimeError(null);
                       }}
-                      className="shrink-0 cursor-pointer rounded-[5px] border border-[#4D3F66] bg-[#332844] px-1.5 py-0.5 text-[10px] text-[#C2B8D3] hover:bg-[#473A5C] hover:text-white"
+                      className="shrink-0 cursor-pointer rounded-[5px] border border-[#6B6483] bg-[#51476A] px-1.5 py-0.5 text-[10px] text-[#E2DCEB] hover:bg-[#6B6483] hover:text-white"
                     >
                       {t.statusTimeSyncBtn}
                     </button>
                   </div>
                   {statusTimeError && (
-                    <div className="text-[10px] font-medium text-[#FF9EB3]">{statusTimeError}</div>
+                    <div className="text-[10px] font-medium text-[#FF9BC9]">{statusTimeError}</div>
                   )}
                   {memberEvents.length > 0 && (
-                    <div className="mt-0.5 flex flex-col gap-1 border-t border-[#3B2F50] pt-1.5">
-                      <span className="text-[10px] font-medium text-[#9B90AD]">
+                    <div className="mt-0.5 flex flex-col gap-1 border-t border-[#52486E] pt-1.5">
+                      <span className="text-[10px] font-medium text-[#C5BED4]">
                         {t.statusScheduledListLabel(memberEvents.length)}
                       </span>
                       {memberEvents.map((ev) => (
                         <div
                           key={ev.id}
-                          className="flex items-center justify-between gap-1 rounded-[4px] bg-[#211A2C] px-1.5 py-1 text-[10px] text-[#DCD7E5]"
+                          className="flex items-center justify-between gap-1 rounded-[4px] bg-[#29203B] px-1.5 py-1 text-[10px] text-[#E2DCEB]"
                         >
                           <span className="truncate">
                             {formatDateTimeBadge(ev.sentAt)} · {getStatusLabel(ev.status)}
@@ -474,9 +474,11 @@ export function Sidebar({
                             data-action={`delete-status-event-${ev.id}`}
                             aria-label={t.cancel}
                             onClick={() => onDeleteStatusEvent(ev.id)}
-                            className="shrink-0 cursor-pointer px-1 text-[#9B90AD] hover:text-[#FF9EB3]"
+                            className="shrink-0 cursor-pointer rounded p-0.5 text-[#C5BED4] hover:text-[#FE55A8]"
                           >
-                            ×
+                            <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                              <path d="M3.5 4.5H12.5M6.2 4.5V3H9.8V4.5M5.2 4.5L5.7 13H10.3L10.8 4.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+                            </svg>
                           </button>
                         </div>
                       ))}
@@ -488,7 +490,7 @@ export function Sidebar({
           </>
         )}
 
-        <div className="my-1 h-px w-full bg-[#362B49]" />
+        <div className="my-1 h-px w-full bg-[#3E365B]" />
         <button
           type="button"
           data-action="remove-member-character"
@@ -499,11 +501,11 @@ export function Sidebar({
           }}
           className={`flex w-full cursor-pointer items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[12px] font-medium transition-colors ${
             canRemoveCharacter
-              ? 'text-[#FFB6C7] hover:bg-[#4B2538] hover:text-white'
-              : 'text-[#8B7D9B] opacity-70 hover:bg-[#342946]'
+              ? 'text-[#FF9BC9] hover:bg-[#FE55A8]/25 hover:text-white'
+              : 'text-[#8B7D9B] opacity-70 hover:bg-[#3E365B]'
           }`}
         >
-          <span className="h-2 w-2 rounded-full bg-[#EB7F97]" />
+          <span className="h-2 w-2 rounded-full bg-[#FE55A8]" />
           <span>{t.removeCharBtn}</span>
         </button>
       </div>
@@ -549,13 +551,13 @@ export function Sidebar({
             setMemberMenuId(null);
           }
         }}
-        className={`fixed bottom-0 left-0 top-[28px] z-40 flex w-[258px] max-w-[86vw] shrink-0 flex-col border-r border-[#241B30] bg-[#2E243D] transition-transform duration-200 md:relative md:top-0 md:z-40 md:w-[244px] md:translate-x-0 ${
+        className={`fixed bottom-0 left-0 top-[28px] z-40 flex w-[248px] max-w-[86vw] shrink-0 flex-col border-r border-[#2C2946] bg-[#3E365B] transition-transform duration-200 md:relative md:top-0 md:z-40 md:w-[228px] md:translate-x-0 ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className="relative z-50 flex h-[54px] shrink-0 items-center border-b border-[#241B30] px-4"
+          className="relative z-50 flex h-[52px] shrink-0 items-center border-b border-[#2C2946] px-4"
         >
           <button
             type="button"
@@ -571,7 +573,7 @@ export function Sidebar({
               height="12"
               viewBox="0 0 12 12"
               fill="none"
-              className={`shrink-0 text-[#9B90AD] transition-transform duration-150 ${
+              className={`shrink-0 text-[#C5BED4] transition-transform duration-150 ${
                 serverMenuOpen ? 'rotate-180' : ''
               }`}
               aria-hidden="true"
@@ -591,17 +593,17 @@ export function Sidebar({
               role="menu"
               data-testid="server-dropdown"
               onClick={(e) => e.stopPropagation()}
-              className="nc-modal-enter nc-scroll absolute left-2 right-2 top-[56px] z-50 max-h-[calc(100dvh-96px)] overflow-y-auto overflow-x-hidden rounded-[10px] border border-[#46385C] bg-[#241C32] p-3 shadow-[0_18px_42px_rgba(0,0,0,0.72)]"
+              className="nc-modal-enter nc-scroll absolute left-2 right-2 top-[54px] z-50 max-h-[calc(100dvh-96px)] overflow-y-auto overflow-x-hidden rounded-[10px] border border-[#6B6483] bg-[#29203B] p-3 shadow-[0_18px_42px_rgba(0,0,0,0.72)]"
             >
               <div className="mb-2 flex items-center justify-between gap-1 px-0.5">
-                <span className="truncate text-[11px] font-medium tracking-[0.04em] text-[#9E93B3]">
+                <span className="truncate text-[11px] font-medium tracking-[0.04em] text-[#C5BED4]">
                   {t.convListTitle}
                 </span>
                 <button
                   type="button"
                   data-action="open-create-conv"
                   onClick={() => setCreateExpanded((prev) => !prev)}
-                  className="shrink-0 cursor-pointer rounded-[6px] bg-[#362B4A] px-2 py-0.5 text-[10.5px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#493B62] hover:text-white"
+                  className="shrink-0 cursor-pointer rounded-[6px] bg-[#3E365B] px-2 py-0.5 text-[10.5px] font-medium text-[#EFEBF5] transition-colors hover:bg-[#51476A] hover:text-white"
                 >
                   {createExpanded ? t.cancel : `+ ${t.createConvTitle}`}
                 </button>
@@ -615,8 +617,8 @@ export function Sidebar({
                       key={conv.id}
                       className={`group flex items-center justify-between gap-1.5 rounded-[7px] px-2.5 py-2 text-[12.5px] transition-colors ${
                         active
-                          ? 'bg-[#463A5D] text-white'
-                          : 'text-[#CFC7DD] hover:bg-[#332846] hover:text-white'
+                          ? 'bg-[#51476A] text-white'
+                          : 'text-[#D8D2E3] hover:bg-[#3E365B] hover:text-white'
                       }`}
                     >
                       <button
@@ -628,7 +630,7 @@ export function Sidebar({
                         <WorkChannelIcon size={14} />
                         <span className="truncate font-medium">{conv.title}</span>
                         {conv.isTemplate && (
-                          <span className="shrink-0 rounded bg-[#2A213B] px-1.5 py-0.5 text-[9.5px] text-[#ACA1C2]">
+                          <span className="shrink-0 rounded bg-[#322B4A] px-1.5 py-0.5 text-[9.5px] text-[#C5BED4]">
                             {t.templateBadge}
                           </span>
                         )}
@@ -638,14 +640,15 @@ export function Sidebar({
                           type="button"
                           aria-label={`${t.deleteMessageBtn}: ${conv.title}`}
                           onClick={() => onDeleteConversation(conv.id)}
-                          className="shrink-0 cursor-pointer rounded p-0.5 text-[#9B90AD] opacity-70 transition-colors hover:bg-[#4F3B5F] hover:text-[#EB7F97] hover:opacity-100"
+                          className="shrink-0 cursor-pointer rounded p-0.5 text-[#C5BED4] opacity-75 transition-colors hover:bg-[#FE55A8]/25 hover:text-[#FE55A8] hover:opacity-100"
                         >
-                          <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                             <path
-                              d="M3 3L9 9M9 3L3 9"
+                              d="M3.5 4.5H12.5M6.2 4.5V3H9.8V4.5M5.2 4.5L5.7 13H10.3L10.8 4.5"
                               stroke="currentColor"
-                              strokeWidth="1.5"
+                              strokeWidth="1.4"
                               strokeLinecap="round"
+                              strokeLinejoin="round"
                             />
                           </svg>
                         </button>
@@ -658,7 +661,7 @@ export function Sidebar({
               {createExpanded && (
                 <form
                   onSubmit={handleCreateSubmit}
-                  className="mt-2.5 space-y-2 rounded-[9px] border border-[#3C3052] bg-[#2D233E] p-2.5"
+                  className="mt-2.5 space-y-2 rounded-[9px] border border-[#52486E] bg-[#322B4A] p-2.5"
                 >
                   <input
                     type="text"
@@ -666,21 +669,21 @@ export function Sidebar({
                     value={newTitle}
                     onChange={(e) => setNewTitle(e.target.value)}
                     placeholder={t.createConvPlaceholder}
-                    className="h-[32px] w-full rounded-[6px] border border-[#47395E] bg-[#1E1729] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#827798] outline-none focus:border-[#64D2E6]/70"
+                    className="h-[32px] w-full rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#A8A0B9] outline-none focus:border-[#45DDFD]/80"
                   />
-                  <label className="flex cursor-pointer items-center gap-2 text-[11px] text-[#BEB5D0]">
+                  <label className="flex cursor-pointer items-center gap-2 text-[11px] text-[#D8D2E3]">
                     <input
                       type="checkbox"
                       checked={fromTemplate}
                       onChange={(e) => setFromTemplate(e.target.checked)}
-                      className="h-3.5 w-3.5 rounded accent-[#64D2E6]"
+                      className="h-3.5 w-3.5 rounded accent-[#45DDFD]"
                     />
                     <span>{t.copyTemplateLabel}</span>
                   </label>
                   <button
                     type="submit"
                     data-action="confirm-create-conv"
-                    className="h-[30px] w-full cursor-pointer rounded-[6px] bg-[#52436B] text-[12px] font-medium text-white transition-colors hover:bg-[#625180]"
+                    className="h-[30px] w-full cursor-pointer rounded-[6px] border border-[#7D7694] bg-[#51476A] text-[12px] font-medium text-white transition-colors hover:bg-[#6B6483]"
                   >
                     {t.createConvBtn}
                   </button>
@@ -688,19 +691,19 @@ export function Sidebar({
               )}
 
               {aiMode ? (
-                <div className="mt-2.5 overflow-hidden rounded-[9px] border border-[#362B49] bg-[#2C223C] divide-y divide-[#3A2E4F]">
+                <div className="mt-2.5 overflow-hidden rounded-[9px] border border-[#52486E] bg-[#322B4A] divide-y divide-[#3E365B]">
                   {onOpenAiGlobalSettings && (
                     <button
                       type="button"
                       data-action="dropdown-ai-global-settings"
                       onClick={onOpenAiGlobalSettings}
-                      className="flex h-[34px] w-full cursor-pointer items-center justify-between gap-2 px-2.5 text-left text-[12px] font-medium text-[#EFEBF5] transition-colors hover:bg-[#3A2D50] hover:text-white"
+                      className="flex h-[34px] w-full cursor-pointer items-center justify-between gap-2 px-2.5 text-left text-[12px] font-medium text-[#EFEBF5] transition-colors hover:bg-[#51476A] hover:text-white"
                     >
                       <span className="flex min-w-0 items-center gap-2">
-                        <span className="h-2 w-2 shrink-0 rounded-full bg-[#64D2E6]" />
+                        <span className="h-2 w-2 shrink-0 rounded-full bg-[#45DDFD]" />
                         <span className="truncate">{t.aiDropdownSettingsBtn}</span>
                       </span>
-                      <span className="shrink-0 text-[11px] text-[#64D2E6]">→</span>
+                      <span className="shrink-0 text-[11px] text-[#45DDFD]">→</span>
                     </button>
                   )}
                   {onOpenAiUsage && (
@@ -708,13 +711,13 @@ export function Sidebar({
                       type="button"
                       data-action="dropdown-ai-usage"
                       onClick={onOpenAiUsage}
-                      className="flex h-[34px] w-full cursor-pointer items-center justify-between gap-2 px-2.5 text-left text-[12px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#3A2D50] hover:text-white"
+                      className="flex h-[34px] w-full cursor-pointer items-center justify-between gap-2 px-2.5 text-left text-[12px] font-medium text-[#EFEBF5] transition-colors hover:bg-[#51476A] hover:text-white"
                     >
                       <span className="flex min-w-0 items-center gap-2">
-                        <span className="h-2 w-2 shrink-0 rounded-full bg-[#F6CE71]" />
+                        <span className="h-2 w-2 shrink-0 rounded-full bg-[#FFDD57]" />
                         <span className="truncate">{t.aiUsageBtn}</span>
                       </span>
-                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-[#9E93B3]">
+                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-[#C5BED4]">
                         {aiSessionRequestCount}
                       </span>
                     </button>
@@ -724,16 +727,16 @@ export function Sidebar({
                       type="button"
                       data-action="copy-ai-conv-to-main"
                       onClick={onCopyAiToMain}
-                      className="flex h-[34px] w-full cursor-pointer items-center justify-between gap-2 px-2.5 text-left text-[12px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#3A2D50] hover:text-white"
+                      className="flex h-[34px] w-full cursor-pointer items-center justify-between gap-2 px-2.5 text-left text-[12px] font-medium text-[#EFEBF5] transition-colors hover:bg-[#51476A] hover:text-white"
                     >
                       <span className="flex min-w-0 items-center gap-2">
-                        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" className="shrink-0 text-[#9E93B3]" aria-hidden="true">
+                        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" className="shrink-0 text-[#C5BED4]" aria-hidden="true">
                           <rect x="5" y="2.5" width="8.5" height="9.5" rx="1.6" stroke="currentColor" strokeWidth="1.4" />
                           <path d="M3 5.5V12.5C3 13.3 3.7 14 4.5 14H10.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
                         </svg>
                         <span className="truncate">{t.aiCopyToMainBtn}</span>
                       </span>
-                      <span className="shrink-0 text-[11px] text-[#9E93B3]">→</span>
+                      <span className="shrink-0 text-[11px] text-[#C5BED4]">→</span>
                     </button>
                   )}
                   <a
@@ -745,13 +748,13 @@ export function Sidebar({
                         onExitAiMode();
                       }
                     }}
-                    className="flex h-[34px] w-full cursor-pointer items-center justify-between gap-2 bg-[#332844]/65 px-2.5 text-[12px] font-medium text-[#EFEBF5] transition-colors hover:bg-[#3F3352] hover:text-white"
+                    className="flex h-[34px] w-full cursor-pointer items-center justify-between gap-2 bg-[#3E365B]/75 px-2.5 text-[12px] font-medium text-[#EFEBF5] transition-colors hover:bg-[#51476A] hover:text-white"
                   >
                     <span className="flex min-w-0 items-center gap-2">
-                      <span className="h-2 w-2 shrink-0 rounded-full bg-[#EB7F97]" />
+                      <span className="h-2 w-2 shrink-0 rounded-full bg-[#FE55A8]" />
                       <span className="truncate">{t.aiModeBackBtn}</span>
                     </span>
-                    <span className="shrink-0 text-[11px] text-[#BEB5D0]">←</span>
+                    <span className="shrink-0 text-[11px] text-[#D8D2E3]">←</span>
                   </a>
                 </div>
               ) : (
@@ -764,30 +767,30 @@ export function Sidebar({
                       onOpenAiMode();
                     }
                   }}
-                  className="mt-2.5 flex min-h-[36px] w-full cursor-pointer items-center justify-between rounded-[8px] border border-[#4A3C63] bg-[#312645] px-2.5 py-1.5 text-[12px] font-semibold text-[#EFEBF5] transition-colors hover:border-[#64D2E6]/70 hover:bg-[#3E3156] hover:text-white"
+                  className="mt-2.5 flex min-h-[36px] w-full cursor-pointer items-center justify-between rounded-[8px] border border-[#6B6483] bg-[#3E365B] px-2.5 py-1.5 text-[12px] font-semibold text-[#EFEBF5] transition-colors hover:border-[#45DDFD]/75 hover:bg-[#51476A] hover:text-white"
                 >
                   <span className="flex items-center gap-2 truncate">
-                    <span className="h-2 w-2 shrink-0 rounded-full bg-[#64D2E6]" />
+                    <span className="h-2 w-2 shrink-0 rounded-full bg-[#45DDFD]" />
                     <span className="truncate">{t.aiModeBtn}</span>
                   </span>
-                  <span className="shrink-0 text-[11px] text-[#64D2E6]">→</span>
+                  <span className="shrink-0 text-[11px] text-[#45DDFD]">→</span>
                 </a>
               )}
 
-              <div className="mt-2.5 space-y-2.5 rounded-[9px] border border-[#362B49] bg-[#2C223C] p-2.5">
+              <div className="mt-2.5 space-y-2.5 rounded-[9px] border border-[#52486E] bg-[#322B4A] p-2.5">
                 <div className="space-y-1.5">
-                  <span className="block text-[10.5px] font-medium text-[#A499B8]">
+                  <span className="block text-[10.5px] font-medium text-[#C5BED4]">
                     {t.langLabel}
                   </span>
-                  <div className="grid grid-cols-3 gap-0.5 rounded-[6px] bg-[#1E172A] p-0.5">
+                  <div className="grid grid-cols-3 gap-0.5 rounded-[6px] bg-[#29203B] p-0.5">
                     <button
                       type="button"
                       data-action="lang-zh"
                       onClick={() => onSelectLanguage('zh')}
                       className={`cursor-pointer whitespace-nowrap rounded-[5px] px-1.5 py-1 text-center text-[10.5px] font-medium transition-colors ${
                         lang === 'zh'
-                          ? 'bg-[#4C3E65] text-white'
-                          : 'text-[#9B90AD] hover:text-white'
+                          ? 'bg-[#51476A] text-white'
+                          : 'text-[#C5BED4] hover:text-white'
                       }`}
                     >
                       中文
@@ -798,8 +801,8 @@ export function Sidebar({
                       onClick={() => onSelectLanguage('ja')}
                       className={`cursor-pointer whitespace-nowrap rounded-[5px] px-1.5 py-1 text-center text-[10.5px] font-medium transition-colors ${
                         lang === 'ja'
-                          ? 'bg-[#4C3E65] text-white'
-                          : 'text-[#9B90AD] hover:text-white'
+                          ? 'bg-[#51476A] text-white'
+                          : 'text-[#C5BED4] hover:text-white'
                       }`}
                     >
                       日本語
@@ -810,8 +813,8 @@ export function Sidebar({
                       onClick={() => onSelectLanguage('en')}
                       className={`cursor-pointer whitespace-nowrap rounded-[5px] px-1.5 py-1 text-center text-[10.5px] font-medium transition-colors ${
                         lang === 'en'
-                          ? 'bg-[#4C3E65] text-white'
-                          : 'text-[#9B90AD] hover:text-white'
+                          ? 'bg-[#51476A] text-white'
+                          : 'text-[#C5BED4] hover:text-white'
                       }`}
                     >
                       EN
@@ -819,14 +822,14 @@ export function Sidebar({
                   </div>
                 </div>
 
-                <div className="h-px w-full bg-[#3A2E4F]" />
+                <div className="h-px w-full bg-[#3E365B]" />
 
                 <div className="grid grid-cols-2 gap-1.5">
                   <button
                     type="button"
                     data-action="export-local-data"
                     onClick={onExportData}
-                    className="flex h-[30px] cursor-pointer items-center justify-center gap-1.5 rounded-[6px] bg-[#362B4A] px-2 text-[11.5px] font-medium text-[#E0DBEB] transition-colors hover:bg-[#46385F] hover:text-white"
+                    className="flex h-[30px] cursor-pointer items-center justify-center gap-1.5 rounded-[6px] bg-[#3E365B] px-2 text-[11.5px] font-medium text-[#EFEBF5] transition-colors hover:bg-[#51476A] hover:text-white"
                   >
                     <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                       <path
@@ -843,7 +846,7 @@ export function Sidebar({
                     type="button"
                     data-action="import-local-data"
                     onClick={onTriggerImportData}
-                    className="flex h-[30px] cursor-pointer items-center justify-center gap-1.5 rounded-[6px] bg-[#362B4A] px-2 text-[11.5px] font-medium text-[#E0DBEB] transition-colors hover:bg-[#46385F] hover:text-white"
+                    className="flex h-[30px] cursor-pointer items-center justify-center gap-1.5 rounded-[6px] bg-[#3E365B] px-2 text-[11.5px] font-medium text-[#EFEBF5] transition-colors hover:bg-[#51476A] hover:text-white"
                   >
                     <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                       <path
@@ -862,7 +865,7 @@ export function Sidebar({
                   type="button"
                   data-action="clear-local-cache"
                   onClick={onRequestClearCache}
-                  className="flex h-[30px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-[#5B354B] bg-[#352030] text-[11px] font-medium text-[#E7A3B4] transition-colors hover:border-[#EB7F97]/70 hover:bg-[#48273B] hover:text-[#FFD2DC]"
+                  className="flex h-[30px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-[#FE55A8]/45 bg-[#4A203E]/85 text-[11px] font-medium text-[#FFBCDD] transition-colors hover:border-[#FE55A8]/80 hover:bg-[#5E284E] hover:text-white"
                 >
                   <span>{t.clearCacheBtn}</span>
                 </button>
@@ -874,12 +877,12 @@ export function Sidebar({
                   target="_blank"
                   rel="noopener noreferrer"
                   data-action="link-github"
-                  className="flex flex-col items-center justify-center gap-1.5 rounded-[8px] border border-[#382D4C] bg-[#2D233E] px-2 py-2.5 text-[#DCD7E5] transition-colors hover:border-[#594A75] hover:bg-[#3A2D50] hover:text-white"
+                  className="flex flex-col items-center justify-center gap-1.5 rounded-[8px] border border-[#52486E] bg-[#322B4A] px-2 py-2.5 text-[#EFEBF5] transition-colors hover:border-[#6B6483] hover:bg-[#51476A] hover:text-white"
                 >
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                     <path d="M12 2C6.48 2 2 6.58 2 12.23c0 4.52 2.87 8.35 6.84 9.7.5.1.68-.22.68-.49 0-.24-.01-.88-.01-1.73-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.37-2.22-.26-4.55-1.14-4.55-5.08 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.31.1-2.72 0 0 .84-.28 2.75 1.05A9.38 9.38 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.46.1 2.72.64.72 1.03 1.64 1.03 2.76 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.6.69.49A10.22 10.22 0 0 0 22 12.23C22 6.58 17.52 2 12 2Z" />
                   </svg>
-                  <span className="text-center text-[10.5px] font-medium leading-[1.2] text-[#BEB5D0]">
+                  <span className="text-center text-[10.5px] font-medium leading-[1.2] text-[#D8D2E3]">
                     {t.githubLabel}
                   </span>
                 </a>
@@ -889,7 +892,7 @@ export function Sidebar({
                   target="_blank"
                   rel="noopener noreferrer"
                   data-action="link-bilibili"
-                  className="flex flex-col items-center justify-center gap-1.5 rounded-[8px] border border-[#382D4C] bg-[#2D233E] px-2 py-2.5 text-[#DCD7E5] transition-colors hover:border-[#EB7F97]/55 hover:bg-[#3A2D50] hover:text-white"
+                  className="flex flex-col items-center justify-center gap-1.5 rounded-[8px] border border-[#52486E] bg-[#322B4A] px-2 py-2.5 text-[#EFEBF5] transition-colors hover:border-[#FE55A8]/65 hover:bg-[#51476A] hover:text-white"
                 >
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                     <path
@@ -914,7 +917,7 @@ export function Sidebar({
                       strokeLinecap="round"
                     />
                   </svg>
-                  <span className="text-center text-[10.5px] font-medium leading-[1.2] text-[#BEB5D0]">
+                  <span className="text-center text-[10.5px] font-medium leading-[1.2] text-[#D8D2E3]">
                     {t.bilibiliLabel}
                   </span>
                 </a>
@@ -924,7 +927,7 @@ export function Sidebar({
                   target="_blank"
                   rel="noopener noreferrer"
                   data-action="link-homepage"
-                  className="flex flex-col items-center justify-center gap-1.5 rounded-[8px] border border-[#382D4C] bg-[#2D233E] px-2 py-2.5 text-[#DCD7E5] transition-colors hover:border-[#594A75] hover:bg-[#3A2D50] hover:text-white"
+                  className="flex flex-col items-center justify-center gap-1.5 rounded-[8px] border border-[#52486E] bg-[#322B4A] px-2 py-2.5 text-[#EFEBF5] transition-colors hover:border-[#6B6483] hover:bg-[#51476A] hover:text-white"
                 >
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                     <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.75" />
@@ -936,7 +939,7 @@ export function Sidebar({
                       strokeLinejoin="round"
                     />
                   </svg>
-                  <span className="text-center text-[10.5px] font-medium leading-[1.2] text-[#BEB5D0]">
+                  <span className="text-center text-[10.5px] font-medium leading-[1.2] text-[#D8D2E3]">
                     {t.homepageLabel}
                   </span>
                 </a>
@@ -945,7 +948,7 @@ export function Sidebar({
                   type="button"
                   data-action="open-tutorial"
                   onClick={onOpenTutorial}
-                  className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[8px] border border-[#382D4C] bg-[#2D233E] px-1.5 py-2.5 text-[#DCD7E5] transition-colors hover:border-[#64D2E6]/60 hover:bg-[#3A2D50] hover:text-white"
+                  className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[8px] border border-[#52486E] bg-[#322B4A] px-1.5 py-2.5 text-[#EFEBF5] transition-colors hover:border-[#45DDFD]/65 hover:bg-[#51476A] hover:text-white"
                 >
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                     <path
@@ -961,7 +964,7 @@ export function Sidebar({
                       strokeLinejoin="round"
                     />
                   </svg>
-                  <span className="text-center text-[10.5px] font-medium leading-[1.2] text-[#BEB5D0]">
+                  <span className="text-center text-[10.5px] font-medium leading-[1.2] text-[#D8D2E3]">
                     {aiMode ? t.aiGuideMenuBtn : t.tutorialLabel}
                   </span>
                 </button>
@@ -971,7 +974,7 @@ export function Sidebar({
                 type="button"
                 data-action="open-ui-template"
                 onClick={onOpenTemplatePage}
-                className="mt-2 flex h-[34px] w-full cursor-pointer items-center justify-between rounded-[8px] border border-[#382D4C] bg-[#2D233E] px-2.5 text-[11.5px] font-medium text-[#DCD7E5] transition-colors hover:border-[#64D2E6]/60 hover:bg-[#3A2D50] hover:text-white"
+                className="mt-2 flex h-[34px] w-full cursor-pointer items-center justify-between rounded-[8px] border border-[#52486E] bg-[#322B4A] px-2.5 text-[11.5px] font-medium text-[#EFEBF5] transition-colors hover:border-[#45DDFD]/65 hover:bg-[#51476A] hover:text-white"
               >
                 <span className="flex items-center gap-2 truncate">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -985,14 +988,14 @@ export function Sidebar({
                   </svg>
                   <span className="truncate">{t.templatePageBtn}</span>
                 </span>
-                <span className="shrink-0 text-[11px] text-[#64D2E6]">→</span>
+                <span className="shrink-0 text-[11px] text-[#45DDFD]">→</span>
               </button>
 
-              <div className="mt-2.5 flex items-center justify-center gap-1.5 border-t border-[#342946] pt-2 text-[10.5px] text-[#8E83A3]">
+              <div className="mt-2.5 flex items-center justify-center gap-1.5 border-t border-[#3E365B] pt-2 text-[10.5px] text-[#A8A0B9]">
                 <span>{t.reportIssueLabel}:</span>
                 <a
                   href="mailto:esahhk@outlook.com"
-                  className="text-[#AEA3C4] underline decoration-[#594B72] underline-offset-2 transition-colors hover:text-white"
+                  className="text-[#D5CFE1] underline decoration-[#6B6483] underline-offset-2 transition-colors hover:text-white"
                 >
                   esahhk@outlook.com
                 </a>
@@ -1008,7 +1011,7 @@ export function Sidebar({
               data-action="channel-work"
               aria-label={`チャンネル：${activeChannelTitle}`}
               onClick={() => onChannelSelect(activeConversationId)}
-              className="flex h-[34px] w-full cursor-pointer items-center gap-2.5 rounded-[6px] bg-[#3E3252] px-2.5 text-left text-[13.5px] font-medium text-[#FFFFFF] transition-colors hover:bg-[#493B5E]"
+              className="flex h-[34px] w-full cursor-pointer items-center gap-2.5 rounded-[6px] bg-[#51476A] px-2.5 text-left text-[13.5px] font-medium text-[#FFFFFF] transition-colors hover:bg-[#5B5076]"
             >
               <WorkChannelIcon size={19} />
               <span className="truncate">{activeChannelTitle}</span>
@@ -1063,7 +1066,7 @@ export function Sidebar({
             data-action="voice-category"
             aria-expanded={voiceExpanded}
             onClick={onVoiceToggle}
-            className="mt-4 mb-1.5 flex w-full cursor-pointer items-center gap-1.5 px-3.5 text-left text-[11px] font-medium tracking-[0.02em] text-[#9E95B0] transition-colors hover:text-[#CFC8DC]"
+            className="mt-4 mb-1.5 flex w-full cursor-pointer items-center gap-1.5 px-3.5 text-left text-[11px] font-medium tracking-[0.02em] text-[#B8B0C8] transition-colors hover:text-[#EFEBF5]"
           >
             <span
               className={`inline-block text-[10px] transition-transform duration-150 ${
@@ -1109,7 +1112,7 @@ export function Sidebar({
                       showOnlineDot={true}
                       isOnline={true}
                     />
-                    <span className="truncate text-[13px] font-medium text-[#DCD7E5]">
+                    <span className="truncate text-[13px] font-medium text-[#E2DCEB]">
                       {member.name}
                     </span>
                   </div>
@@ -1122,8 +1125,8 @@ export function Sidebar({
                     onClick={() => onMicToggle(member)}
                     className={`flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded transition-colors ${
                       member.muted
-                        ? 'text-[#EB7F97] hover:bg-[#3A2E4D]'
-                        : 'text-[#8F85A3] hover:bg-[#3A2E4D] hover:text-[#D5CEE2]'
+                        ? 'text-[#FE55A8] hover:bg-[#51476A]'
+                        : 'text-[#B2A9C5] hover:bg-[#51476A] hover:text-white'
                     }`}
                   >
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -1158,7 +1161,7 @@ export function Sidebar({
                           y1="4"
                           x2="20"
                           y2="20"
-                          stroke="#EB7F97"
+                          stroke="#FE55A8"
                           strokeWidth="2.4"
                           strokeLinecap="round"
                         />
@@ -1176,7 +1179,7 @@ export function Sidebar({
             data-action="offline-category"
             aria-expanded={offlineExpanded}
             onClick={onOfflineToggle}
-            className="mt-1 mb-1.5 flex w-full cursor-pointer items-center gap-1.5 px-3.5 text-left text-[11px] font-medium tracking-[0.02em] text-[#9E95B0] transition-colors hover:text-[#CFC8DC]"
+            className="mt-1 mb-1.5 flex w-full cursor-pointer items-center gap-1.5 px-3.5 text-left text-[11px] font-medium tracking-[0.02em] text-[#B8B0C8] transition-colors hover:text-[#EFEBF5]"
           >
             <span
               className={`inline-block text-[10px] transition-transform duration-150 ${

@@ -33,9 +33,43 @@ export function parseAnalyticsCountResponse(payload: unknown): number | null {
 
 export const NIGHTCORD_CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v2.6',
+    date: '2026-12-04',
+    accent: '#45DDFD',
+    locales: {
+      zh: {
+        title: '还原 Nightcord 原版配色 UI 与修复 iOS 键盘收起视口错位',
+        items: [
+          '全面还原原版 Nightcord 配色体系：深紫 #3E365B、淡紫 #51476A、文件卡片 #6B6483、三色圆点 #45DDFD / #FFDD57 / #FE55A8 及顶部双分界线 #29203B / #2C2946',
+          '对齐左右顶部栏高度（52px）与左侧边栏宽度（228px），消除所有残留的 × 关闭图标并同步更新开源 UI 模板、SKILL.md、说明文档与管理页配色',
+          '修复 iOS 编辑模式下输入或切换字符集选择框后收起系统键盘导致页面未复原、操作区被裁切卡住的视口问题（移动端输入自动 16px 防放大 + visualViewport / focusout 复位）',
+          '将原配色单独归档在仓库根目录私有文件 oldcolor.skill（仅本地保留，不打包、不公开展示）',
+        ],
+      },
+      ja: {
+        title: 'Nightcord 配色・UIの完全復元と iOS キーボード収納時の画面崩れ修正',
+        items: [
+          '原版 Nightcord カラー（深紫 #3E365B、淡紫 #51476A、ファイルカード #6B6483、3色ドット #45DDFD / #FFDD57 / #FE55A8、上部境界線 #29203B / #2C2946）へ全画面を再統一',
+          '左右ヘッダー高さ（52px）とサイドバー幅（228px）を揃えて「×」ボタンを統一整理し、UI テンプレート・SKILL.md・管理ページ・README を同期更新',
+          'iOS の編集モードで入力後にキーボードを閉じても画面が戻らない問題を修正（モバイル入力 16px 自動ズーム防止＋ visualViewport / focusout リセット）',
+          '旧配色をリポジトリ直下の非公開ファイル oldcolor.skill にアーカイブ（配信対象外）',
+        ],
+      },
+      en: {
+        title: 'Canonical Nightcord Palette Restoration & iOS Keyboard Viewport Fix',
+        items: [
+          'Restored canonical Nightcord colors across the entire app, modals, templates, SKILL.md, and admin page (#3E365B, #51476A, #6B6483, dots #45DDFD / #FFDD57 / #FE55A8, dividers #29203B / #2C2946)',
+          'Aligned left/right top headers at 52px with a 228px sidebar and removed remaining × close icons in favor of 3-dot headers + Cancel buttons',
+          'Fixed iOS Safari Edit mode viewport getting stuck zoomed/shifted after dismissing the keyboard (16px mobile input font rule + visualViewport/focusout reset)',
+          'Archived the previous color palette privately in root oldcolor.skill (excluded from static/public distribution)',
+        ],
+      },
+    },
+  },
+  {
     version: 'v2.5',
     date: '2026-12-03',
-    accent: '#64D2E6',
+    accent: '#45DDFD',
     locales: {
       zh: {
         title: '风格 Skill 上线、文档详化与部署修复',
@@ -103,7 +137,7 @@ export const NIGHTCORD_CHANGELOG: ChangelogEntry[] = [
   {
     version: 'v2.3',
     date: '2026-11-30',
-    accent: '#F6CE71',
+    accent: '#FFDD57',
     locales: {
       zh: {
         title: '陪伴模式、深度思考、成员人设与用量监测',
@@ -140,7 +174,7 @@ export const NIGHTCORD_CHANGELOG: ChangelogEntry[] = [
   {
     version: 'v2.2',
     date: '2026-11-18',
-    accent: '#EB7F97',
+    accent: '#FE55A8',
     locales: {
       zh: {
         title: '纯静态直连 AI 对话、自主时间推算与状态同步',

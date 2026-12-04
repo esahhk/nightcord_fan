@@ -1,0 +1,39 @@
+---
+name: nightcord-old-palette
+description: Private archive of the previous pre-restoration dark plum Nightcord UI color palette (archived strictly off-site per user request).
+---
+
+# Nightcord Old Color Palette Archive (`oldcolor.skill`)
+
+> Private workspace backup only. Do NOT publish inside `public/`, import into frontend code, or expose in rendered web pages.
+
+## 1. Core Surfaces & Chrome (Old Palette)
+- **Root / Page Background**: `#140F1C`
+- **Window Top Bar (28px)**: `#211A2C` (bottom border `#191322`)
+- **Left Sidebar (`<aside>`)**: `#2E243D` (right border `#241C30`, server header border `#241B30`)
+- **Active Sidebar Channel (`作業`)**: `#3E3252` (hover `#493C60`, noscript active `#473A5C`)
+- **Right Chat Stream (`<main>`)**: `#3F3352` (channel header border `#2F2540` / `#322742`)
+- **Composer Input Box**: `#332844` (border `#453859`, focus border `#6A5885`, inline SVG cutouts `#332844`)
+- **File Attachment Card**: `#524468` (border `#61527A`, hover `#5A4B72`, voice track `#3A2E4D`)
+- **Day Divider Line**: `#504266`
+
+## 2. Three Window Dots & Status Accents (Old Palette)
+- **Cyan / Studio Mode Dot**: `#64D2E6`
+- **Gold / Immersive & AutoChat Dot**: `#F6CE71`
+- **Rose / Playback & Alert Dot**: `#EB7F97`
+- **Online Status Indicator**: `#55D8C1` (with `#2E243D` cutout border)
+- **Offline Status Indicator**: `#857A99`
+
+## 3. Modals, Dropdowns & Sub-surfaces (Old Palette)
+- **Modal Shell**: `#2E243D` (border `#453859`)
+- **Modal Title Bar**: `#211A2C` (bottom border `#191322`)
+- **Modal Tab Bar / Footer**: `#261D33` / `#241C32` (border `#191322` / `#3D3052`)
+- **Dropdown Menu / Popover**: `#1F172B` / `#20172C` (border `#453859`)
+- **Nested Wells / Inputs**: `#191322` / `#241B30` / `#291F38` (border `#3E3252` / `#4A3D61` / `#4D3F64`)
+- **Secondary / Hover Controls**: `#362B47`, `#3A2E4D`, `#4C3E65`, `#524468`, `#5C4D74`, `#5E4D78`
+- **Destructive / Rose Surface**: `#3B2435` / `#4A2538` / `#7C4859`
+
+## 4. Text & Scrollbars (Old Palette)
+- **Primary Ink**: `#FFFFFF`, `#EFEBF5`, `#E2DCEB`, `#DCD7E5`
+- **Muted / Metadata Ink**: `#B5AAC8`, `#9E95B0`, `#9A90A8`, `#857A99`
+- **Scrollbars**: thumb `#2A2138`, thumb-hover `#53466B`

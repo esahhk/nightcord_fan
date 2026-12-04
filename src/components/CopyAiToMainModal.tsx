@@ -54,27 +54,27 @@ export function CopyAiToMainModal({
       <form
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="nc-modal-enter flex max-h-[90dvh] w-full max-w-[420px] flex-col overflow-hidden rounded-[12px] border border-[#524468] bg-[#2E243D] shadow-[0_24px_60px_rgba(0,0,0,0.68)]"
+        className="nc-modal-enter flex max-h-[90dvh] w-full max-w-[420px] flex-col overflow-hidden rounded-[12px] border border-[#6B6483] bg-[#3E365B] shadow-[0_24px_60px_rgba(0,0,0,0.68)]"
       >
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#241C30] bg-[#211A2C] px-5 py-3.5">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#29203B] bg-[#322B4A] px-5 py-3.5">
           <h2 className="min-w-0 truncate text-[14.5px] font-bold text-[#EFEBF5]">
             {t.copyAiToMainModalTitle}
           </h2>
           <div className="flex shrink-0 items-center gap-1.5" aria-hidden="true">
-            <span className="h-[9px] w-[9px] rounded-full bg-[#64D2E6]" />
-            <span className="h-[9px] w-[9px] rounded-full bg-[#F6CE71]" />
-            <span className="h-[9px] w-[9px] rounded-full bg-[#EB7F97]" />
+            <span className="h-[9px] w-[9px] rounded-full bg-[#45DDFD]" />
+            <span className="h-[9px] w-[9px] rounded-full bg-[#FFDD57]" />
+            <span className="h-[9px] w-[9px] rounded-full bg-[#FE55A8]" />
           </div>
         </div>
 
         <div className="space-y-4 p-4 sm:p-5">
-          <div className="flex items-center gap-2 rounded-[7px] border border-[#453859] bg-[#241C32] px-3.5 py-2.5 text-[12px] text-[#DCD7E5]">
-            <span className="h-2 w-2 shrink-0 rounded-full bg-[#64D2E6]" />
+          <div className="flex items-center gap-2 rounded-[7px] border border-[#5E547A] bg-[#29203B] px-3.5 py-2.5 text-[12px] text-[#DCD7E5]">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-[#45DDFD]" />
             <span className="tabular-nums">{t.copyAiToMainSummary(messageCount)}</span>
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-[11.5px] font-medium text-[#C5BBD6]">
+            <label className="block text-[11.5px] font-medium text-[#C7BED8]">
               {t.copyAiToMainLabel}
             </label>
             <input
@@ -84,17 +84,17 @@ export function CopyAiToMainModal({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder={t.copyAiToMainPlaceholder}
-              className="h-[38px] w-full rounded-[6px] border border-[#493B62] bg-[#241C32] px-3 text-[13px] text-[#EFEBF5] placeholder-[#7C7191] outline-none focus:border-[#64D2E6]"
+              className="h-[38px] w-full rounded-[6px] border border-[#6B6483] bg-[#29203B] px-3 text-[13px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
             />
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-[#241C30] bg-[#261D33] px-5 py-3">
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-[#2C2946] bg-[#322B4A] px-5 py-3">
           <button
             type="button"
             data-action="copy-ai-main-cancel"
             onClick={onCancel}
-            className="h-[34px] cursor-pointer rounded-[6px] border border-[#524468] bg-[#332844] px-3.5 text-[12px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#3F3352] hover:text-white"
+            className="h-[34px] cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-3.5 text-[12px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#51476A] hover:text-white"
           >
             {t.cancel}
           </button>
@@ -102,7 +102,7 @@ export function CopyAiToMainModal({
             type="submit"
             disabled={!title.trim()}
             data-action="copy-ai-main-confirm"
-            className="h-[34px] cursor-pointer rounded-[6px] bg-[#5C4D74] px-4 text-[12px] font-bold text-white transition-colors hover:bg-[#6D5C8A] disabled:cursor-not-allowed disabled:opacity-50"
+            className="h-[34px] cursor-pointer rounded-[6px] border border-[#7D7694] bg-[#51476A] px-4 text-[12px] font-bold text-white transition-colors hover:bg-[#6B6483] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {t.copyAiToMainConfirm}
           </button>

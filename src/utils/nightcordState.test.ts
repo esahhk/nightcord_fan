@@ -15,6 +15,7 @@ import {
   computePlaybackDelayMs,
   computePlaybackStepDelayMs,
   computePlaybackStepState,
+  computeVisualViewportLayout,
   createFileMessage,
   createImageMessage,
   createInitialConversations,
@@ -30,6 +31,7 @@ import {
   getSuggestedStatusEventTime,
   hydrateLegacyMessagesSentAt,
   invokeAction,
+  isEditableFieldElement,
   parseNightcordBackup,
   removeCharacterAndMember,
   removeMemberStatusEvent,
@@ -362,16 +364,23 @@ test('UI template subpage routing and standalone template exports are valid', ()
     isTemplateSubpageLocation({ pathname: '/', search: '?autostart=1', hash: '' }),
     false
   );
-  assert.ok(NIGHTCORD_PALETTE_TOKENS.length >= 8);
+  assert.ok(NIGHTCORD_PALETTE_TOKENS.some((t) => t.hex === '#3E365B'));
+  assert.ok(NIGHTCORD_PALETTE_TOKENS.some((t) => t.hex === '#51476A'));
+  assert.ok(NIGHTCORD_PALETTE_TOKENS.some((t) => t.hex === '#6B6483'));
   assert.ok(NIGHTCORD_TSX_TEMPLATE.includes('export function NightcordTemplate'));
   assert.ok(NIGHTCORD_HTML_TEMPLATE.includes('25時、ナイトコードで。'));
   assert.ok(NIGHTCORD_STYLE_SKILL_MD.startsWith('---'));
   assert.ok(NIGHTCORD_STYLE_SKILL_MD.includes('name: nightcord-ui-style'));
-  assert.ok(NIGHTCORD_STYLE_SKILL_MD.includes('#211A2C'));
-  assert.ok(NIGHTCORD_STYLE_SKILL_MD.includes('#2E243D'));
-  assert.ok(NIGHTCORD_STYLE_SKILL_MD.includes('#3F3352'));
-  assert.ok(NIGHTCORD_STYLE_SKILL_MD.includes('#64D2E6'));
+  assert.ok(NIGHTCORD_STYLE_SKILL_MD.includes('#3E365B'));
+  assert.ok(NIGHTCORD_STYLE_SKILL_MD.includes('#51476A'));
+  assert.ok(NIGHTCORD_STYLE_SKILL_MD.includes('#6B6483'));
+  assert.ok(NIGHTCORD_STYLE_SKILL_MD.includes('#45DDFD'));
+  assert.ok(NIGHTCORD_STYLE_SKILL_MD.includes('#FFDD57'));
+  assert.ok(NIGHTCORD_STYLE_SKILL_MD.includes('#FE55A8'));
+  assert.ok(NIGHTCORD_STYLE_SKILL_MD.includes('#29203B'));
+  assert.ok(NIGHTCORD_STYLE_SKILL_MD.includes('#2C2946'));
   assert.ok(NIGHTCORD_STYLE_SKILL_MD.includes('228px'));
+  assert.ok(NIGHTCORD_STYLE_SKILL_MD.includes('52px'));
   assert.ok(NIGHTCORD_STYLE_SKILL_MD.includes('M 50 7 A 43 43'));
   assert.ok(getUiText('zh').templateSkillTab.includes('SKILL.md'));
   assert.ok(getUiText('ja').templateSkillDownloadBtn.includes('SKILL.md'));
@@ -811,7 +820,7 @@ test('isAdminSubpageLocation, parseAnalyticsCountResponse, and NIGHTCORD_CHANGEL
 
   assert.deepEqual(
     NIGHTCORD_CHANGELOG.map((entry) => entry.version),
-    ['v2.5', 'v2.4', 'v2.3', 'v2.2', 'v2.1', 'v2.0']
+    ['v2.6', 'v2.5', 'v2.4', 'v2.3', 'v2.2', 'v2.1', 'v2.0']
   );
   for (const entry of NIGHTCORD_CHANGELOG) {
     assert.ok(entry.version);
@@ -928,4 +937,57 @@ test('Cloudflare Pages Functions hit.js and count.js log datapoints and query An
   }
 });
 
+test('iOS viewport helpers reset cleanly when keyboard dismisses and private oldcolor.skill stays outside public/', async () => {
+  assert.equal(isEditableFieldElement('INPUT'), true);
+  assert.equal(isEditableFieldElement('textarea'), true);
+  assert.equal(isEditableFieldElement('Select'), true);
+  assert.equal(isEditableFieldElement('button'), false);
+  assert.equal(isEditableFieldElement(null), false);
+
+  const openKeyboard = computeVisualViewportLayout({
+    layoutHeight: 844,
+    visualHeight: 500,
+    visualOffsetTop: 12,
+    hasFocusedInput: true,
+  });
+  assert.deepEqual(openKeyboard, {
+    keyboardOpen: true,
+    heightPx: 500,
+    offsetTopPx: 12,
+  });
+
+  const dismissedKeyboard = computeVisualViewportLayout({
+    layoutHeight: 844,
+    visualHeight: 500,
+    visualOffsetTop: 12,
+    hasFocusedInput: false,
+  });
+  assert.deepEqual(dismissedKeyboard, {
+    keyboardOpen: false,
+    heightPx: null,
+    offsetTopPx: 0,
+  });
+
+  const restoredFullViewport = computeVisualViewportLayout({
+    layoutHeight: 844,
+    visualHeight: 844,
+    visualOffsetTop: 0,
+    hasFocusedInput: true,
+  });
+  assert.deepEqual(restoredFullViewport, {
+    keyboardOpen: false,
+    heightPx: null,
+    offsetTopPx: 0,
+  });
+
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const rootDir = path.resolve(import.meta.dirname, '../..');
+  assert.equal(fs.existsSync(path.join(rootDir, 'oldcolor.skill')), true);
+  assert.equal(fs.existsSync(path.join(rootDir, 'public/oldcolor.skill')), false);
+  const oldSkillContent = fs.readFileSync(path.join(rootDir, 'oldcolor.skill'), 'utf-8');
+  assert.ok(oldSkillContent.includes('#211A2C'));
+  assert.ok(oldSkillContent.includes('#2E243D'));
+  assert.ok(oldSkillContent.includes('#3F3352'));
+});
 

@@ -986,7 +986,7 @@ const ZH_TEXT: UiText = {
   templateDownloadBtn: '下载模板文件',
   templateArchitectureTitle: 'UI 结构与开源复用说明',
   templateArchitectureDesc:
-    '本体 UI 由「顶部窗口栏（#211A2C）」「左侧频道与语音成员栏（#2E243D）」「中间消息流与文件卡片（#3F3352）」以及「底部输入框（#332844）」四部分组成。若只需干净的 Nightcord 聊天界面壳子，可直接复制或下载下方 React + Tailwind TSX 组件或单文件纯 HTML 模板。',
+    '本体 UI 由「顶部窗口栏（#3E365B / 分界线 #29203B）」「左侧频道与语音成员栏（#3E365B / 选中 #51476A）」「中间消息流与文件卡片（#51476A / 卡片 #6B6483）」以及「底部输入框（#3E365B）」四部分组成。若只需干净的 Nightcord 聊天界面壳子，可直接复制或下载下方 React + Tailwind TSX 组件或单文件纯 HTML 模板。',
   templateLicenseNote:
     '原创代码与 UI 模板采用 CC BY-NC-SA 4.0 协议开源；角色与 Nightcord 原作版权归 SEGA 所有。',
   templateCopiedColor: (hex) => `已复制色值 ${hex}`,
@@ -1400,7 +1400,7 @@ const EN_TEXT: UiText = {
   templateDownloadBtn: 'Download File',
   templateArchitectureTitle: 'Structure & Reuse Guide',
   templateArchitectureDesc:
-    'The core UI consists of four clean layers: top 3-dot bar (#211A2C), sidebar with channel & voice/offline lists (#2E243D), message stream with file cards (#3F3352), and bottom input bar (#332844). Grab either the React + Tailwind TSX component or the zero-dependency single-file HTML template below.',
+    'The core UI consists of four clean layers: top 3-dot bar (#3E365B, divider #29203B), sidebar with channel & voice/offline lists (#3E365B / active #51476A), message stream with file cards (#51476A / card #6B6483), and bottom input bar (#3E365B). Grab either the React + Tailwind TSX component or the zero-dependency single-file HTML template below.',
   templateLicenseNote:
     'Original code & UI template licensed under CC BY-NC-SA 4.0; characters & Nightcord IP belong to SEGA.',
   templateCopiedColor: (hex) => `Copied color ${hex}`,

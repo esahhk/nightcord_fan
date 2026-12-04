@@ -1,17 +1,22 @@
 @import "tailwindcss";
 
+:root {
+  --nc-app-height: 100dvh;
+  --nc-app-offset-top: 0px;
+}
+
 @layer base {
   html,
-  body,
-  #root {
+  body {
+    position: fixed;
+    inset: 0;
     width: 100%;
     height: 100%;
-    height: 100dvh;
     margin: 0;
     padding: 0;
     overflow: hidden;
     overscroll-behavior: none;
-    background-color: #140f1c;
+    background-color: #3e365b;
     font-family: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
     color: #efebf5;
     -webkit-font-smoothing: antialiased;
@@ -19,6 +24,16 @@
     user-select: none;
     -webkit-touch-callout: none;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  #root {
+    width: 100%;
+    height: var(--nc-app-height);
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background-color: #3e365b;
   }
 
   img,
@@ -40,6 +55,14 @@
     user-select: text;
     -webkit-touch-callout: default;
   }
+
+  @media (max-width: 767px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    textarea,
+    select {
+      font-size: 16px !important;
+    }
+  }
 }
 
 .nc-scroll {
@@ -57,12 +80,12 @@
 }
 
 .nc-scroll::-webkit-scrollbar-thumb {
-  background: #2a2138;
+  background: #2c2946;
   border-radius: 999px;
 }
 
 .nc-scroll::-webkit-scrollbar-thumb:hover {
-  background: #53466b;
+  background: #6b6483;
 }
 
 @keyframes ncMsgEnter {

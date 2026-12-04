@@ -377,25 +377,25 @@ export function AiGlobalSettingsModal({
       <form
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="nc-modal-enter flex max-h-[92dvh] w-full max-w-[560px] flex-col overflow-hidden rounded-[12px] border border-[#524468] bg-[#2E243D] shadow-[0_24px_60px_rgba(0,0,0,0.68)]"
+        className="nc-modal-enter flex max-h-[92dvh] w-full max-w-[560px] flex-col overflow-hidden rounded-[12px] border border-[#6B6483] bg-[#3E365B] shadow-[0_24px_60px_rgba(0,0,0,0.68)]"
       >
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#241C30] bg-[#211A2C] px-4 py-3 sm:px-5 sm:py-3.5">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#29203B] bg-[#322B4A] px-4 py-3 sm:px-5 sm:py-3.5">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
               <h2 className="text-[15px] font-bold text-[#EFEBF5]">{t.aiGlobalModalTitle}</h2>
-              <span className="text-[11px] text-[#64D2E6] tabular-nums">
+              <span className="text-[11px] text-[#45DDFD] tabular-nums">
                 {t.aiConfiguredCharsCount(readyCharacters.length, characters.length)}
               </span>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1.5 pt-1" aria-hidden="true">
-            <span className="h-[9px] w-[9px] rounded-full bg-[#64D2E6]" />
-            <span className="h-[9px] w-[9px] rounded-full bg-[#F6CE71]" />
-            <span className="h-[9px] w-[9px] rounded-full bg-[#EB7F97]" />
+            <span className="h-[9px] w-[9px] rounded-full bg-[#45DDFD]" />
+            <span className="h-[9px] w-[9px] rounded-full bg-[#FFDD57]" />
+            <span className="h-[9px] w-[9px] rounded-full bg-[#FE55A8]" />
           </div>
         </div>
 
-        <div className="grid shrink-0 grid-cols-3 border-b border-[#241C30] bg-[#261D33] px-3 sm:px-5">
+        <div className="grid shrink-0 grid-cols-3 border-b border-[#2C2946] bg-[#322B4A] px-3 sm:px-5">
           {tabs.map((tab) => {
             const selected = activeTab === tab.id;
             return (
@@ -405,12 +405,12 @@ export function AiGlobalSettingsModal({
                 data-action={`global-ai-tab-${tab.id}`}
                 onClick={() => setActiveTab(tab.id)}
                 className={`relative cursor-pointer px-2 py-2.5 text-center text-[12px] font-medium transition-colors ${
-                  selected ? 'font-semibold text-white' : 'text-[#9A90A8] hover:text-[#DCD7E5]'
+                  selected ? 'font-semibold text-white' : 'text-[#C7BED8] hover:text-white'
                 }`}
               >
                 <span className="block truncate">{tab.label}</span>
                 {selected && (
-                  <span className="absolute inset-x-3 bottom-0 h-[2px] rounded-full bg-[#64D2E6]" />
+                  <span className="absolute inset-x-3 bottom-0 h-[2px] rounded-full bg-[#45DDFD]" />
                 )}
               </button>
             );
@@ -439,7 +439,7 @@ export function AiGlobalSettingsModal({
                         setDraftGlobal((prev) => ({ ...prev, userDisplayName: e.target.value }))
                       }
                       placeholder={t.aiUserNamePlaceholder}
-                      className="h-[34px] w-full rounded-[6px] border border-[#493B62] bg-[#241C32] px-2.5 text-[12.5px] text-[#EFEBF5] placeholder-[#7C7191] outline-none focus:border-[#64D2E6]"
+                      className="h-[34px] w-full rounded-[6px] border border-[#6B6483] bg-[#29203B] px-2.5 text-[12.5px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
                     />
                     <div className="flex flex-wrap items-center gap-2">
                       <input
@@ -454,7 +454,7 @@ export function AiGlobalSettingsModal({
                         type="button"
                         data-action="global-ai-user-avatar-upload"
                         onClick={() => avatarFileInputRef.current?.click()}
-                        className="cursor-pointer rounded-[6px] border border-[#524468] bg-[#332844] px-2.5 py-1 text-[11px] font-medium text-[#EFEBF5] transition-colors hover:bg-[#3F3352]"
+                        className="cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2.5 py-1 text-[11px] font-medium text-[#EFEBF5] transition-colors hover:bg-[#6B6483]"
                       >
                         {t.aiUploadAvatarBtn}
                       </button>
@@ -465,14 +465,14 @@ export function AiGlobalSettingsModal({
                           onClick={() =>
                             setDraftGlobal((prev) => ({ ...prev, userAvatarMediaId: undefined }))
                           }
-                          className="cursor-pointer text-[11px] text-[#9A90A8] hover:text-white"
+                          className="cursor-pointer text-[11px] text-[#C7BED8] hover:text-white"
                         >
                           {t.aiResetAvatarBtn}
                         </button>
                       )}
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                      <span className="text-[11px] text-[#9A90A8]">{t.aiUserAvatarPresetLabel}:</span>
+                      <span className="text-[11px] text-[#C7BED8]">{t.aiUserAvatarPresetLabel}:</span>
                       {USER_PRESET_AVATARS.map((preset) => {
                         const selected =
                           !draftGlobal.userAvatarMediaId && draftGlobal.userAvatar === preset;
@@ -490,7 +490,7 @@ export function AiGlobalSettingsModal({
                             }
                             className={`cursor-pointer rounded-full p-0.5 transition-all ${
                               selected
-                                ? 'ring-2 ring-[#64D2E6] ring-offset-1 ring-offset-[#2E243D]'
+                                ? 'ring-2 ring-[#45DDFD] ring-offset-1 ring-offset-[#3E365B]'
                                 : 'opacity-70 hover:opacity-100'
                             }`}
                           >
@@ -514,12 +514,12 @@ export function AiGlobalSettingsModal({
                     }
                     rows={3}
                     placeholder={t.aiUserPersonaPlaceholder}
-                    className="nc-scroll w-full resize-y rounded-[6px] border border-[#493B62] bg-[#241C32] px-3 py-2 text-[12px] leading-[1.5] text-[#EFEBF5] placeholder-[#7C7191] outline-none focus:border-[#64D2E6]"
+                    className="nc-scroll w-full resize-y rounded-[6px] border border-[#6B6483] bg-[#29203B] px-3 py-2 text-[12px] leading-[1.5] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
                   />
                 </div>
               </div>
 
-              <div className="space-y-1.5 border-t border-[#3F3352] pt-4">
+              <div className="space-y-1.5 border-t border-[#51476A] pt-4">
                 <label className="block text-[12.5px] font-semibold text-[#EFEBF5]">
                   {t.aiWorldviewTitle}
                 </label>
@@ -531,7 +531,7 @@ export function AiGlobalSettingsModal({
                   }
                   rows={4}
                   placeholder={t.aiWorldviewPlaceholder}
-                  className="nc-scroll w-full resize-y rounded-[6px] border border-[#493B62] bg-[#241C32] px-3 py-2 text-[12px] leading-[1.5] text-[#EFEBF5] placeholder-[#7C7191] outline-none focus:border-[#64D2E6]"
+                  className="nc-scroll w-full resize-y rounded-[6px] border border-[#6B6483] bg-[#29203B] px-3 py-2 text-[12px] leading-[1.5] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
                 />
               </div>
             </>
@@ -550,12 +550,12 @@ export function AiGlobalSettingsModal({
                     onClick={() => setDraftGlobal((prev) => ({ ...prev, timeMode: 'realtime' }))}
                     className={`flex cursor-pointer flex-col items-start rounded-[7px] border px-3 py-2.5 text-left transition-colors ${
                       draftGlobal.timeMode === 'realtime'
-                        ? 'border-[#64D2E6]/75 bg-[#3B2F52] text-white'
-                        : 'border-[#453859] bg-[#241C32] text-[#DCD7E5] hover:bg-[#332844]'
+                        ? 'border-[#45DDFD] bg-[#51476A] text-white'
+                        : 'border-[#5E547A] bg-[#29203B] text-[#DCD7E5] hover:bg-[#51476A]/65'
                     }`}
                   >
                     <span className="text-[12px] font-semibold">{t.aiTimeModeRealtime}</span>
-                    <span className="mt-0.5 text-[11px] leading-[1.4] text-[#9A90A8]">
+                    <span className="mt-0.5 text-[11px] leading-[1.4] text-[#C7BED8]">
                       {t.aiTimeModeRealtimeSub}
                     </span>
                   </button>
@@ -567,12 +567,12 @@ export function AiGlobalSettingsModal({
                     }
                     className={`flex cursor-pointer flex-col items-start rounded-[7px] border px-3 py-2.5 text-left transition-colors ${
                       draftGlobal.timeMode === 'ai_inferred'
-                        ? 'border-[#64D2E6]/75 bg-[#3B2F52] text-white'
-                        : 'border-[#453859] bg-[#241C32] text-[#DCD7E5] hover:bg-[#332844]'
+                        ? 'border-[#45DDFD] bg-[#51476A] text-white'
+                        : 'border-[#5E547A] bg-[#29203B] text-[#DCD7E5] hover:bg-[#51476A]/65'
                     }`}
                   >
                     <span className="text-[12px] font-semibold">{t.aiTimeModeInferred}</span>
-                    <span className="mt-0.5 text-[11px] leading-[1.4] text-[#9A90A8]">
+                    <span className="mt-0.5 text-[11px] leading-[1.4] text-[#C7BED8]">
                       {t.aiTimeModeInferredSub}
                     </span>
                   </button>
@@ -602,15 +602,15 @@ export function AiGlobalSettingsModal({
                           }
                           className={`cursor-pointer rounded-[6px] border px-1.5 py-1.5 text-[11px] font-medium transition-colors ${
                             draftGlobal.timeFrequency === freq.id
-                              ? 'border-[#64D2E6]/75 bg-[#3B2F52] text-white'
-                              : 'border-[#453859] bg-[#241C32] text-[#C5BBD6] hover:bg-[#332844]'
+                              ? 'border-[#45DDFD] bg-[#51476A] text-white'
+                              : 'border-[#5E547A] bg-[#29203B] text-[#C7BED8] hover:bg-[#51476A]/65'
                           }`}
                         >
                           {freq.label}
                         </button>
                       ))}
                     </div>
-                    <p className="text-[11px] leading-[1.45] text-[#9A90A8]">
+                    <p className="text-[11px] leading-[1.45] text-[#C7BED8]">
                       {draftGlobal.timeFrequency === 'high'
                         ? t.aiTimeFreqHighDesc
                         : draftGlobal.timeFrequency === 'somewhat_high'
@@ -625,7 +625,7 @@ export function AiGlobalSettingsModal({
                 )}
               </div>
 
-              <div className="space-y-2 border-t border-[#3F3352] pt-4">
+              <div className="space-y-2 border-t border-[#51476A] pt-4">
                 <div className="text-[12.5px] font-semibold text-[#EFEBF5]">
                   {t.aiOutputLanguageLabel}
                 </div>
@@ -648,8 +648,8 @@ export function AiGlobalSettingsModal({
                       }
                       className={`cursor-pointer rounded-[6px] border px-2 py-1.5 text-[11px] font-medium transition-colors ${
                         draftGlobal.outputLanguage === item.id
-                          ? 'border-[#64D2E6]/75 bg-[#3B2F52] text-white'
-                          : 'border-[#453859] bg-[#241C32] text-[#C5BBD6] hover:bg-[#332844]'
+                          ? 'border-[#45DDFD] bg-[#51476A] text-white'
+                          : 'border-[#5E547A] bg-[#29203B] text-[#C7BED8] hover:bg-[#51476A]/65'
                       }`}
                     >
                       {item.label}
@@ -658,7 +658,7 @@ export function AiGlobalSettingsModal({
                 </div>
               </div>
 
-              <div className="space-y-2 border-t border-[#3F3352] pt-4">
+              <div className="space-y-2 border-t border-[#51476A] pt-4">
                 <div className="text-[12.5px] font-semibold text-[#EFEBF5]">
                   {t.aiReplyLengthLabel}
                 </div>
@@ -677,8 +677,8 @@ export function AiGlobalSettingsModal({
                       onClick={() => setDraftGlobal((prev) => ({ ...prev, replyLength: opt.id }))}
                       className={`cursor-pointer rounded-[6px] border py-1.5 text-[11.5px] font-medium transition-colors ${
                         draftGlobal.replyLength === opt.id
-                          ? 'border-[#64D2E6]/75 bg-[#3B2F52] text-white'
-                          : 'border-[#453859] bg-[#241C32] text-[#C5BBD6] hover:bg-[#332844]'
+                          ? 'border-[#45DDFD] bg-[#51476A] text-white'
+                          : 'border-[#5E547A] bg-[#29203B] text-[#C7BED8] hover:bg-[#51476A]/65'
                       }`}
                     >
                       {opt.label}
@@ -687,7 +687,7 @@ export function AiGlobalSettingsModal({
                 </div>
 
                 {draftGlobal.replyLength === 'detailed' && (
-                  <div className="space-y-1.5 rounded-[7px] border border-[#3F3352] bg-[#241C32] p-2.5">
+                  <div className="space-y-1.5 rounded-[7px] border border-[#5E547A] bg-[#29203B] p-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] font-medium text-[#DCD7E5]">
                       <span className="tabular-nums">
                         {t.aiDetailedMaxCharsLabel(
@@ -707,7 +707,7 @@ export function AiGlobalSettingsModal({
                             detailedMaxChars: clampDetailedMaxChars(Number(e.target.value)),
                           }))
                         }
-                        className="h-[26px] w-[76px] rounded-[5px] border border-[#493B62] bg-[#1E172A] px-2 text-right font-mono text-[11.5px] tabular-nums text-[#EFEBF5] outline-none focus:border-[#64D2E6]"
+                        className="h-[26px] w-[76px] rounded-[5px] border border-[#6B6483] bg-[#3E365B] px-2 text-right font-mono text-[11.5px] tabular-nums text-[#EFEBF5] outline-none focus:border-[#45DDFD]"
                       />
                     </div>
                     <input
@@ -723,7 +723,7 @@ export function AiGlobalSettingsModal({
                           detailedMaxChars: clampDetailedMaxChars(Number(e.target.value)),
                         }))
                       }
-                      className="w-full cursor-pointer accent-[#64D2E6]"
+                      className="w-full cursor-pointer accent-[#45DDFD]"
                     />
                   </div>
                 )}
@@ -745,12 +745,12 @@ export function AiGlobalSettingsModal({
                         temperature: clampAiTemperature(Number(e.target.value)),
                       }))
                     }
-                    className="w-full cursor-pointer accent-[#64D2E6]"
+                    className="w-full cursor-pointer accent-[#45DDFD]"
                   />
                 </div>
               </div>
 
-              <div className="space-y-3 border-t border-[#3F3352] pt-4">
+              <div className="space-y-3 border-t border-[#51476A] pt-4">
                 <label className="flex cursor-pointer items-start gap-2.5">
                   <input
                     type="checkbox"
@@ -762,13 +762,13 @@ export function AiGlobalSettingsModal({
                         aiFollowUpEnabled: e.target.checked,
                       }))
                     }
-                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#64D2E6]"
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#45DDFD]"
                   />
                   <div className="min-w-0 flex-1">
                     <div className="text-[12.5px] font-semibold text-[#EFEBF5]">
                       {t.aiFollowUpToggle}
                     </div>
-                    <p className="mt-0.5 text-[11px] leading-[1.45] text-[#9A90A8]">
+                    <p className="mt-0.5 text-[11px] leading-[1.45] text-[#C7BED8]">
                       {t.aiFollowUpDesc}
                     </p>
                   </div>
@@ -792,12 +792,12 @@ export function AiGlobalSettingsModal({
                           aiFollowUpProbability: Number(e.target.value),
                         }))
                       }
-                      className="w-full cursor-pointer accent-[#64D2E6]"
+                      className="w-full cursor-pointer accent-[#45DDFD]"
                     />
                   </div>
                 )}
 
-                <label className="flex cursor-pointer items-start gap-2.5 border-t border-[#3F3352] pt-3">
+                <label className="flex cursor-pointer items-start gap-2.5 border-t border-[#51476A] pt-3">
                   <input
                     type="checkbox"
                     data-action="global-ai-web-search-toggle"
@@ -808,19 +808,19 @@ export function AiGlobalSettingsModal({
                         webSearchEnabled: e.target.checked,
                       }))
                     }
-                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#64D2E6]"
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#45DDFD]"
                   />
                   <div className="min-w-0 flex-1">
                     <div className="text-[12.5px] font-semibold text-[#EFEBF5]">
                       {t.aiWebSearchToggle}
                     </div>
-                    <p className="mt-0.5 text-[11px] leading-[1.45] text-[#9A90A8]">
+                    <p className="mt-0.5 text-[11px] leading-[1.45] text-[#C7BED8]">
                       {t.aiWebSearchDesc}
                     </p>
                   </div>
                 </label>
 
-                <label className="flex cursor-pointer items-start gap-2.5 border-t border-[#3F3352] pt-3">
+                <label className="flex cursor-pointer items-start gap-2.5 border-t border-[#51476A] pt-3">
                   <input
                     type="checkbox"
                     data-action="global-ai-thinking-toggle"
@@ -831,13 +831,13 @@ export function AiGlobalSettingsModal({
                         thinkingEnabled: e.target.checked,
                       }))
                     }
-                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#64D2E6]"
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#45DDFD]"
                   />
                   <div className="min-w-0 flex-1">
                     <div className="text-[12.5px] font-semibold text-[#EFEBF5]">
                       {t.aiThinkingToggle}
                     </div>
-                    <p className="mt-0.5 text-[11px] leading-[1.45] text-[#9A90A8]">
+                    <p className="mt-0.5 text-[11px] leading-[1.45] text-[#C7BED8]">
                       {t.aiThinkingDesc}
                     </p>
                   </div>
@@ -860,30 +860,30 @@ export function AiGlobalSettingsModal({
                         useGlobalApi: e.target.checked,
                       }))
                     }
-                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#64D2E6]"
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#45DDFD]"
                   />
                   <div className="min-w-0 flex-1">
                     <div className="text-[12.5px] font-semibold text-[#EFEBF5]">
                       {t.aiGlobalApiToggle}
                     </div>
-                    <p className="mt-0.5 text-[11px] leading-[1.45] text-[#9A90A8]">
+                    <p className="mt-0.5 text-[11px] leading-[1.45] text-[#C7BED8]">
                       {t.aiGlobalApiDesc}
                     </p>
                   </div>
                 </label>
 
                 {draftGlobal.useGlobalApi && (
-                  <div className="mt-3 space-y-2.5 border-t border-[#3F3352] pt-3">
+                  <div className="mt-3 space-y-2.5 border-t border-[#51476A] pt-3">
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <div className="space-y-1">
-                        <label className="block text-[11px] font-medium text-[#C5BBD6]">
+                        <label className="block text-[11px] font-medium text-[#C7BED8]">
                           {t.aiProtocolLabel}
                         </label>
                         <select
                           data-action="global-ai-protocol"
                           value={draftGlobal.protocol}
                           onChange={(e) => handleGlobalProtocolChange(e.target.value as AiProtocol)}
-                          className="h-[34px] w-full cursor-pointer rounded-[6px] border border-[#493B62] bg-[#332844] px-2 text-[12px] text-[#EFEBF5] outline-none focus:border-[#64D2E6]"
+                          className="h-[34px] w-full cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#29203B] px-2 text-[12px] text-[#EFEBF5] outline-none focus:border-[#45DDFD]"
                         >
                           <option value="openai">{t.aiProtocolOpenai}</option>
                           <option value="deepseek">{t.aiProtocolDeepseek}</option>
@@ -894,7 +894,7 @@ export function AiGlobalSettingsModal({
 
                       <div className="space-y-1">
                         <div className="flex items-center justify-between">
-                          <label className="block text-[11px] font-medium text-[#C5BBD6]">
+                          <label className="block text-[11px] font-medium text-[#C7BED8]">
                             {t.aiModelLabel}
                           </label>
                           <button
@@ -902,7 +902,7 @@ export function AiGlobalSettingsModal({
                             data-action="global-ai-fetch-models"
                             disabled={fetchingModels}
                             onClick={handleFetchGlobalModels}
-                            className="cursor-pointer text-[11px] text-[#64D2E6] hover:underline disabled:opacity-50"
+                            className="cursor-pointer text-[11px] text-[#45DDFD] hover:underline disabled:opacity-50"
                           >
                             {fetchingModels ? t.aiFetchingModels : t.aiFetchModelsBtn}
                           </button>
@@ -917,7 +917,7 @@ export function AiGlobalSettingsModal({
                               setDraftGlobal((prev) => ({ ...prev, model: e.target.value }));
                             }
                           }}
-                          className="h-[34px] w-full cursor-pointer rounded-[6px] border border-[#493B62] bg-[#332844] px-2 text-[12px] text-[#EFEBF5] outline-none focus:border-[#64D2E6]"
+                          className="h-[34px] w-full cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#29203B] px-2 text-[12px] text-[#EFEBF5] outline-none focus:border-[#45DDFD]"
                         >
                           {!globalModelChoices.includes(draftGlobal.model) && (
                             <option value="" disabled>
@@ -944,7 +944,7 @@ export function AiGlobalSettingsModal({
                           setFetchStatus(null);
                         }}
                         placeholder={AI_PROTOCOL_METAS[draftGlobal.protocol].defaultBaseUrl}
-                        className="h-[34px] min-w-0 flex-1 rounded-[6px] border border-[#493B62] bg-[#241C32] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#7C7191] outline-none focus:border-[#64D2E6]"
+                        className="h-[34px] min-w-0 flex-1 rounded-[6px] border border-[#6B6483] bg-[#29203B] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
                       />
                       <button
                         type="button"
@@ -957,7 +957,7 @@ export function AiGlobalSettingsModal({
                           setFetchedModels([]);
                           setFetchStatus(null);
                         }}
-                        className="h-[34px] shrink-0 cursor-pointer rounded-[6px] border border-[#493B62] bg-[#332844] px-2.5 text-[11px] text-[#DCD7E5] transition-colors hover:bg-[#3F3352] hover:text-white"
+                        className="h-[34px] shrink-0 cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2.5 text-[11px] text-[#DCD7E5] transition-colors hover:bg-[#6B6483] hover:text-white"
                       >
                         {t.aiResetDefaultUrl}
                       </button>
@@ -973,12 +973,12 @@ export function AiGlobalSettingsModal({
                         }
                         placeholder={t.aiApiKeyPlaceholder}
                         autoComplete="off"
-                        className="h-[34px] min-w-0 flex-1 rounded-[6px] border border-[#493B62] bg-[#241C32] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#7C7191] outline-none focus:border-[#64D2E6]"
+                        className="h-[34px] min-w-0 flex-1 rounded-[6px] border border-[#6B6483] bg-[#29203B] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
                       />
                       <button
                         type="button"
                         onClick={() => setShowGlobalKey((prev) => !prev)}
-                        className="flex h-[34px] shrink-0 cursor-pointer items-center justify-center rounded-[6px] border border-[#493B62] bg-[#332844] px-2.5 text-[11px] text-[#DCD7E5] hover:bg-[#3F3352] hover:text-white"
+                        className="flex h-[34px] shrink-0 cursor-pointer items-center justify-center rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2.5 text-[11px] text-[#DCD7E5] hover:bg-[#6B6483] hover:text-white"
                       >
                         {showGlobalKey ? '🙈' : '👁'}
                       </button>
@@ -993,24 +993,24 @@ export function AiGlobalSettingsModal({
                           setDraftGlobal((prev) => ({ ...prev, model: e.target.value }))
                         }
                         placeholder={t.aiCustomModelPlaceholder}
-                        className="h-[34px] min-w-0 flex-1 rounded-[6px] border border-[#493B62] bg-[#241C32] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#7C7191] outline-none focus:border-[#64D2E6]"
+                        className="h-[34px] min-w-0 flex-1 rounded-[6px] border border-[#6B6483] bg-[#29203B] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
                       />
                       <button
                         type="button"
                         data-action="global-ai-test-conn"
                         disabled={testingGlobalConn}
                         onClick={handleTestGlobalConn}
-                        className="h-[34px] shrink-0 cursor-pointer rounded-[6px] border border-[#493B62] bg-[#332844] px-3 text-[11px] font-medium text-[#EFEBF5] transition-colors hover:border-[#64D2E6]/60 hover:bg-[#3F3352] disabled:opacity-50"
+                        className="h-[34px] shrink-0 cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#51476A] px-3 text-[11px] font-medium text-[#EFEBF5] transition-colors hover:border-[#45DDFD]/60 hover:bg-[#6B6483] disabled:opacity-50"
                       >
                         {testingGlobalConn ? t.aiTestingConnBtn : t.aiTestConnBtn}
                       </button>
                     </div>
-                    {fetchStatus && <p className="text-[11px] text-[#64D2E6]">{fetchStatus}</p>}
+                    {fetchStatus && <p className="text-[11px] text-[#45DDFD]">{fetchStatus}</p>}
                     {globalConnStatus && (
                       <p
                         data-testid="global-ai-conn-status"
                         className={`text-[11px] ${
-                          globalConnStatus.ok ? 'text-[#64D2E6]' : 'text-[#EB7F97]'
+                          globalConnStatus.ok ? 'text-[#45DDFD]' : 'text-[#FE55A8]'
                         }`}
                       >
                         {globalConnStatus.text}
@@ -1021,7 +1021,7 @@ export function AiGlobalSettingsModal({
               </div>
 
               {selectedChar && selectedCharCfg && (
-                <div className="space-y-3 border-t border-[#3F3352] pt-4">
+                <div className="space-y-3 border-t border-[#51476A] pt-4">
                   <div className="text-[12.5px] font-semibold text-[#EFEBF5]">
                     {t.aiCharPromptSectionTitle}
                   </div>
@@ -1045,8 +1045,8 @@ export function AiGlobalSettingsModal({
                           }}
                           className={`flex cursor-pointer items-center gap-1.5 rounded-[7px] border px-2.5 py-1 text-[11.5px] font-medium transition-colors ${
                             active
-                              ? 'border-[#64D2E6]/75 bg-[#3B2F52] text-white'
-                              : 'border-[#453859] bg-[#241C32] text-[#C5BBD6] hover:bg-[#332844] hover:text-white'
+                              ? 'border-[#45DDFD] bg-[#51476A] text-white'
+                              : 'border-[#5E547A] bg-[#29203B] text-[#C7BED8] hover:bg-[#51476A]/65 hover:text-white'
                           } ${!online ? 'opacity-65' : ''}`}
                         >
                           <CharacterAvatar
@@ -1058,10 +1058,10 @@ export function AiGlobalSettingsModal({
                           <span
                             className={`h-1.5 w-1.5 rounded-full ${
                               !online
-                                ? 'bg-[#EB7F97]'
+                                ? 'bg-[#FE55A8]'
                                 : cred.ready
-                                  ? 'bg-[#64D2E6]'
-                                  : 'bg-[#7A708D]'
+                                  ? 'bg-[#45DDFD]'
+                                  : 'bg-[#8D83A3]'
                             }`}
                           />
                         </button>
@@ -1069,7 +1069,7 @@ export function AiGlobalSettingsModal({
                     })}
                   </div>
 
-                  <div className="space-y-2.5 border-t border-[#382C4A] pt-3">
+                  <div className="space-y-2.5 border-t border-[#51476A] pt-3">
                     {(() => {
                       const selectedCred = resolveEffectiveAiCredentials(
                         selectedCharCfg,
@@ -1079,15 +1079,15 @@ export function AiGlobalSettingsModal({
                       return (
                         <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
                           <span className="font-semibold text-[#EFEBF5]">{selectedChar.name}</span>
-                          <span className="flex items-center gap-1.5 text-[#9A90A8]">
+                          <span className="flex items-center gap-1.5 text-[#C7BED8]">
                             {!online && (
                               <>
-                                <span className="text-[#EB7F97]">{t.aiOfflineStatusBadge}</span>
+                                <span className="text-[#FE55A8]">{t.aiOfflineStatusBadge}</span>
                                 <span aria-hidden="true">·</span>
                               </>
                             )}
                             <span
-                              className={selectedCred.ready ? 'text-[#64D2E6]' : 'text-[#9A90A8]'}
+                              className={selectedCred.ready ? 'text-[#45DDFD]' : 'text-[#C7BED8]'}
                             >
                               {selectedCred.ready
                                 ? selectedCred.usingGlobalKey
@@ -1102,14 +1102,14 @@ export function AiGlobalSettingsModal({
 
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <div className="space-y-1">
-                        <label className="block text-[11px] font-medium text-[#C5BBD6]">
+                        <label className="block text-[11px] font-medium text-[#C7BED8]">
                           {t.aiProtocolLabel}
                         </label>
                         <select
                           data-action="global-ai-char-protocol"
                           value={selectedCharCfg.protocol}
                           onChange={(e) => handleCharProtocolChange(e.target.value as AiProtocol)}
-                          className="h-[34px] w-full cursor-pointer rounded-[6px] border border-[#493B62] bg-[#332844] px-2 text-[12px] text-[#EFEBF5] outline-none focus:border-[#64D2E6]"
+                          className="h-[34px] w-full cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#29203B] px-2 text-[12px] text-[#EFEBF5] outline-none focus:border-[#45DDFD]"
                         >
                           <option value="openai">{t.aiProtocolOpenai}</option>
                           <option value="deepseek">{t.aiProtocolDeepseek}</option>
@@ -1120,7 +1120,7 @@ export function AiGlobalSettingsModal({
 
                       <div className="space-y-1">
                         <div className="flex items-center justify-between">
-                          <label className="block text-[11px] font-medium text-[#C5BBD6]">
+                          <label className="block text-[11px] font-medium text-[#C7BED8]">
                             {t.aiModelLabel}
                           </label>
                           <button
@@ -1128,7 +1128,7 @@ export function AiGlobalSettingsModal({
                             data-action="global-ai-char-fetch-models"
                             disabled={charFetchingModels}
                             onClick={handleFetchCharModels}
-                            className="cursor-pointer text-[11px] text-[#64D2E6] hover:underline disabled:opacity-50"
+                            className="cursor-pointer text-[11px] text-[#45DDFD] hover:underline disabled:opacity-50"
                           >
                             {charFetchingModels ? t.aiFetchingModels : t.aiFetchModelsBtn}
                           </button>
@@ -1145,7 +1145,7 @@ export function AiGlobalSettingsModal({
                               updateSelectedCharConfig({ model: e.target.value });
                             }
                           }}
-                          className="h-[34px] w-full cursor-pointer rounded-[6px] border border-[#493B62] bg-[#332844] px-2 text-[12px] text-[#EFEBF5] outline-none focus:border-[#64D2E6]"
+                          className="h-[34px] w-full cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#29203B] px-2 text-[12px] text-[#EFEBF5] outline-none focus:border-[#45DDFD]"
                         >
                           {!charModelChoices.includes(selectedCharCfg.model) && (
                             <option value="" disabled>
@@ -1172,7 +1172,7 @@ export function AiGlobalSettingsModal({
                           setCharFetchStatus(null);
                         }}
                         placeholder={AI_PROTOCOL_METAS[selectedCharCfg.protocol].defaultBaseUrl}
-                        className="h-[34px] min-w-0 flex-1 rounded-[6px] border border-[#493B62] bg-[#241C32] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#7C7191] outline-none focus:border-[#64D2E6]"
+                        className="h-[34px] min-w-0 flex-1 rounded-[6px] border border-[#6B6483] bg-[#29203B] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
                       />
                       <button
                         type="button"
@@ -1184,7 +1184,7 @@ export function AiGlobalSettingsModal({
                           setCharFetchedModels([]);
                           setCharFetchStatus(null);
                         }}
-                        className="h-[34px] shrink-0 cursor-pointer rounded-[6px] border border-[#493B62] bg-[#332844] px-2.5 text-[11px] text-[#DCD7E5] transition-colors hover:bg-[#3F3352] hover:text-white"
+                        className="h-[34px] shrink-0 cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2.5 text-[11px] text-[#DCD7E5] transition-colors hover:bg-[#6B6483] hover:text-white"
                       >
                         {t.aiResetDefaultUrl}
                       </button>
@@ -1198,13 +1198,13 @@ export function AiGlobalSettingsModal({
                         onChange={(e) => updateSelectedCharConfig({ apiKey: e.target.value })}
                         placeholder={`${selectedChar.name} API Key`}
                         autoComplete="off"
-                        className="h-[34px] min-w-0 flex-1 rounded-[6px] border border-[#493B62] bg-[#241C32] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#7C7191] outline-none focus:border-[#64D2E6]"
+                        className="h-[34px] min-w-0 flex-1 rounded-[6px] border border-[#6B6483] bg-[#29203B] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
                       />
                       <button
                         type="button"
                         data-action="global-ai-char-toggle-key"
                         onClick={() => setShowCharKey((prev) => !prev)}
-                        className="flex h-[34px] shrink-0 cursor-pointer items-center justify-center rounded-[6px] border border-[#493B62] bg-[#332844] px-2.5 text-[11px] text-[#DCD7E5] hover:bg-[#3F3352] hover:text-white"
+                        className="flex h-[34px] shrink-0 cursor-pointer items-center justify-center rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2.5 text-[11px] text-[#DCD7E5] hover:bg-[#6B6483] hover:text-white"
                       >
                         {showCharKey ? '🙈' : '👁'}
                       </button>
@@ -1217,26 +1217,26 @@ export function AiGlobalSettingsModal({
                         value={selectedCharCfg.model}
                         onChange={(e) => updateSelectedCharConfig({ model: e.target.value })}
                         placeholder={t.aiCustomModelPlaceholder}
-                        className="h-[34px] min-w-0 flex-1 rounded-[6px] border border-[#493B62] bg-[#241C32] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#7C7191] outline-none focus:border-[#64D2E6]"
+                        className="h-[34px] min-w-0 flex-1 rounded-[6px] border border-[#6B6483] bg-[#29203B] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
                       />
                       <button
                         type="button"
                         data-action="global-ai-char-test-conn"
                         disabled={testingCharConn}
                         onClick={handleTestCharConn}
-                        className="h-[34px] shrink-0 cursor-pointer rounded-[6px] border border-[#493B62] bg-[#332844] px-3 text-[11px] font-medium text-[#EFEBF5] transition-colors hover:border-[#64D2E6]/60 hover:bg-[#3F3352] disabled:opacity-50"
+                        className="h-[34px] shrink-0 cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#51476A] px-3 text-[11px] font-medium text-[#EFEBF5] transition-colors hover:border-[#45DDFD]/60 hover:bg-[#6B6483] disabled:opacity-50"
                       >
                         {testingCharConn ? t.aiTestingConnBtn : t.aiTestConnBtn}
                       </button>
                     </div>
                     {charFetchStatus && (
-                      <p className="text-[11px] text-[#64D2E6]">{charFetchStatus}</p>
+                      <p className="text-[11px] text-[#45DDFD]">{charFetchStatus}</p>
                     )}
                     {charConnStatus && (
                       <p
                         data-testid="global-ai-char-conn-status"
                         className={`text-[11px] ${
-                          charConnStatus.ok ? 'text-[#64D2E6]' : 'text-[#EB7F97]'
+                          charConnStatus.ok ? 'text-[#45DDFD]' : 'text-[#FE55A8]'
                         }`}
                       >
                         {charConnStatus.text}
@@ -1257,7 +1257,7 @@ export function AiGlobalSettingsModal({
                             type="button"
                             data-action="global-ai-char-temp-reset"
                             onClick={() => updateSelectedCharConfig({ temperature: undefined })}
-                            className="cursor-pointer text-[11px] text-[#64D2E6] hover:underline"
+                            className="cursor-pointer text-[11px] text-[#45DDFD] hover:underline"
                           >
                             {t.aiCharTempUseGlobalBtn}
                           </button>
@@ -1277,12 +1277,12 @@ export function AiGlobalSettingsModal({
                             temperature: clampAiTemperature(Number(e.target.value)),
                           })
                         }
-                        className="w-full cursor-pointer accent-[#64D2E6]"
+                        className="w-full cursor-pointer accent-[#45DDFD]"
                       />
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                      <span className="text-[11px] font-medium text-[#C5BBD6]">
+                      <span className="text-[11px] font-medium text-[#C7BED8]">
                         {t.aiPromptLabel}
                       </span>
                       <button
@@ -1296,7 +1296,7 @@ export function AiGlobalSettingsModal({
                           );
                           updateSelectedCharConfig({ systemPrompt: preset });
                         }}
-                        className="cursor-pointer text-[11px] font-medium text-[#64D2E6] hover:underline"
+                        className="cursor-pointer text-[11px] font-medium text-[#45DDFD] hover:underline"
                       >
                         {t.aiFillPresetBtn}
                       </button>
@@ -1308,7 +1308,7 @@ export function AiGlobalSettingsModal({
                       onChange={(e) => updateSelectedCharConfig({ systemPrompt: e.target.value })}
                       rows={3}
                       placeholder={t.aiPromptPlaceholder}
-                      className="nc-scroll w-full resize-y rounded-[6px] border border-[#493B62] bg-[#241C32] px-2.5 py-2 text-[12px] leading-[1.45] text-[#EFEBF5] placeholder-[#7C7191] outline-none focus:border-[#64D2E6]"
+                      className="nc-scroll w-full resize-y rounded-[6px] border border-[#6B6483] bg-[#29203B] px-2.5 py-2 text-[12px] leading-[1.45] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
                     />
                   </div>
                 </div>
@@ -1317,14 +1317,14 @@ export function AiGlobalSettingsModal({
           )}
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#241C30] bg-[#261D33] px-4 py-3 sm:px-5">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#2C2946] bg-[#322B4A] px-4 py-3 sm:px-5">
           <div className="flex flex-wrap items-center gap-2">
             {onExportAiTranscript && (
               <button
                 type="button"
                 data-action="global-ai-export-transcript"
                 onClick={onExportAiTranscript}
-                className="h-[34px] cursor-pointer rounded-[6px] border border-[#493B62] bg-[#332844] px-3 text-[11.5px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#3F3352] hover:text-white"
+                className="h-[34px] cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#51476A] px-3 text-[11.5px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#6B6483] hover:text-white"
               >
                 {t.aiExportTranscriptBtn}
               </button>
@@ -1337,7 +1337,7 @@ export function AiGlobalSettingsModal({
                   onClose();
                   onOpenUsageModal();
                 }}
-                className="h-[34px] cursor-pointer rounded-[6px] border border-[#493B62] bg-[#332844] px-3 text-[11.5px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#3F3352] hover:text-white"
+                className="h-[34px] cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#51476A] px-3 text-[11.5px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#6B6483] hover:text-white"
               >
                 {t.aiUsageBtn}
               </button>
@@ -1348,14 +1348,14 @@ export function AiGlobalSettingsModal({
               type="button"
               data-action="global-ai-cancel"
               onClick={onClose}
-              className="h-[34px] cursor-pointer rounded-[6px] border border-[#524468] bg-[#332844] px-3.5 text-[12px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#3F3352] hover:text-white"
+              className="h-[34px] cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-3.5 text-[12px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#51476A] hover:text-white"
             >
               {t.cancel}
             </button>
             <button
               type="submit"
               data-action="global-ai-save"
-              className="h-[34px] cursor-pointer rounded-[6px] bg-[#5C4D74] px-4 text-[12px] font-bold text-white transition-colors hover:bg-[#6D5C8A]"
+              className="h-[34px] cursor-pointer rounded-[6px] border border-[#7D7694] bg-[#51476A] px-4 text-[12px] font-bold text-white transition-colors hover:bg-[#6B6483]"
             >
               {t.save}
             </button>

@@ -134,7 +134,7 @@ export function CharacterAvatar({
         {showOnlineDot && (
           <span
             data-status={isOnline ? 'online' : 'offline'}
-            className={`pointer-events-none absolute -bottom-0.5 -right-0.5 block h-2.5 w-2.5 rounded-full border-2 border-[#2E243D] transition-colors ${
+            className={`pointer-events-none absolute -bottom-0.5 -right-0.5 block h-2.5 w-2.5 rounded-full border-2 border-[#3E365B] transition-colors ${
               isOnline ? 'bg-[#55D8C1]' : 'bg-[#857A99]'
             }`}
             aria-hidden="true"
@@ -183,7 +183,7 @@ export function LocalImageCard({ media, onPreview }: LocalImageCardProps) {
           data-action={`download-local-${media.mediaId}`}
           aria-label={`${media.filename}をダウンロード`}
           onClick={handleDownload}
-          className="flex h-[54px] w-full max-w-[310px] cursor-pointer items-center justify-between rounded-[6px] border border-[#61527A] bg-[#524468] px-3.5 text-left transition-all hover:bg-[#5C4D74] active:scale-[0.99]"
+          className="flex h-[54px] w-full max-w-[310px] cursor-pointer items-center justify-between rounded-[6px] border border-[#7D7694] bg-[#6B6483] px-3.5 text-left transition-all hover:bg-[#766F8E] active:scale-[0.99]"
         >
           <span className="flex min-w-0 items-center gap-3">
             <NightcordFileGlyph kind="image" fileType={media.fileType || 'JPG'} />
@@ -191,7 +191,7 @@ export function LocalImageCard({ media, onPreview }: LocalImageCardProps) {
               <span className="truncate text-[13.5px] leading-[1.25] font-bold text-white">
                 {media.filename}
               </span>
-              <span className="mt-0.5 text-[10.5px] font-normal text-[#9A90A8]">
+              <span className="mt-0.5 text-[10.5px] font-normal text-[#D8D2E3]">
                 {media.sizeLabel}
               </span>
             </span>
@@ -209,7 +209,7 @@ export function LocalImageCard({ media, onPreview }: LocalImageCardProps) {
 
   if (!url) {
     return (
-      <div className="mt-1.5 flex h-[120px] w-full max-w-[260px] items-center justify-center rounded-[8px] border border-[#61527A] bg-[#524468] text-[12px] text-[#B4A9C6]">
+      <div className="mt-1.5 flex h-[120px] w-full max-w-[260px] items-center justify-center rounded-[8px] border border-[#7D7694] bg-[#6B6483] text-[12px] text-[#D8D2E3]">
         ...
       </div>
     );
@@ -222,16 +222,16 @@ export function LocalImageCard({ media, onPreview }: LocalImageCardProps) {
         data-action={`preview-image-${media.mediaId}`}
         aria-label={`${media.filename}を拡大表示`}
         onClick={() => onPreview(url, media.filename)}
-        className="group block w-full max-w-[280px] cursor-pointer overflow-hidden rounded-[8px] border border-[#61527A] bg-[#2E243D] text-left transition-colors hover:border-[#8473A3]"
+        className="group block w-full max-w-[280px] cursor-pointer overflow-hidden rounded-[8px] border border-[#7D7694] bg-[#3E365B] text-left transition-colors hover:border-[#9B92B8]"
       >
         <img
           src={url}
           alt={media.filename}
           className="max-h-[220px] w-full object-cover transition-transform duration-150 group-hover:scale-[1.01]"
         />
-        <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-[11px] text-[#C2B8D3]">
+        <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-[11px] text-[#E2DCEB]">
           <span className="truncate font-medium">{media.filename}</span>
-          <span className="shrink-0 text-[10px] text-[#9A90A8]">{media.sizeLabel}</span>
+          <span className="shrink-0 text-[10px] text-[#D8D2E3]">{media.sizeLabel}</span>
         </div>
       </button>
     </div>
@@ -321,7 +321,7 @@ export function LocalFileMediaCard({
       )}
       <div
         data-testid={isShell ? 'ai-shell-file-card' : undefined}
-        className="flex h-[54px] w-full max-w-[310px] items-center justify-between rounded-[6px] border border-[#61527A] bg-[#524468] px-3.5 transition-all hover:bg-[#5C4D74]"
+        className="flex h-[54px] w-full max-w-[310px] items-center justify-between rounded-[6px] border border-[#7D7694] bg-[#6B6483] px-3.5 transition-all hover:bg-[#766F8E]"
       >
         <button
           type="button"
@@ -337,10 +337,10 @@ export function LocalFileMediaCard({
             <span className="truncate text-[13.5px] leading-[1.25] font-bold text-white">
               {media.filename}
             </span>
-            <span className="mt-0.5 flex items-center gap-1.5 text-[10.5px] font-normal text-[#9A90A8]">
+            <span className="mt-0.5 flex items-center gap-1.5 text-[10.5px] font-normal text-[#D8D2E3]">
               <span>{media.sizeLabel}</span>
               {media.kind === 'audio' && playingAudio && (
-                <span className="text-[#64D2E6]">▶</span>
+                <span className="text-[#45DDFD]">▶</span>
               )}
             </span>
           </span>
@@ -351,7 +351,7 @@ export function LocalFileMediaCard({
           aria-label={`${media.filename}をダウンロード`}
           onClick={triggerDownload}
           className={`flex shrink-0 items-center justify-center rounded p-1 text-[#EFEBF5] ${
-            isShell ? 'cursor-default opacity-80' : 'cursor-pointer hover:bg-[#61527A]'
+            isShell ? 'cursor-default opacity-80' : 'cursor-pointer hover:bg-[#7D7694]'
           }`}
         >
           <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
@@ -398,7 +398,7 @@ export function LocalVoicePlayer({ media }: LocalVoicePlayerProps) {
   const progress = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
 
   return (
-    <div className="mt-1.5 flex h-[50px] w-full max-w-[270px] items-center gap-3 rounded-[8px] border border-[#61527A] bg-[#524468] px-3">
+    <div className="mt-1.5 flex h-[50px] w-full max-w-[270px] items-center gap-3 rounded-[8px] border border-[#7D7694] bg-[#6B6483] px-3">
       {url && (
         <audio
           ref={audioRef}
@@ -424,7 +424,7 @@ export function LocalVoicePlayer({ media }: LocalVoicePlayerProps) {
         aria-label={playing ? 'ボイスメッセージを一時停止' : 'ボイスメッセージを再生'}
         onClick={togglePlay}
         disabled={!url}
-        className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#332844] text-[#EFEBF5] transition-colors hover:bg-[#473A5C] disabled:opacity-50"
+        className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#3E365B] text-[#EFEBF5] transition-colors hover:bg-[#51476A] disabled:opacity-50"
       >
         {playing ? (
           <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
@@ -438,13 +438,13 @@ export function LocalVoicePlayer({ media }: LocalVoicePlayerProps) {
         )}
       </button>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#332844]">
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#3E365B]">
           <div
             className="h-full rounded-full bg-[#EFEBF5] transition-[width] duration-100"
             style={{ width: `${progress}%` }}
           />
         </div>
-        <div className="flex items-center justify-between text-[10.5px] text-[#C2B8D3]">
+        <div className="flex items-center justify-between text-[10.5px] text-[#E2DCEB]">
           <span className="truncate">ボイスメッセージ</span>
           <span className="shrink-0 tabular-nums">
             {formatDuration(playing ? currentTime : duration)}

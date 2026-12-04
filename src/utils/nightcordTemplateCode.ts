@@ -6,17 +6,18 @@ export interface PaletteToken {
 }
 
 export const NIGHTCORD_PALETTE_TOKENS: PaletteToken[] = [
-  { hex: '#211A2C', role: 'Window Chrome / Modal Header' },
-  { hex: '#2E243D', role: 'Sidebar / Surface Panel' },
-  { hex: '#3F3352', role: 'Chat Stream Canvas' },
-  { hex: '#524468', role: 'File Card / Elevated Border' },
-  { hex: '#332844', role: 'Composer Input Field' },
-  { hex: '#64D2E6', role: 'Accent Cyan / Active Ring' },
-  { hex: '#F6CE71', role: 'Immersive Dot' },
-  { hex: '#EB7F97', role: 'Accent Pink / Playback Dot' },
+  { hex: '#3E365B', role: 'Window Chrome / Sidebar / Composer' },
+  { hex: '#51476A', role: 'Chat Stream Canvas / Active Channel' },
+  { hex: '#6B6483', role: 'File Attachment Card / Elevated Control' },
+  { hex: '#29203B', role: 'Upper Bar Divider / Input Well' },
+  { hex: '#2C2946', role: 'Lower Header Divider / Sidebar Rule' },
+  { hex: '#45DDFD', role: 'Dot 1 (Studio Cyan) / Primary Action' },
+  { hex: '#FFDD57', role: 'Dot 2 (Immersive Yellow)' },
+  { hex: '#FE55A8', role: 'Dot 3 (Playback Pink)' },
   { hex: '#55D8C1', role: 'Online Status Indicator' },
   { hex: '#EFEBF5', role: 'Primary Text' },
-  { hex: '#9A90A8', role: 'Muted Timestamp / Meta' },
+  { hex: '#D8D2E3', role: 'File Card Subtitle / Badge' },
+  { hex: '#A8A0B8', role: 'Muted Timestamp / Placeholder' },
 ];
 
 export function isTemplateSubpageLocation(loc: {
@@ -164,25 +165,25 @@ export function NightcordTemplate({
   };
 
   return (
-    <div className="flex h-dvh w-full flex-col overflow-hidden bg-[#3F3352] text-[#EFEBF5]">
-      <div className="flex h-[28px] shrink-0 items-center justify-end border-b border-[#191322] bg-[#211A2C] px-3.5">
+    <div className="flex h-dvh w-full flex-col overflow-hidden bg-[#51476A] text-[#EFEBF5]">
+      <div className="flex h-[28px] shrink-0 items-center justify-end border-b border-[#29203B] bg-[#3E365B] px-3.5">
         <div className="flex items-center gap-2">
-          <span className="h-[11px] w-[11px] rounded-full bg-[#64D2E6]" />
-          <span className="h-[11px] w-[11px] rounded-full bg-[#F6CE71]" />
-          <span className="h-[11px] w-[11px] rounded-full bg-[#EB7F97]" />
+          <span className="h-[11px] w-[11px] rounded-full bg-[#45DDFD]" />
+          <span className="h-[11px] w-[11px] rounded-full bg-[#FFDD57]" />
+          <span className="h-[11px] w-[11px] rounded-full bg-[#FE55A8]" />
         </div>
       </div>
 
       <div className="flex min-h-0 flex-1">
-        <aside className="flex w-[228px] shrink-0 flex-col border-r border-[#241B30] bg-[#2E243D]">
-          <div className="flex h-[54px] shrink-0 items-center justify-between border-b border-[#241B30] px-4 text-[13.5px] font-medium text-[#EAE6F1]">
+        <aside className="flex w-[228px] shrink-0 flex-col border-r border-[#2C2946] bg-[#3E365B]">
+          <div className="flex h-[52px] shrink-0 items-center justify-between border-b border-[#2C2946] px-4 text-[13.5px] font-medium text-[#EAE6F1]">
             <span className="truncate">{serverTitle}</span>
-            <span className="text-[11px] text-[#9B90AD]">▾</span>
+            <span className="text-[11px] text-[#B8B0C8]">▾</span>
           </div>
 
           <div className="flex-1 overflow-y-auto pt-3">
             <div className="px-2.5">
-              <div className="flex h-[34px] items-center gap-2.5 rounded-[6px] bg-[#3E3252] px-2.5 text-[13.5px] font-medium text-white">
+              <div className="flex h-[34px] items-center gap-2.5 rounded-[6px] bg-[#51476A] px-2.5 text-[13.5px] font-medium text-white">
                 <span className="inline-block h-4 w-4 rounded-full border-2 border-white" />
                 <span className="truncate">{channelTitle}</span>
               </div>
@@ -194,7 +195,7 @@ export function NightcordTemplate({
                   className="relative h-[25px] w-[25px] shrink-0 rounded-full"
                   style={{ backgroundColor: member.avatarBg }}
                 >
-                  <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#2E243D] bg-[#55D8C1]" />
+                  <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#3E365B] bg-[#55D8C1]" />
                 </span>
                 <span className="truncate text-[13px] font-medium text-[#ECE8F4]">{member.name}</span>
               </div>
@@ -203,7 +204,7 @@ export function NightcordTemplate({
             <button
               type="button"
               onClick={() => setVoiceOpen((prev) => !prev)}
-              className="mt-4 mb-1.5 flex w-full items-center gap-1.5 px-3.5 text-left text-[11px] font-medium text-[#9E95B0]"
+              className="mt-4 mb-1.5 flex w-full items-center gap-1.5 px-3.5 text-left text-[11px] font-medium text-[#B8B0C8]"
             >
               <span>{voiceOpen ? '>' : 'v'}</span>
               <span>ボイスチャット</span>
@@ -217,7 +218,7 @@ export function NightcordTemplate({
                       className="relative h-[25px] w-[25px] shrink-0 rounded-full"
                       style={{ backgroundColor: member.avatarBg }}
                     >
-                      <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#2E243D] bg-[#55D8C1]" />
+                      <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#3E365B] bg-[#55D8C1]" />
                     </span>
                     <span className="text-[13px] font-medium text-[#DCD7E5]">{member.name}</span>
                   </div>
@@ -227,7 +228,7 @@ export function NightcordTemplate({
             <button
               type="button"
               onClick={() => setOfflineOpen((prev) => !prev)}
-              className="mt-2 mb-1.5 flex w-full items-center gap-1.5 px-3.5 text-left text-[11px] font-medium text-[#9E95B0]"
+              className="mt-2 mb-1.5 flex w-full items-center gap-1.5 px-3.5 text-left text-[11px] font-medium text-[#B8B0C8]"
             >
               <span>{offlineOpen ? '>' : 'v'}</span>
               <span>オフライン</span>
@@ -240,14 +241,14 @@ export function NightcordTemplate({
                     className="h-[25px] w-[25px] shrink-0 rounded-full"
                     style={{ backgroundColor: member.avatarBg }}
                   />
-                  <span className="text-[13px] font-medium text-[#8B819F]">{member.name}</span>
+                  <span className="text-[13px] font-medium text-[#A8A0B8]">{member.name}</span>
                 </div>
               ))}
           </div>
         </aside>
 
-        <main className="flex min-w-0 flex-1 flex-col bg-[#3F3352]">
-          <header className="flex h-[52px] shrink-0 items-center gap-2.5 border-b border-[#2F2540] px-5">
+        <main className="flex min-w-0 flex-1 flex-col bg-[#51476A]">
+          <header className="flex h-[52px] shrink-0 items-center gap-2.5 border-b border-[#2C2946] px-5">
             <span className="inline-block h-4 w-4 rounded-full border-2 border-white" />
             <h1 className="text-[15px] font-bold text-[#EFEBF5]">{channelTitle}</h1>
           </header>
@@ -257,9 +258,9 @@ export function NightcordTemplate({
               <div key={msg.id}>
                 {msg.dividerBefore && (
                   <div className="my-2 flex items-center gap-3.5">
-                    <div className="h-px flex-1 bg-[#504266]" />
-                    <span className="text-[11px] font-medium text-[#9A90A8]">{msg.dividerBefore}</span>
-                    <div className="h-px flex-1 bg-[#504266]" />
+                    <div className="h-px flex-1 bg-[#6B6483]" />
+                    <span className="text-[11px] font-medium text-[#B8B0C8]">{msg.dividerBefore}</span>
+                    <div className="h-px flex-1 bg-[#6B6483]" />
                   </div>
                 )}
                 <div className="flex items-start gap-[13px]">
@@ -270,22 +271,22 @@ export function NightcordTemplate({
                   <div className="min-w-0 flex-1">
                     <div className="mb-0.5 flex items-baseline gap-2">
                       <span className="text-[13.5px] font-bold text-[#EFEBF5]">{msg.username}</span>
-                      <span className="text-[10.5px] text-[#9A90A8]">{msg.timestamp}</span>
+                      <span className="text-[10.5px] text-[#A8A0B8]">{msg.timestamp}</span>
                     </div>
                     {msg.attachments && (
                       <div className="mt-1.5 flex flex-col gap-2">
                         {msg.attachments.map((file) => (
                           <div
                             key={file.id}
-                            className="flex h-[54px] max-w-[310px] items-center justify-between rounded-[6px] border border-[#61527A] bg-[#524468] px-3.5"
+                            className="flex h-[54px] max-w-[310px] items-center justify-between rounded-[6px] border border-[#7D7694] bg-[#6B6483] px-3.5"
                           >
                             <div className="flex min-w-0 flex-col">
                               <span className="truncate text-[13.5px] font-bold text-white">
                                 {file.filename}
                               </span>
-                              <span className="text-[10.5px] text-[#9A90A8]">{file.sizeLabel}</span>
+                              <span className="text-[10.5px] text-[#D8D2E3]">{file.sizeLabel}</span>
                             </div>
-                            <span className="text-[11px] font-bold text-[#C2B8D3]">{file.fileType}</span>
+                            <span className="text-[11px] font-bold text-[#D8D2E3]">{file.fileType}</span>
                           </div>
                         ))}
                       </div>
@@ -298,13 +299,13 @@ export function NightcordTemplate({
           </div>
 
           <form onSubmit={handleSubmit} className="px-5 pb-4 pt-1">
-            <div className="flex h-[42px] items-center rounded-[6px] border border-[#453859] bg-[#332844] px-[15px]">
+            <div className="flex h-[42px] items-center rounded-[6px] border border-[#2C2946] bg-[#3E365B] px-[15px]">
               <input
                 type="text"
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
                 placeholder="メッセージを送信"
-                className="w-full bg-transparent text-[13px] text-[#EFEBF5] outline-none placeholder:text-[#857A99]"
+                className="w-full bg-transparent text-[13px] text-[#EFEBF5] outline-none placeholder:text-[#A8A0B8]"
               />
             </div>
           </form>
@@ -327,15 +328,15 @@ export const NIGHTCORD_HTML_TEMPLATE = `<!doctype html>
         margin: 0;
         padding: 0;
         height: 100%;
-        background: #3F3352;
+        background: #51476A;
         color: #EFEBF5;
         font-family: Inter, "Noto Sans JP", sans-serif;
       }
       .app { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
       .titlebar {
         height: 28px;
-        background: #211A2C;
-        border-bottom: 1px solid #191322;
+        background: #3E365B;
+        border-bottom: 1px solid #29203B;
         display: flex;
         align-items: center;
         justify-content: flex-end;
@@ -347,15 +348,15 @@ export const NIGHTCORD_HTML_TEMPLATE = `<!doctype html>
       .body { display: flex; flex: 1; min-height: 0; }
       .sidebar {
         width: 228px;
-        background: #2E243D;
-        border-right: 1px solid #241B30;
+        background: #3E365B;
+        border-right: 1px solid #2C2946;
         display: flex;
         flex-direction: column;
         flex-shrink: 0;
       }
       .server-head {
-        height: 54px;
-        border-bottom: 1px solid #241B30;
+        height: 52px;
+        border-bottom: 1px solid #2C2946;
         padding: 0 16px;
         display: flex;
         align-items: center;
@@ -367,7 +368,7 @@ export const NIGHTCORD_HTML_TEMPLATE = `<!doctype html>
         margin: 12px 10px 0;
         height: 34px;
         border-radius: 6px;
-        background: #3E3252;
+        background: #51476A;
         padding: 0 10px;
         display: flex;
         align-items: center;
@@ -380,7 +381,7 @@ export const NIGHTCORD_HTML_TEMPLATE = `<!doctype html>
         margin: 16px 0 6px;
         padding: 0 14px;
         font-size: 11px;
-        color: #9E95B0;
+        color: #B8B0C8;
       }
       .member {
         margin: 0 6px;
@@ -408,12 +409,12 @@ export const NIGHTCORD_HTML_TEMPLATE = `<!doctype html>
         height: 10px;
         border-radius: 50%;
         background: #55D8C1;
-        border: 2px solid #2E243D;
+        border: 2px solid #3E365B;
       }
-      .main { flex: 1; display: flex; flex-direction: column; min-width: 0; background: #3F3352; }
+      .main { flex: 1; display: flex; flex-direction: column; min-width: 0; background: #51476A; }
       .chat-head {
         height: 52px;
-        border-bottom: 1px solid #2F2540;
+        border-bottom: 1px solid #2C2946;
         padding: 0 20px;
         display: flex;
         align-items: center;
@@ -434,18 +435,18 @@ export const NIGHTCORD_HTML_TEMPLATE = `<!doctype html>
       .avatar-md { width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0; }
       .meta { display: flex; align-items: baseline; gap: 8px; margin-bottom: 2px; }
       .author { font-size: 13.5px; font-weight: 700; }
-      .time { font-size: 10.5px; color: #9A90A8; }
+      .time { font-size: 10.5px; color: #A8A0B8; }
       .text { font-size: 13.5px; line-height: 1.44; color: #E2DCEB; }
       .divider { display: flex; align-items: center; gap: 14px; margin: 4px 0; }
-      .divider-line { flex: 1; height: 1px; background: #504266; }
-      .divider-label { font-size: 11px; color: #9A90A8; }
+      .divider-line { flex: 1; height: 1px; background: #6B6483; }
+      .divider-label { font-size: 11px; color: #B8B0C8; }
       .file-card {
         margin-top: 6px;
         height: 54px;
         max-width: 310px;
         border-radius: 6px;
-        border: 1px solid #61527A;
-        background: #524468;
+        border: 1px solid #7D7694;
+        background: #6B6483;
         padding: 0 14px;
         display: flex;
         align-items: center;
@@ -455,8 +456,8 @@ export const NIGHTCORD_HTML_TEMPLATE = `<!doctype html>
       .input-box {
         height: 42px;
         border-radius: 6px;
-        border: 1px solid #453859;
-        background: #332844;
+        border: 1px solid #2C2946;
+        background: #3E365B;
         padding: 0 15px;
         display: flex;
         align-items: center;
@@ -475,9 +476,9 @@ export const NIGHTCORD_HTML_TEMPLATE = `<!doctype html>
   <body>
     <div class="app">
       <div class="titlebar">
-        <span class="dot" style="background:#64D2E6;"></span>
-        <span class="dot" style="background:#F6CE71;"></span>
-        <span class="dot" style="background:#EB7F97;"></span>
+        <span class="dot" style="background:#45DDFD;"></span>
+        <span class="dot" style="background:#FFDD57;"></span>
+        <span class="dot" style="background:#FE55A8;"></span>
       </div>
       <div class="body">
         <aside class="sidebar">
@@ -540,9 +541,9 @@ export const NIGHTCORD_HTML_TEMPLATE = `<!doctype html>
                 <div class="file-card">
                   <div>
                     <div style="font-size:13.5px;font-weight:700;">ラフA.jpg</div>
-                    <div style="font-size:10.5px;color:#9A90A8;">5MB JPG</div>
+                    <div style="font-size:10.5px;color:#D8D2E3;">5MB JPG</div>
                   </div>
-                  <span style="font-size:11px;font-weight:700;color:#C2B8D3;">JPG</span>
+                  <span style="font-size:11px;font-weight:700;color:#D8D2E3;">JPG</span>
                 </div>
               </div>
             </div>

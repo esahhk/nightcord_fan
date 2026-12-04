@@ -216,7 +216,7 @@ export function RoleComposerBar({
   return (
     <div
       ref={barContainerRef}
-      className="relative mb-2 flex flex-col gap-2 rounded-[8px] border border-[#4D3F66] bg-[#2E243D] p-2.5"
+      className="relative mb-2 flex flex-col gap-2 rounded-[8px] border border-[#6B6483]/80 bg-[#3E365B] p-2.5"
     >
       {menuTargetChar && (
         <>
@@ -228,7 +228,7 @@ export function RoleComposerBar({
           />
           <div
             style={{ left: `${charMenuLeft}px` }}
-            className="nc-modal-enter absolute bottom-[calc(100%-6px)] z-50 min-w-[124px] max-w-[calc(100vw-48px)] rounded-[8px] border border-[#524468] bg-[#211A2C] p-1 shadow-[0_10px_28px_rgba(0,0,0,0.55)]"
+            className="nc-modal-enter absolute bottom-[calc(100%-6px)] z-50 min-w-[124px] max-w-[calc(100vw-48px)] rounded-[8px] border border-[#6B6483] bg-[#29203B] p-1 shadow-[0_10px_28px_rgba(0,0,0,0.55)]"
           >
             <button
               type="button"
@@ -237,7 +237,7 @@ export function RoleComposerBar({
                 onMentionCharacter(menuTargetChar.name);
                 setCharMenuId(null);
               }}
-              className="w-full cursor-pointer truncate rounded-[6px] px-2.5 py-1.5 text-left text-[12px] font-medium text-[#EFEBF5] transition-colors hover:bg-[#473A5C]"
+              className="w-full cursor-pointer truncate rounded-[6px] px-2.5 py-1.5 text-left text-[12px] font-medium text-[#EFEBF5] transition-colors hover:bg-[#51476A]"
             >
               {t.mentionTargetBtn(menuTargetChar.name)}
             </button>
@@ -276,8 +276,8 @@ export function RoleComposerBar({
                   }}
                   className={`flex shrink-0 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-[6px] px-2 py-1 text-[12px] font-medium transition-colors ${
                     active
-                      ? 'bg-[#473A5C] text-white ring-1 ring-[#64D2E6]/60'
-                      : 'bg-[#362B47] text-[#C2B8D3] hover:bg-[#413455] hover:text-white'
+                      ? 'bg-[#51476A] text-white ring-1 ring-[#45DDFD]/80'
+                      : 'bg-[#322B4A] text-[#D2CCE0] hover:bg-[#51476A] hover:text-white'
                   }`}
                 >
                   <CharacterAvatar
@@ -297,7 +297,7 @@ export function RoleComposerBar({
             type="button"
             data-action="char-edit"
             onClick={openEdit}
-            className="cursor-pointer rounded-[6px] border border-[#524468] bg-[#362B47] px-2 py-1 text-[11.5px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#473A5C] hover:text-white"
+            className="cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2 py-1 text-[11.5px] font-medium text-[#EFEBF5] transition-colors hover:bg-[#6B6483] hover:text-white"
           >
             {t.editChar}
           </button>
@@ -305,7 +305,7 @@ export function RoleComposerBar({
             type="button"
             data-action="char-create"
             onClick={openCreate}
-            className="cursor-pointer rounded-[6px] border border-[#524468] bg-[#362B47] px-2 py-1 text-[11.5px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#473A5C] hover:text-white"
+            className="cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2 py-1 text-[11.5px] font-medium text-[#EFEBF5] transition-colors hover:bg-[#6B6483] hover:text-white"
           >
             {t.addChar}
           </button>
@@ -314,7 +314,7 @@ export function RoleComposerBar({
             data-action="send-image"
             aria-label={t.sendImage}
             onClick={onTriggerImageUpload}
-            className="cursor-pointer rounded-[6px] border border-[#524468] bg-[#362B47] px-2 py-1 text-[11.5px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#473A5C] hover:text-white"
+            className="cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2 py-1 text-[11.5px] font-medium text-[#EFEBF5] transition-colors hover:bg-[#6B6483] hover:text-white"
           >
             {t.sendImage}
           </button>
@@ -323,7 +323,7 @@ export function RoleComposerBar({
             data-action="send-mp4"
             aria-label={t.sendMp4}
             onClick={onTriggerVideoUpload}
-            className="cursor-pointer rounded-[6px] border border-[#524468] bg-[#362B47] px-2 py-1 text-[11.5px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#473A5C] hover:text-white"
+            className="cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2 py-1 text-[11.5px] font-medium text-[#EFEBF5] transition-colors hover:bg-[#6B6483] hover:text-white"
           >
             {t.sendMp4}
           </button>
@@ -332,7 +332,7 @@ export function RoleComposerBar({
             data-action="send-mp3"
             aria-label={t.sendMp3}
             onClick={onTriggerAudioUpload}
-            className="cursor-pointer rounded-[6px] border border-[#524468] bg-[#362B47] px-2 py-1 text-[11.5px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#473A5C] hover:text-white"
+            className="cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2 py-1 text-[11.5px] font-medium text-[#EFEBF5] transition-colors hover:bg-[#6B6483] hover:text-white"
           >
             {t.sendMp3}
           </button>
@@ -346,10 +346,10 @@ export function RoleComposerBar({
             }}
             className={`cursor-pointer rounded-[6px] border px-2 py-1 text-[11.5px] font-medium transition-colors ${
               isEarlierThanPrevious
-                ? 'border-[#EB7F97] bg-[#4B2538] text-[#FFD5DF]'
+                ? 'border-[#FE55A8] bg-[#4A203E] text-[#FFD8EC]'
                 : customTime.enabled
-                  ? 'border-[#64D2E6]/70 bg-[#473A5C] text-white'
-                  : 'border-[#524468] bg-[#362B47] text-[#DCD7E5] hover:bg-[#473A5C] hover:text-white'
+                  ? 'border-[#45DDFD]/80 bg-[#51476A] text-white'
+                  : 'border-[#6B6483] bg-[#51476A] text-[#EFEBF5] hover:bg-[#6B6483] hover:text-white'
             }`}
           >
             {customTime.enabled && parsedCustom
@@ -360,7 +360,7 @@ export function RoleComposerBar({
       </div>
 
       {timePanelOpen && (
-        <div className="flex flex-col gap-2 rounded-[6px] border border-[#453859] bg-[#261D33] px-2.5 py-2">
+        <div className="flex flex-col gap-2 rounded-[6px] border border-[#2C2946] bg-[#29203B] px-2.5 py-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label className="flex cursor-pointer items-center gap-1.5 text-[12px] font-medium text-[#EFEBF5]">
               <input
@@ -370,7 +370,7 @@ export function RoleComposerBar({
                 onChange={(e) =>
                   onChangeCustomTime({ ...customTime, enabled: e.target.checked })
                 }
-                className="accent-[#64D2E6]"
+                className="accent-[#45DDFD]"
               />
               <span>{t.timeCustomToggle}</span>
             </label>
@@ -381,7 +381,7 @@ export function RoleComposerBar({
                 aria-label={t.yearUnit}
                 value={customTime.year}
                 onChange={(e) => updateYearOrMonth(Number(e.target.value), customTime.month)}
-                className="cursor-pointer rounded-[6px] border border-[#4D3F66] bg-[#332844] px-2 py-1 text-[12px] text-[#EFEBF5] outline-none focus:border-[#64D2E6]"
+                className="cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-2 py-1 text-[12px] text-[#EFEBF5] outline-none focus:border-[#45DDFD]"
               >
                 {YEARS_LIST.map((y) => (
                   <option key={y} value={y}>
@@ -396,7 +396,7 @@ export function RoleComposerBar({
                 aria-label={t.monthUnit}
                 value={customTime.month}
                 onChange={(e) => updateYearOrMonth(customTime.year, Number(e.target.value))}
-                className="cursor-pointer rounded-[6px] border border-[#4D3F66] bg-[#332844] px-2 py-1 text-[12px] text-[#EFEBF5] outline-none focus:border-[#64D2E6]"
+                className="cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-2 py-1 text-[12px] text-[#EFEBF5] outline-none focus:border-[#45DDFD]"
               >
                 {MONTHS_LIST.map((m) => (
                   <option key={m} value={m}>
@@ -417,7 +417,7 @@ export function RoleComposerBar({
                     day: Number(e.target.value),
                   })
                 }
-                className="cursor-pointer rounded-[6px] border border-[#4D3F66] bg-[#332844] px-2 py-1 text-[12px] text-[#EFEBF5] outline-none focus:border-[#64D2E6]"
+                className="cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-2 py-1 text-[12px] text-[#EFEBF5] outline-none focus:border-[#45DDFD]"
               >
                 {daysList.map((d) => (
                   <option key={d} value={d}>
@@ -439,10 +439,10 @@ export function RoleComposerBar({
                     time: e.target.value,
                   })
                 }
-                className={`rounded-[6px] border bg-[#332844] px-2 py-1 text-[12px] text-[#EFEBF5] outline-none ${
+                className={`rounded-[6px] border bg-[#3E365B] px-2 py-1 text-[12px] text-[#EFEBF5] outline-none ${
                   isEarlierThanPrevious
-                    ? 'border-[#EB7F97] focus:border-[#EB7F97]'
-                    : 'border-[#4D3F66] focus:border-[#64D2E6]'
+                    ? 'border-[#FE55A8] focus:border-[#FE55A8]'
+                    : 'border-[#6B6483] focus:border-[#45DDFD]'
                 }`}
               />
 
@@ -450,7 +450,7 @@ export function RoleComposerBar({
                 type="button"
                 data-action="custom-time-sync"
                 onClick={onSyncCustomTimeNow}
-                className="cursor-pointer rounded-[6px] border border-[#4D3F66] bg-[#332844] px-2 py-1 text-[11px] text-[#C2B8D3] hover:bg-[#473A5C] hover:text-white"
+                className="cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2 py-1 text-[11px] text-[#E2DCEB] hover:bg-[#6B6483] hover:text-white"
               >
                 {t.timeResetNow}
               </button>
@@ -459,7 +459,7 @@ export function RoleComposerBar({
 
           <div
             className={`text-[11px] ${
-              isEarlierThanPrevious ? 'font-medium text-[#FF9EB3]' : 'text-[#9A90A8]'
+              isEarlierThanPrevious ? 'font-medium text-[#FF9BC9]' : 'text-[#C5BED4]'
             }`}
           >
             {isEarlierThanPrevious && minTimeLabel
@@ -472,7 +472,7 @@ export function RoleComposerBar({
       )}
 
       {editorMode !== 'closed' && (
-        <div className="flex flex-col gap-2.5 rounded-[6px] border border-[#453859] bg-[#261D33] p-2.5">
+        <div className="flex flex-col gap-2.5 rounded-[6px] border border-[#2C2946] bg-[#29203B] p-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <CharacterAvatar
               avatarType={draftAvatarType}
@@ -485,7 +485,7 @@ export function RoleComposerBar({
               onChange={(e) => setDraftName(e.target.value)}
               aria-label={t.charNamePlaceholder}
               placeholder={t.charNamePlaceholder}
-              className="min-w-0 flex-1 rounded-[6px] border border-[#453859] bg-[#332844] px-2.5 py-1.5 text-[13px] text-[#EFEBF5] outline-none focus:border-[#64D2E6]"
+              className="min-w-0 flex-1 rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-2.5 py-1.5 text-[13px] text-[#EFEBF5] outline-none focus:border-[#45DDFD]"
             />
             <input
               ref={avatarFileRef}
@@ -498,7 +498,7 @@ export function RoleComposerBar({
               type="button"
               data-action="char-avatar-upload"
               onClick={() => avatarFileRef.current?.click()}
-              className="cursor-pointer rounded-[6px] border border-[#524468] bg-[#362B47] px-2.5 py-1.5 text-[11.5px] text-[#DCD7E5] hover:bg-[#473A5C] hover:text-white"
+              className="cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2.5 py-1.5 text-[11.5px] text-[#EFEBF5] hover:bg-[#6B6483] hover:text-white"
             >
               {t.chooseImage}
             </button>
@@ -519,8 +519,8 @@ export function RoleComposerBar({
                     }}
                     className={`flex cursor-pointer items-center gap-1 rounded-[6px] px-1.5 py-1 text-[11px] transition-colors ${
                       selected
-                        ? 'bg-[#473A5C] text-white ring-1 ring-[#64D2E6]'
-                        : 'bg-[#332844] text-[#9A90A8] hover:text-white'
+                        ? 'bg-[#51476A] text-white ring-1 ring-[#45DDFD]'
+                        : 'bg-[#3E365B] text-[#C5BED4] hover:text-white'
                     }`}
                   >
                     <NightcordAvatar type={preset.type} size={18} />
@@ -535,7 +535,7 @@ export function RoleComposerBar({
                 type="button"
                 data-action="char-editor-cancel"
                 onClick={() => setEditorMode('closed')}
-                className="cursor-pointer rounded-[6px] px-2.5 py-1 text-[12px] text-[#9A90A8] hover:text-white"
+                className="cursor-pointer rounded-[6px] px-2.5 py-1 text-[12px] text-[#C5BED4] hover:text-white"
               >
                 {t.cancel}
               </button>
@@ -543,7 +543,7 @@ export function RoleComposerBar({
                 type="button"
                 data-action="char-editor-save"
                 onClick={handleSave}
-                className="cursor-pointer rounded-[6px] bg-[#5C4D74] px-3 py-1 text-[12px] font-bold text-white hover:bg-[#6D5C8A]"
+                className="cursor-pointer rounded-[6px] border border-[#7D7694] bg-[#51476A] px-3 py-1 text-[12px] font-bold text-white hover:bg-[#6B6483]"
               >
                 {editorMode === 'edit' ? t.save : t.add}
               </button>

@@ -119,13 +119,13 @@ export function AdminSubpage({ lang, onSelectLanguage }: AdminSubpageProps) {
   return (
     <div
       data-testid="admin-subpage"
-      className="flex h-dvh w-full flex-col overflow-hidden bg-[#3F3352] text-[#EFEBF5] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+      className="flex h-dvh w-full flex-col overflow-hidden bg-[#51476A] text-[#EFEBF5] shadow-[0_24px_60px_rgba(0,0,0,0.55)]"
     >
-      <div className="flex h-[28px] min-h-[28px] w-full shrink-0 select-none items-center justify-end border-b border-[#191322] bg-[#211A2C] px-3.5">
+      <div className="flex h-[28px] min-h-[28px] w-full shrink-0 select-none items-center justify-end border-b border-[#29203B] bg-[#3E365B] px-3.5">
         <div className="flex items-center gap-2">
-          <span className="h-[11px] w-[11px] rounded-full bg-[#64D2E6]" />
-          <span className="h-[11px] w-[11px] rounded-full bg-[#F6CE71]" />
-          <span className="h-[11px] w-[11px] rounded-full bg-[#EB7F97]" />
+          <span className="h-[11px] w-[11px] rounded-full bg-[#45DDFD]" />
+          <span className="h-[11px] w-[11px] rounded-full bg-[#FFDD57]" />
+          <span className="h-[11px] w-[11px] rounded-full bg-[#FE55A8]" />
         </div>
       </div>
 
@@ -138,39 +138,39 @@ export function AdminSubpage({ lang, onSelectLanguage }: AdminSubpageProps) {
         )}
 
         <aside
-          className={`fixed bottom-0 left-0 top-[28px] z-30 flex w-[228px] shrink-0 flex-col border-r border-[#241B30] bg-[#2E243D] transition-transform duration-200 md:static md:translate-x-0 ${
+          className={`fixed bottom-0 left-0 top-[28px] z-30 flex w-[228px] shrink-0 flex-col border-r border-[#2C2946] bg-[#3E365B] transition-transform duration-200 md:static md:translate-x-0 ${
             mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
-          <div className="flex h-[54px] shrink-0 items-center justify-between border-b border-[#241B30] px-4">
+          <div className="flex h-[52px] shrink-0 items-center justify-between border-b border-[#2C2946] px-4">
             <span className="truncate text-[13.5px] font-medium text-[#EAE6F1]">
               25時、ナイトコードで。
             </span>
-            <span className="font-mono text-[10px] font-semibold tracking-wider text-[#9A90A8]">
+            <span className="font-mono text-[10px] font-semibold tracking-wider text-[#B8B0C8]">
               ADMIN
             </span>
           </div>
 
           <div className="flex flex-1 flex-col overflow-y-auto pt-3">
-            <div className="mb-1.5 px-3.5 text-[11px] font-medium text-[#9E95B0]">
+            <div className="mb-1.5 px-3.5 text-[11px] font-medium text-[#B8B0C8]">
               {copy.sectionNav}
             </div>
             <div className="px-2.5">
-              <div className="flex h-[34px] items-center gap-2.5 rounded-[6px] bg-[#3E3252] px-2.5 text-[13.5px] font-medium text-white">
+              <div className="flex h-[34px] items-center gap-2.5 rounded-[6px] bg-[#51476A] px-2.5 text-[13.5px] font-medium text-white">
                 <WorkChannelIcon size={17} />
                 <span className="truncate">{copy.navOverview}</span>
               </div>
             </div>
 
-            <div className="mt-5 mb-1.5 px-3.5 text-[11px] font-medium text-[#9E95B0]">
+            <div className="mt-5 mb-1.5 px-3.5 text-[11px] font-medium text-[#B8B0C8]">
               {copy.sectionDataset}
             </div>
             <div className="mx-1.5 flex h-[36px] items-center justify-between px-3">
               <div className="flex min-w-0 items-center gap-2.5">
-                <span className="relative h-[22px] w-[22px] shrink-0 rounded-full bg-[#4C3E65]">
+                <span className="relative h-[22px] w-[22px] shrink-0 rounded-full bg-[#6B6483]">
                   <span
-                    className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#2E243D] ${
-                      status === 'error' ? 'bg-[#EB7F97]' : 'bg-[#55D8C1]'
+                    className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#3E365B] ${
+                      status === 'error' ? 'bg-[#FE55A8]' : 'bg-[#55D8C1]'
                     }`}
                   />
                 </span>
@@ -178,18 +178,18 @@ export function AdminSubpage({ lang, onSelectLanguage }: AdminSubpageProps) {
                   site_hits
                 </span>
               </div>
-              <span className="font-mono text-[10.5px] text-[#9A90A8]">AE</span>
+              <span className="font-mono text-[10.5px] text-[#B8B0C8]">AE</span>
             </div>
           </div>
 
-          <div className="border-t border-[#241B30] p-3">
-            <div className="grid grid-cols-3 gap-0.5 rounded-[7px] border border-[#3C3052] bg-[#1F172B] p-0.5">
+          <div className="border-t border-[#2C2946] p-3">
+            <div className="grid grid-cols-3 gap-0.5 rounded-[7px] border border-[#2C2946] bg-[#29203B] p-0.5">
               <button
                 type="button"
                 data-action="admin-lang-zh"
                 onClick={() => onSelectLanguage('zh')}
                 className={`cursor-pointer rounded-[5px] py-1 text-[11px] font-medium transition-colors ${
-                  lang === 'zh' ? 'bg-[#4C3E65] text-white' : 'text-[#9B90AD] hover:text-white'
+                  lang === 'zh' ? 'bg-[#6B6483] text-white' : 'text-[#B8B0C8] hover:text-white'
                 }`}
               >
                 中文
@@ -199,7 +199,7 @@ export function AdminSubpage({ lang, onSelectLanguage }: AdminSubpageProps) {
                 data-action="admin-lang-ja"
                 onClick={() => onSelectLanguage('ja')}
                 className={`cursor-pointer rounded-[5px] py-1 text-[11px] font-medium transition-colors ${
-                  lang === 'ja' ? 'bg-[#4C3E65] text-white' : 'text-[#9B90AD] hover:text-white'
+                  lang === 'ja' ? 'bg-[#6B6483] text-white' : 'text-[#B8B0C8] hover:text-white'
                 }`}
               >
                 日本語
@@ -209,7 +209,7 @@ export function AdminSubpage({ lang, onSelectLanguage }: AdminSubpageProps) {
                 data-action="admin-lang-en"
                 onClick={() => onSelectLanguage('en')}
                 className={`cursor-pointer rounded-[5px] py-1 text-[11px] font-medium transition-colors ${
-                  lang === 'en' ? 'bg-[#4C3E65] text-white' : 'text-[#9B90AD] hover:text-white'
+                  lang === 'en' ? 'bg-[#6B6483] text-white' : 'text-[#B8B0C8] hover:text-white'
                 }`}
               >
                 EN
@@ -218,14 +218,14 @@ export function AdminSubpage({ lang, onSelectLanguage }: AdminSubpageProps) {
           </div>
         </aside>
 
-        <main className="flex min-w-0 flex-1 flex-col bg-[#3F3352]">
-          <header className="flex h-[52px] shrink-0 items-center justify-between border-b border-[#2F2540] px-4 sm:px-5">
+        <main className="flex min-w-0 flex-1 flex-col bg-[#51476A]">
+          <header className="flex h-[52px] shrink-0 items-center justify-between border-b border-[#2C2946] px-4 sm:px-5">
             <div className="flex min-w-0 items-center gap-2.5">
               <button
                 type="button"
                 aria-label={copy.sidebarTitle}
                 onClick={() => setMobileSidebarOpen((prev) => !prev)}
-                className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[6px] text-[#CFC8DC] hover:bg-[#4A3C60] md:hidden"
+                className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[6px] text-[#DCD7E5] hover:bg-[#5E547A] md:hidden"
               >
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                   <path
@@ -247,7 +247,7 @@ export function AdminSubpage({ lang, onSelectLanguage }: AdminSubpageProps) {
               data-action="admin-refresh-count"
               onClick={() => void loadCount()}
               disabled={status === 'loading'}
-              className="shrink-0 cursor-pointer rounded-[6px] border border-[#524468] bg-[#2E243D] px-3 py-1.5 text-[12px] font-medium text-[#EFEBF5] transition-colors hover:border-[#64D2E6]/60 hover:bg-[#3A2D4D] disabled:cursor-not-allowed disabled:opacity-55"
+              className="shrink-0 cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-3 py-1.5 text-[12px] font-medium text-[#EFEBF5] transition-colors hover:border-[#45DDFD]/60 hover:bg-[#463D65] disabled:cursor-not-allowed disabled:opacity-55"
             >
               {copy.refreshBtn}
             </button>
@@ -257,10 +257,10 @@ export function AdminSubpage({ lang, onSelectLanguage }: AdminSubpageProps) {
             <div className="mx-auto flex w-full max-w-[820px] min-w-0 flex-col gap-5">
               <section
                 aria-label={copy.visitsLabel}
-                className="flex flex-wrap items-end justify-between gap-4 rounded-[8px] border border-[#524468] bg-[#2E243D]/90 px-5 py-4"
+                className="flex flex-wrap items-end justify-between gap-4 rounded-[8px] border border-[#6B6483] bg-[#3E365B] px-5 py-4"
               >
                 <div className="min-w-0">
-                  <div className="text-[12px] font-medium text-[#9A90A8]">{copy.visitsLabel}</div>
+                  <div className="text-[12px] font-medium text-[#B8B0C8]">{copy.visitsLabel}</div>
                   <div
                     data-testid="admin-visit-count"
                     className="mt-1.5 font-mono text-[32px] leading-none font-bold tracking-tight tabular-nums text-[#EFEBF5] sm:text-[38px]"
@@ -272,14 +272,14 @@ export function AdminSubpage({ lang, onSelectLanguage }: AdminSubpageProps) {
                         : '--'}
                   </div>
                 </div>
-                <div className="flex items-center gap-2 font-mono text-[11.5px] text-[#9A90A8]">
+                <div className="flex items-center gap-2 font-mono text-[11.5px] text-[#B8B0C8]">
                   <span
                     className={`h-2 w-2 rounded-full ${
                       status === 'ready'
                         ? 'bg-[#55D8C1]'
                         : status === 'loading'
-                          ? 'bg-[#F6CE71]'
-                          : 'bg-[#EB7F97]'
+                          ? 'bg-[#FFDD57]'
+                          : 'bg-[#FE55A8]'
                     }`}
                   />
                   <span>
@@ -297,7 +297,7 @@ export function AdminSubpage({ lang, onSelectLanguage }: AdminSubpageProps) {
               <section aria-label={copy.changelogTitle} className="flex flex-col gap-3">
                 <div className="flex items-center gap-3">
                   <h2 className="text-[13px] font-bold text-[#DCD7E5]">{copy.changelogTitle}</h2>
-                  <div className="h-px flex-1 bg-[#504266]" />
+                  <div className="h-px flex-1 bg-[#6B6483]" />
                 </div>
 
                 <div className="flex flex-col gap-3">
@@ -306,7 +306,7 @@ export function AdminSubpage({ lang, onSelectLanguage }: AdminSubpageProps) {
                     return (
                       <article
                         key={entry.version}
-                        className="rounded-[8px] border border-[#524468] bg-[#2E243D]/85 px-4 py-3.5 sm:px-5"
+                        className="rounded-[8px] border border-[#6B6483] bg-[#3E365B] px-4 py-3.5 sm:px-5"
                       >
                         <div className="flex flex-wrap items-baseline justify-between gap-2">
                           <div className="flex min-w-0 items-baseline gap-2.5">
@@ -320,12 +320,12 @@ export function AdminSubpage({ lang, onSelectLanguage }: AdminSubpageProps) {
                               {localized.title}
                             </h3>
                             {idx === 0 && (
-                              <span className="font-mono text-[10.5px] font-medium text-[#64D2E6]">
+                              <span className="font-mono text-[10.5px] font-medium text-[#45DDFD]">
                                 {copy.latestTag}
                               </span>
                             )}
                           </div>
-                          <time className="font-mono text-[11px] tabular-nums text-[#9A90A8]">
+                          <time className="font-mono text-[11px] tabular-nums text-[#B8B0C8]">
                             {entry.date}
                           </time>
                         </div>
@@ -334,7 +334,7 @@ export function AdminSubpage({ lang, onSelectLanguage }: AdminSubpageProps) {
                           {localized.items.map((item) => (
                             <li
                               key={item}
-                              className="flex items-start gap-2 text-[12.5px] leading-[1.55] text-[#D7D0E4]"
+                              className="flex items-start gap-2 text-[12.5px] leading-[1.55] text-[#E2DCEB]"
                             >
                               <span
                                 className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full"

@@ -129,27 +129,31 @@ export function PlaybackSetupModal({
       <form
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="nc-modal-enter flex max-h-[90dvh] w-full max-w-[440px] flex-col overflow-hidden rounded-[12px] border border-[#524468] bg-[#2E243D] text-[#EFEBF5] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        className="nc-modal-enter flex max-h-[90dvh] w-full max-w-[440px] flex-col overflow-hidden rounded-[12px] border border-[#6B6483] bg-[#3E365B] text-[#EFEBF5] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
       >
-        <div className="flex shrink-0 items-center justify-between border-b border-[#241C30] bg-[#211A2C] px-4 py-3">
+        <div className="flex shrink-0 items-center justify-between border-b border-[#29203B] bg-[#322B4A] px-4 py-3">
           <div className="flex items-center gap-2">
             <WorkChannelIcon size={17} />
             <h2 id="playback-modal-title" className="text-[13.5px] font-bold text-[#EFEBF5]">
               {t.playbackModalTitle}
             </h2>
           </div>
-          <span className="h-2.5 w-2.5 rounded-full bg-[#EB7F97]" aria-hidden="true" />
+          <div className="flex shrink-0 items-center gap-1.5" aria-hidden="true">
+            <span className="h-[9px] w-[9px] rounded-full bg-[#45DDFD]" />
+            <span className="h-[9px] w-[9px] rounded-full bg-[#FFDD57]" />
+            <span className="h-[9px] w-[9px] rounded-full bg-[#FE55A8]" />
+          </div>
         </div>
 
         <div className="nc-scroll flex flex-col gap-4 p-4">
           {!hasMessages && statusEvents.length === 0 ? (
-            <div className="rounded-[8px] border border-[#524468] bg-[#362B47] px-3.5 py-3 text-[12.5px] text-[#FFD5DF]">
+            <div className="rounded-[8px] border border-[#6B6483] bg-[#51476A] px-3.5 py-3 text-[12.5px] text-[#FFD5E8]">
               {t.playbackNoMessages}
             </div>
           ) : (
             <>
               <div className="flex flex-col gap-2">
-                <span className="text-[11.5px] font-bold text-[#9A90A8]">
+                <span className="text-[11.5px] font-bold text-[#C7BED8]">
                   {t.playbackPacingLabel}
                 </span>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -160,12 +164,12 @@ export function PlaybackSetupModal({
                     onClick={() => setPacingMode('timeline')}
                     className={`flex cursor-pointer flex-col items-start rounded-[8px] border p-2.5 text-left transition-colors ${
                       pacingMode === 'timeline'
-                        ? 'border-[#64D2E6] bg-[#473A5C] text-white'
-                        : 'border-[#524468] bg-[#362B47] text-[#DCD7E5] hover:bg-[#3F3352]'
+                        ? 'border-[#45DDFD] bg-[#51476A] text-white'
+                        : 'border-[#5E547A] bg-[#322B4A] text-[#DCD7E5] hover:bg-[#51476A]/70'
                     }`}
                   >
                     <span className="text-[12.5px] font-bold">{t.playbackTimelineTitle}</span>
-                    <span className="mt-1 text-[11px] leading-[1.4] text-[#B4A9C6]">
+                    <span className="mt-1 text-[11px] leading-[1.4] text-[#C7BED8]">
                       {t.playbackTimelineSub}
                     </span>
                   </button>
@@ -177,20 +181,20 @@ export function PlaybackSetupModal({
                     onClick={() => setPacingMode('even')}
                     className={`flex cursor-pointer flex-col items-start rounded-[8px] border p-2.5 text-left transition-colors ${
                       pacingMode === 'even'
-                        ? 'border-[#64D2E6] bg-[#473A5C] text-white'
-                        : 'border-[#524468] bg-[#362B47] text-[#DCD7E5] hover:bg-[#3F3352]'
+                        ? 'border-[#45DDFD] bg-[#51476A] text-white'
+                        : 'border-[#5E547A] bg-[#322B4A] text-[#DCD7E5] hover:bg-[#51476A]/70'
                     }`}
                   >
                     <span className="text-[12.5px] font-bold">{t.playbackEvenTitle}</span>
-                    <span className="mt-1 text-[11px] leading-[1.4] text-[#B4A9C6]">
+                    <span className="mt-1 text-[11px] leading-[1.4] text-[#C7BED8]">
                       {t.playbackEvenSub}
                     </span>
                   </button>
                 </div>
 
                 {pacingMode === 'timeline' && (
-                  <div className="mt-1 flex flex-col gap-2 rounded-[8px] border border-[#453859] bg-[#261D33] p-2.5">
-                    <span className="text-[11px] font-medium text-[#A499B8]">
+                  <div className="mt-1 flex flex-col gap-2 rounded-[8px] border border-[#5E547A] bg-[#29203B] p-2.5">
+                    <span className="text-[11px] font-medium text-[#C7BED8]">
                       {t.playbackTimelineModeLabel}
                     </span>
                     <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
@@ -201,12 +205,12 @@ export function PlaybackSetupModal({
                         onClick={() => setTimelineSubMode('exact')}
                         className={`flex cursor-pointer flex-col items-start rounded-[7px] border px-2.5 py-2 text-left transition-colors ${
                           timelineSubMode === 'exact'
-                            ? 'border-[#64D2E6] bg-[#3F3352] text-white'
-                            : 'border-[#453859] bg-[#2E243D] text-[#C8BFD8] hover:bg-[#372C48]'
+                            ? 'border-[#45DDFD] bg-[#51476A] text-white'
+                            : 'border-[#5E547A] bg-[#3E365B] text-[#D7D0E4] hover:bg-[#51476A]/70'
                         }`}
                       >
                         <span className="text-[12px] font-semibold">{t.playbackTimelineExact}</span>
-                        <span className="mt-0.5 text-[10.5px] leading-[1.35] text-[#A499B8]">
+                        <span className="mt-0.5 text-[10.5px] leading-[1.35] text-[#C7BED8]">
                           {t.playbackTimelineExactSub}
                         </span>
                       </button>
@@ -218,19 +222,19 @@ export function PlaybackSetupModal({
                         onClick={() => setTimelineSubMode('proportional')}
                         className={`flex cursor-pointer flex-col items-start rounded-[7px] border px-2.5 py-2 text-left transition-colors ${
                           timelineSubMode === 'proportional'
-                            ? 'border-[#64D2E6] bg-[#3F3352] text-white'
-                            : 'border-[#453859] bg-[#2E243D] text-[#C8BFD8] hover:bg-[#372C48]'
+                            ? 'border-[#45DDFD] bg-[#51476A] text-white'
+                            : 'border-[#5E547A] bg-[#3E365B] text-[#D7D0E4] hover:bg-[#51476A]/70'
                         }`}
                       >
                         <span className="text-[12px] font-semibold">{t.playbackTimelineProp}</span>
-                        <span className="mt-0.5 text-[10.5px] leading-[1.35] text-[#A499B8]">
+                        <span className="mt-0.5 text-[10.5px] leading-[1.35] text-[#C7BED8]">
                           {t.playbackTimelinePropSub}
                         </span>
                       </button>
                     </div>
 
                     {timelineSubMode === 'proportional' && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#392E4C] pt-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#51476A] pt-2">
                         <span className="text-[11.5px] text-[#DCD7E5]">
                           {t.playbackSpeedLabel(timelineScale)}
                         </span>
@@ -243,8 +247,8 @@ export function PlaybackSetupModal({
                               onClick={() => setTimelineScale(scale)}
                               className={`cursor-pointer rounded-[5px] px-2 py-0.5 text-[11px] font-medium transition-colors ${
                                 timelineScale === scale
-                                  ? 'bg-[#64D2E6] text-[#211A2C]'
-                                  : 'bg-[#362B47] text-[#C2B8D3] hover:bg-[#473A5C] hover:text-white'
+                                  ? 'bg-[#45DDFD] text-[#29203B]'
+                                  : 'bg-[#3E365B] text-[#D7D0E4] hover:bg-[#51476A] hover:text-white'
                               }`}
                             >
                               {scale}×
@@ -257,10 +261,10 @@ export function PlaybackSetupModal({
                 )}
 
                 {pacingMode === 'even' && (
-                  <div className="mt-1 flex flex-col gap-1.5 rounded-[8px] border border-[#453859] bg-[#261D33] px-3 py-2.5">
+                  <div className="mt-1 flex flex-col gap-1.5 rounded-[8px] border border-[#5E547A] bg-[#29203B] px-3 py-2.5">
                     <div className="flex items-center justify-between text-[12px] text-[#EFEBF5]">
                       <span>{t.playbackIntervalLabel(evenIntervalSec)}</span>
-                      <span className="text-[11px] text-[#9A90A8]">0.5s – 60s</span>
+                      <span className="text-[11px] text-[#C7BED8]">0.5s – 60s</span>
                     </div>
                     <input
                       type="range"
@@ -270,14 +274,14 @@ export function PlaybackSetupModal({
                       step={0.5}
                       value={evenIntervalSec}
                       onChange={(e) => setEvenIntervalSec(Number(e.target.value))}
-                      className="w-full cursor-pointer accent-[#64D2E6]"
+                      className="w-full cursor-pointer accent-[#45DDFD]"
                     />
                   </div>
                 )}
               </div>
 
               <div className="flex flex-col gap-2">
-                <span className="text-[11.5px] font-bold text-[#9A90A8]">
+                <span className="text-[11.5px] font-bold text-[#C7BED8]">
                   {t.playbackAnchorLabel}
                 </span>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -288,12 +292,12 @@ export function PlaybackSetupModal({
                     onClick={() => setAnchorToToday(true)}
                     className={`flex cursor-pointer flex-col items-start rounded-[8px] border p-2.5 text-left transition-colors ${
                       anchorToToday
-                        ? 'border-[#64D2E6] bg-[#473A5C] text-white'
-                        : 'border-[#524468] bg-[#362B47] text-[#DCD7E5] hover:bg-[#3F3352]'
+                        ? 'border-[#45DDFD] bg-[#51476A] text-white'
+                        : 'border-[#5E547A] bg-[#322B4A] text-[#DCD7E5] hover:bg-[#51476A]/70'
                     }`}
                   >
                     <span className="text-[12.5px] font-bold">{t.playbackAnchorTodayTitle}</span>
-                    <span className="mt-1 text-[11px] leading-[1.4] text-[#B4A9C6]">
+                    <span className="mt-1 text-[11px] leading-[1.4] text-[#C7BED8]">
                       {t.playbackAnchorTodaySub}
                     </span>
                   </button>
@@ -305,12 +309,12 @@ export function PlaybackSetupModal({
                     onClick={() => setAnchorToToday(false)}
                     className={`flex cursor-pointer flex-col items-start rounded-[8px] border p-2.5 text-left transition-colors ${
                       !anchorToToday
-                        ? 'border-[#64D2E6] bg-[#473A5C] text-white'
-                        : 'border-[#524468] bg-[#362B47] text-[#DCD7E5] hover:bg-[#3F3352]'
+                        ? 'border-[#45DDFD] bg-[#51476A] text-white'
+                        : 'border-[#5E547A] bg-[#322B4A] text-[#DCD7E5] hover:bg-[#51476A]/70'
                     }`}
                   >
                     <span className="text-[12.5px] font-bold">{t.playbackAnchorFlowTitle}</span>
-                    <span className="mt-1 text-[11px] leading-[1.4] text-[#B4A9C6]">
+                    <span className="mt-1 text-[11px] leading-[1.4] text-[#C7BED8]">
                       {t.playbackAnchorFlowSub}
                     </span>
                   </button>
@@ -318,7 +322,7 @@ export function PlaybackSetupModal({
               </div>
 
               <div className="flex flex-col gap-2">
-                <span className="text-[11.5px] font-bold text-[#9A90A8]">
+                <span className="text-[11.5px] font-bold text-[#C7BED8]">
                   {t.playbackStatusSyncLabel}
                 </span>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -329,12 +333,12 @@ export function PlaybackSetupModal({
                     onClick={() => setIncludeStatusEvents(true)}
                     className={`flex cursor-pointer flex-col items-start rounded-[8px] border p-2.5 text-left transition-colors ${
                       includeStatusEvents
-                        ? 'border-[#64D2E6] bg-[#473A5C] text-white'
-                        : 'border-[#524468] bg-[#362B47] text-[#DCD7E5] hover:bg-[#3F3352]'
+                        ? 'border-[#45DDFD] bg-[#51476A] text-white'
+                        : 'border-[#5E547A] bg-[#322B4A] text-[#DCD7E5] hover:bg-[#51476A]/70'
                     }`}
                   >
                     <span className="text-[12.5px] font-bold">{t.playbackStatusSyncOnTitle}</span>
-                    <span className="mt-1 text-[11px] leading-[1.4] text-[#B4A9C6]">
+                    <span className="mt-1 text-[11px] leading-[1.4] text-[#C7BED8]">
                       {t.playbackStatusSyncOnSub(statusEvents.length)}
                     </span>
                   </button>
@@ -346,25 +350,25 @@ export function PlaybackSetupModal({
                     onClick={() => setIncludeStatusEvents(false)}
                     className={`flex cursor-pointer flex-col items-start rounded-[8px] border p-2.5 text-left transition-colors ${
                       !includeStatusEvents
-                        ? 'border-[#64D2E6] bg-[#473A5C] text-white'
-                        : 'border-[#524468] bg-[#362B47] text-[#DCD7E5] hover:bg-[#3F3352]'
+                        ? 'border-[#45DDFD] bg-[#51476A] text-white'
+                        : 'border-[#5E547A] bg-[#322B4A] text-[#DCD7E5] hover:bg-[#51476A]/70'
                     }`}
                   >
                     <span className="text-[12.5px] font-bold">{t.playbackStatusSyncOffTitle}</span>
-                    <span className="mt-1 text-[11px] leading-[1.4] text-[#B4A9C6]">
+                    <span className="mt-1 text-[11px] leading-[1.4] text-[#C7BED8]">
                       {t.playbackStatusSyncOffSub}
                     </span>
                   </button>
                 </div>
 
                 {statusEvents.length > 0 && (
-                  <div className="rounded-[8px] border border-[#453859] bg-[#261D33] px-2.5 py-2">
+                  <div className="rounded-[8px] border border-[#5E547A] bg-[#29203B] px-2.5 py-2">
                     <div className="flex items-center justify-between gap-2">
                       <button
                         type="button"
                         data-action="playback-toggle-status-list"
                         onClick={() => setShowStatusList((prev) => !prev)}
-                        className="cursor-pointer text-[11px] font-medium text-[#64D2E6] hover:underline"
+                        className="cursor-pointer text-[11px] font-medium text-[#45DDFD] hover:underline"
                       >
                         {t.playbackStatusEventsManage(statusEvents.length)}
                       </button>
@@ -372,7 +376,7 @@ export function PlaybackSetupModal({
                         type="button"
                         data-action="playback-clear-status-events"
                         onClick={onClearStatusEvents}
-                        className="cursor-pointer text-[11px] text-[#EB7F97] hover:underline"
+                        className="cursor-pointer text-[11px] text-[#FE55A8] hover:underline"
                       >
                         {t.playbackClearStatusEventsBtn}
                       </button>
@@ -382,7 +386,7 @@ export function PlaybackSetupModal({
                         {statusEvents.map((ev) => (
                           <div
                             key={ev.id}
-                            className="flex items-center justify-between gap-2 rounded-[5px] bg-[#2E243D] px-2 py-1 text-[11px] text-[#DCD7E5]"
+                            className="flex items-center justify-between gap-2 rounded-[5px] bg-[#3E365B] px-2 py-1 text-[11px] text-[#DCD7E5]"
                           >
                             <span className="truncate">
                               {formatDateTimeBadge(ev.sentAt)} ·{' '}
@@ -392,11 +396,19 @@ export function PlaybackSetupModal({
                             <button
                               type="button"
                               data-action={`playback-delete-status-event-${ev.id}`}
-                              aria-label={t.cancel}
+                              aria-label={t.deleteMessageBtn}
                               onClick={() => onDeleteStatusEvent(ev.id)}
-                              className="shrink-0 cursor-pointer px-1 text-[#9A90A8] hover:text-[#FF9EB3]"
+                              className="flex shrink-0 cursor-pointer items-center justify-center rounded p-1 text-[#C7BED8] hover:text-[#FE55A8]"
                             >
-                              ×
+                              <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                <path
+                                  d="M2.5 4.2H13.5M6.2 2.2H9.8M5.5 4.2L6 13H10L10.5 4.2"
+                                  stroke="currentColor"
+                                  strokeWidth="1.4"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                />
+                              </svg>
                             </button>
                           </div>
                         ))}
@@ -410,7 +422,7 @@ export function PlaybackSetupModal({
                 <div className="flex flex-col gap-1.5">
                   <label
                     htmlFor="playback-start-select"
-                    className="text-[11.5px] font-bold text-[#9A90A8]"
+                    className="text-[11.5px] font-bold text-[#C7BED8]"
                   >
                     {t.playbackStartLabel}
                   </label>
@@ -419,7 +431,7 @@ export function PlaybackSetupModal({
                     data-action="playback-start-select"
                     value={startIndex}
                     onChange={(e) => setStartIndex(Number(e.target.value))}
-                    className="w-full cursor-pointer rounded-[6px] border border-[#453859] bg-[#332844] px-3 py-2 text-[12.5px] text-[#EFEBF5] outline-none focus:border-[#64D2E6]"
+                    className="w-full cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#29203B] px-3 py-2 text-[12.5px] text-[#EFEBF5] outline-none focus:border-[#45DDFD]"
                   >
                     <option value={0}>{t.playbackStartEmpty}</option>
                     {formattedMessages.slice(1).map((msg, offset) => {
@@ -439,17 +451,17 @@ export function PlaybackSetupModal({
                 </div>
               )}
 
-              <p className="text-[11px] leading-[1.5] text-[#9A90A8]">{t.playbackCapNote}</p>
+              <p className="text-[11px] leading-[1.5] text-[#C7BED8]">{t.playbackCapNote}</p>
             </>
           )}
         </div>
 
-        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-[#241C30] bg-[#261D33] px-4 py-3">
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-[#2C2946] bg-[#322B4A] px-4 py-3">
           <button
             type="button"
             data-action="playback-cancel"
             onClick={onCancel}
-            className="cursor-pointer rounded-[6px] px-3.5 py-1.5 text-[12.5px] font-medium text-[#9A90A8] transition-colors hover:text-white"
+            className="cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-3.5 py-1.5 text-[12.5px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#51476A] hover:text-white"
           >
             {t.cancel}
           </button>
@@ -459,8 +471,8 @@ export function PlaybackSetupModal({
             disabled={!canStart}
             className={`rounded-[6px] px-4 py-1.5 text-[12.5px] font-bold transition-colors ${
               canStart
-                ? 'cursor-pointer bg-[#EB7F97] text-[#211A2C] hover:brightness-110'
-                : 'cursor-not-allowed bg-[#453859] text-[#857A99]'
+                ? 'cursor-pointer bg-[#FE55A8] text-[#29203B] hover:brightness-110'
+                : 'cursor-not-allowed bg-[#51476A] text-[#9A90AC]'
             }`}
           >
             {t.playbackStartBtn}
