@@ -195,6 +195,8 @@ export interface UiText {
   aiReadyBadge: string;
   aiUnconfiguredBadge: string;
   aiCharModalTitle: (name: string) => string;
+  aiProviderPresetLabel: string;
+  aiProviderPresetCustom: string;
   aiProtocolLabel: string;
   aiProtocolOpenai: string;
   aiProtocolDeepseek: string;
@@ -385,6 +387,22 @@ export interface UiText {
   aiUsagePurposeRegenerate: string;
   aiUsagePurposeTimeAnalysis: string;
   aiUsagePurposeTest: string;
+  errorDetailsBtn: string;
+  errorModalTitle: string;
+  errorScreenshotHint: string;
+  errorSummaryHeading: string;
+  errorWhatHappenedHeading: string;
+  errorContextHeading: string;
+  errorRecentActionsHeading: string;
+  errorSuggestionsHeading: string;
+  errorTechnicalHeading: string;
+  errorDeviceHeading: string;
+  errorCopyReportBtn: string;
+  errorCopiedReportToast: string;
+  errorCodeLabel: string;
+  errorTimeLabel: string;
+  errorCategoryLabel: string;
+  errorCharNameRequired: string;
 }
 
 const JA_TEXT: UiText = {
@@ -400,25 +418,25 @@ const JA_TEXT: UiText = {
   step1Title: 'ガイドと操作UIの言語を選択',
   step1Desc: 'ガイドと編集ボタンの表示言語を選んでください。',
   step1Note:
-    '起動時は閲覧専用の「没入モード」です。キャラ名や没入モード画面のテキストは日本語のまま維持されます。',
+    '初期表示は閲覧専用の没入モードです。キャラ名・画面テキストは日本語のままです。',
   step2Title: '会話切替・AIモード・UIテンプレート',
   step2Desc:
-    '左上の「25時、ナイトコードで。▾」から会話の切替／作成、AIチャットモードへの移動、UIテンプレート表示、ローカルJSONの書き出し／読み込み、キャッシュ初期化、このガイドの再表示ができます。',
+    '左上の「25時、ナイトコードで。▾」から会話の切替・作成、AIチャットモード、UIテンプレート、JSONバックアップ、キャッシュ消去、このガイドの再表示ができます。',
   step3Title: 'ロール切替モード（青い点）',
   step3Desc:
-    '右上の青い点（1番目）で発言キャラやカスタムアイコンの設定、画像（カード／原図）・MP4・MP3送信、太字「Aa」、送信時刻指定ができます。アイコン長押しで @メンション、メッセージ長押しで削除、左メンバー長押しで状態切替や「状態切替に時間を設定」が可能です。',
+    '右上の青い点（1番目）でキャラ切替・追加、画像（カード／原図）・MP4・MP3送信、太字「Aa」、送信時刻指定ができます。アイコン長押しで @メンション、メッセージ長押しで削除、左メンバー長押しで状態切替・時刻予約ができます。',
   step3Label: 'ロール切替・送信可能',
   step4Title: '没入モード（黄色い点）',
   step4Desc:
-    '右上の黄色い点（2番目）を押すと編集欄がすべて隠れ、閲覧専用画面に戻ります。',
+    '右上の黄色い点（2番目）で編集欄を隠して閲覧専用画面に戻ります。',
   step4Label: '没入モード・送信不可',
   step5Title: '自動再生モード（赤い点）',
   step5Desc:
-    '右上の赤い点（3番目）でメッセージや予約したメンバー状態切替を順番に再生します。流速再生（実時間／等比例）または固定間隔（0.5秒〜60秒）、日時基準（今日固定／日時進行）、開始位置を設定できます。',
+    '右上の赤い点（3番目）でメッセージと予約済みの状態切替を順番に再生します。流速（実時間／等比例）または固定間隔（0.5〜60秒）、日時基準（今日固定／進行）、開始位置を選択できます。',
   step5Label: '自動再生モード',
   step6Title: 'AI チャットモード',
   step6Desc:
-    'メニューの「AIチャットモード」では通常画面のままメンバーと直接会話できます。Web検索、深い思考、通話状態連動、5段階ペースのAI時刻、返信言語切替、使用量モニター、黄色い点の自動フリートーク、通常会話へのコピーが使えます。',
+    'メニューの「AIチャットモード」で通常画面のまま会話できます。Web検索、深い思考、通話状態連動、AI時刻、返信言語、使用量モニター、自動フリートーク、通常会話へのコピーに対応。',
   step6Label: 'AIチャットモード',
   skip: 'スキップ',
   back: '戻る',
@@ -560,7 +578,7 @@ const JA_TEXT: UiText = {
   templatePageBtn: 'UI テンプレート',
   templatePageTitle: 'Nightcord 本体 UI オープンソーステンプレート',
   templatePageSubtitle:
-    '現在の「25時、ナイトコードで。」本体 UI（タイトルバー・サイドバー・チャット画面・ファイルカード）を純粋な再利用テンプレートとして切り出しました。',
+    '「25時、ナイトコードで。」本体 UI（タイトルバー・サイドバー・チャット・ファイルカード）を再利用できるテンプレートとしてまとめています。',
   templateBackBtn: '本体に戻る',
   templatePreviewTitle: '本体 UI ライブプレビュー',
   templatePreviewDesktop: 'PC 表示',
@@ -570,20 +588,20 @@ const JA_TEXT: UiText = {
   templateCopyCodeBtn: 'コードをコピー',
   templateCopiedBtn: 'コピーしました',
   templateDownloadBtn: 'ファイルをダウンロード',
-  templateArchitectureTitle: 'コア構成と拡張ポイント',
+  templateArchitectureTitle: 'UI 構成',
   templateArchitectureDesc:
-    '本体 UI は ウィンドウ上部バー（3色ドット）＋ サイドバー（サーバー切替・作業チャンネル・ボイスチャット／オフライン）＋ チャット領域（日付区切り・アバター・ファイルカード・入力欄）で構成されています。編集機能や自動再生が不要な場合は、以下の TSX または単一 HTML をそのままプロジェクトに組み込めます。',
+    '上部バー（3色ドット）＋ サイドバー（サーバー切替・作業チャンネル・ボイス／オフライン）＋ チャット領域（日付区切り・アバター・ファイルカード・入力欄）の 4 部構成です。下の TSX または単一 HTML をそのまま組み込めます。',
   templateLicenseNote:
-    'CC BY-NC-SA 4.0（オリジナルコード部分）／ キャラクターおよび Nightcord の著作権は SEGA に帰属します。',
+    'CC BY-NC-SA 4.0（コード部分）／ キャラクターおよび Nightcord の著作権は SEGA に帰属します。',
   templateCopiedColor: (hex) => `カラーコード ${hex} をコピーしました`,
   templateSkillEntryTitle: 'Nightcord UI スタイル Skill (SKILL.md)',
   templateSkillEntryDesc:
-    '配色・寸法・SVGアイコン・各種パネルや避けるべき書き方をまとめた Markdown ガイドです。AI コーディングツールへそのまま渡して使えます。',
+    '配色・寸法・SVGアイコン・パネル仕様をまとめた Markdown です。そのまま AI コーディングツールへ渡せます。',
   templateSkillJumpBtn: 'SKILL.md を見る',
   templateSkillDownloadBtn: 'SKILL.md を保存',
   templateSkillTab: 'Style Skill (SKILL.md)',
   statusAddTimeToggle: '状態切替に時間を設定',
-  statusAddTimeHint: '画面には表示せず、自動再生時にチャットと同期して切り替えます。',
+  statusAddTimeHint: '自動再生時にこの時刻へ合わせて状態を切り替えます。',
   statusTimeInvalid: '正しい時刻（HH:MM）を入力してください',
   statusTimeSyncBtn: '最新時刻',
   statusScheduledListLabel: (count) => `予約済みの切替（${count}件）`,
@@ -608,17 +626,19 @@ const JA_TEXT: UiText = {
   aiReadyBadge: '利用可',
   aiUnconfiguredBadge: '未設定',
   aiCharModalTitle: (name) => `${name} の設定`,
+  aiProviderPresetLabel: '公式プリセット（初心者向け）',
+  aiProviderPresetCustom: 'カスタム URL',
   aiProtocolLabel: '接続方式',
   aiProtocolOpenai: 'OpenAI 互換（汎用）',
   aiProtocolDeepseek: 'DeepSeek 公式 (api.deepseek.com)',
   aiProtocolGemini: 'Google Gemini API',
   aiProtocolAnthropic: 'Anthropic Claude API',
   aiBaseUrlLabel: '接続先 URL',
-  aiBaseUrlHint: 'ブラウザから直接接続します。公式または互換アドレスを入力してください。',
+  aiBaseUrlHint: 'ブラウザから直接接続します。公式または CORS 対応アドレスを入力してください。',
   aiResetDefaultUrl: '初期値に戻す',
   aiApiKeyLabel: 'API Key',
   aiApiKeyPlaceholder: 'sk-... または各サービスのキー',
-  aiLocalOnlyNote: 'キーはこのブラウザ内だけに保存され、外部サーバーへは送信されません。',
+  aiLocalOnlyNote: 'このブラウザ内のみに保存。',
   aiUsingGlobalKeyBadge: '共通キーを使用中',
   aiModelLabel: 'モデル',
   aiFetchModelsBtn: '一覧を取得',
@@ -675,22 +695,22 @@ const JA_TEXT: UiText = {
   aiToastRequestFailed: (name, reason) => `${name} の返信に失敗しました（${reason}）`,
   aiGuideTitle: 'AI チャットガイド',
   aiGuideBadges: ['1 / 5', '2 / 5', '3 / 5', '4 / 5', '5 / 5'],
-  aiGuideStep1Title: '画面そのまま・設定とメニュー',
+  aiGuideStep1Title: '画面とメニュー',
   aiGuideStep1Desc:
-    '見た目は通常画面のまま、下の入力欄からそのまま送信できます（Aa 太字・@メンション対応）。右上の青い点で全体設定、左上の「25時、ナイトコードで。▾」から AI 設定・使用量・通常会話コピー・このガイドにアクセスできます。',
+    '通常画面のまま下の入力欄から会話できます（Aa 太字・@メンション対応）。右上の青い点で AI 設定、左上の「25時、ナイトコードで。▾」から設定・使用量・通常会話コピー・このガイドを開けます。',
   aiGuideStep1Note: '',
-  aiGuideStep2Title: 'API 接続とメンバー個別設定',
+  aiGuideStep2Title: 'API 接続とメンバー設定',
   aiGuideStep2Desc:
-    '共通キーでの一括利用はもちろん、左側メンバーの長押し（右クリック）で OpenAI 互換・DeepSeek・Gemini・Claude の個別接続、モデル取得、温度、Nightcord 初期設定プロンプトを設定できます。',
+    '共通キーのほか、左メンバー長押し（右クリック）で OpenAI 互換・DeepSeek・Gemini・Claude の個別接続、モデル取得、温度、Nightcord 初期設定を設定できます。',
   aiGuideStep3Title: '状態連動・時刻ペース・返信設定',
   aiGuideStep3Desc:
-    '通話中・オンライン・ミュート・オフラインは AI へ共有されます。時刻推論＋5段階頻度で自然な時刻を裏側の時刻欄へ直接記録。返信長さ（詳細の上限文字数指定）、Web 検索、深い思考、返信言語の個別切替にも対応しています。',
-  aiGuideStep4Title: 'ファイル送信・黄色い点の自動会話',
+    '通話・オンライン・ミュート・オフラインは AI へ共有されます。AI 時刻推算＋5段階ペースはメッセージ時刻に直接記録。返信長さ、Web 検索、深い思考、返信言語にも対応。',
+  aiGuideStep4Title: 'ファイル送信と黄色い点の自動会話',
   aiGuideStep4Desc:
-    '会話の流れに応じて AI が @メンションやファイルカードを送ることがあります。右上の黄色い点からは「テンポよく連続会話」と5秒〜30分おきの「陪伴（おとも）モード」（状態ランダム切替可）を始められ、再クリックで停止できます。',
-  aiGuideStep5Title: '使用量・長押し操作・通常画面へコピー',
+    '文脈に応じて @メンションやファイルカードも送信します。右上の黄色い点から「連続会話」と5秒〜30分の「陪伴（おとも）モード」（状態ランダム切替可）を開始・停止できます。',
+  aiGuideStep5Title: '使用量・メッセージ編集・コピー',
   aiGuideStep5Desc:
-    '「25時▾」の「API 使用量モニター」でリクエスト数や実トークンを確認できます。メッセージ長押しで編集・やり直し・削除が可能で、「通常会話へコピー」でメインページへ複製できます。このガイドはいつでも「25時、ナイトコードで。▾」→「AI ガイド」から見直せます。',
+    '「25時▾」の「API 使用量モニター」で応答トークンを確認できます。メッセージ長押しで編集・やり直し・削除が可能で、「通常会話へコピー」でメインページに複製できます。',
   aiGuideOpenConfigBtn: 'AI 設定を開く',
   editMessageBtn: '編集',
   regenerateMessageBtn: 'やり直す',
@@ -775,7 +795,7 @@ const JA_TEXT: UiText = {
   aiOutputLangJa: '日本語',
   aiUsageBtn: 'API 使用量モニター',
   aiUsageModalTitle: 'API 使用量モニター',
-  aiUsageModalSub: 'API の応答に含まれる実トークン数だけを集計しています（確認のための追加通信はありません）。',
+  aiUsageModalSub: 'API 応答に含まれる実トークン数のみ集計。',
   aiUsageSessionTitle: '今のセッション',
   aiUsageHistoryTitle: 'これまでの累計',
   aiUsageResetSessionBtn: '今のセッションをリセット',
@@ -792,7 +812,7 @@ const JA_TEXT: UiText = {
   aiUsageExtraLabel: 'その他',
   aiUsageUnknown: '未知',
   aiUsagePartialUnknownNote: (unknownCount) => `内 ${unknownCount} 件は未返却`,
-  aiUsageCostNotice: '表示されるのは API が返した実際のトークン数のみ（料金計算とは別）です。返却されない項目は「未知」と表示します。',
+  aiUsageCostNotice: 'API 応答の生トークン数のみ集計（請求額とは別）。未返却は「未知」表示。',
   aiUsageBreakdownTitle: '通信履歴',
   aiUsageFilterSession: '今のセッション',
   aiUsageFilterHistory: 'すべて',
@@ -806,6 +826,23 @@ const JA_TEXT: UiText = {
   aiUsagePurposeRegenerate: 'やり直し',
   aiUsagePurposeTimeAnalysis: '時刻推算',
   aiUsagePurposeTest: '接続テスト',
+  errorDetailsBtn: '詳細を見る',
+  errorModalTitle: 'エラー診断',
+  errorScreenshotHint:
+    '共有・切り分け時はこの画面をそのままスクリーンショットしてください（キーやトークンはマスク済み）。',
+  errorSummaryHeading: '原因と解析',
+  errorWhatHappenedHeading: '発生状況',
+  errorContextHeading: 'コンテキスト・状態スナップショット',
+  errorRecentActionsHeading: '操作タイムライン',
+  errorSuggestionsHeading: '対処手順',
+  errorTechnicalHeading: '生の技術詳細・ヘッダー',
+  errorDeviceHeading: '端末・画面・ネットワーク・ストレージ',
+  errorCopyReportBtn: '診断テキストをコピー',
+  errorCopiedReportToast: '診断情報をコピーしました',
+  errorCodeLabel: 'コード',
+  errorTimeLabel: '発生時刻',
+  errorCategoryLabel: '分類',
+  errorCharNameRequired: 'キャラクター名が空です',
 };
 
 const ZH_TEXT: UiText = {
@@ -814,25 +851,25 @@ const ZH_TEXT: UiText = {
   step1Title: '选择引导与操作界面语言',
   step1Desc: '选择后续引导与菜单按钮的显示语言。',
   step1Note:
-    '默认以「沉浸模式（仅浏览）」启动，角色名和沉浸模式界面保持原版日文。',
+    '默认以只读沉浸模式启动，角色名和聊天画面保持日文。',
   step2Title: '对话管理、AI 模式与 UI 模板',
   step2Desc:
-    '点左上角「25時、ナイトコードで。▾」可切换或新建对话、进入「AI 对话模式」、查看开源 UI 模板、导出/导入本地备份文件（含 AI 记录与媒体）、清空缓存，或随时重看本引导。',
+    '点左上角「25時、ナイトコードで。▾」可切换或新建对话、进入「AI 对话模式」、打开开源 UI 模板、导入导出备份（含 AI 数据与媒体）、清空缓存或重看引导。',
   step3Title: '角色切换模式（蓝色圆点）',
   step3Desc:
-    '点右上角第 1 个蓝点即可发送消息：可切换或自定义角色头像、发图片（文件名卡片或原图）/MP4/MP3、开启「Aa」加粗、指定日期时间。长按头像可 @对方，长按消息可删除，长按左侧成员可切状态或勾选「为状态切换添加时间」。',
+    '点右上角蓝点发消息：切角色/改头像、发图片（卡片或原图）/MP4/MP3、开关「Aa」加粗、指定日期时间。长按头像 @，长按消息删除，长按左侧成员改状态并设定切换时间。',
   step3Label: '角色切换・可发消息',
   step4Title: '沉浸模式（黄色圆点）',
   step4Desc:
-    '点右上角第 2 个黄点隐藏所有编辑栏并锁定输入，回到纯净的浏览画面。',
+    '点右上角黄点隐藏编辑栏并锁定输入，回到浏览画面。',
   step4Label: '沉浸模式・禁止发送',
   step5Title: '消息自动播放（红色圆点）',
   step5Desc:
-    '点右上角第 3 个红点按设定逐条回放消息及左侧成员定时上下线：可选按发送时间流速（实时间／等比例）或固定间隔（0.5 秒 – 60 秒）、锚定今日或随时间跨天推进，以及任意起始消息位置。',
+    '点右上角红点回放消息和成员定时上下线：支持时间流速（实时间／等比例）或固定间隔（0.5–60 秒）、锚定今日或跨天推进，及自选起始消息。',
   step5Label: '自动播放模式',
   step6Title: 'AI 对话模式',
   step6Desc:
-    '从左上角菜单进入「AI 对话模式」，可在原版界面直接发消息互动。内置联网搜索、深度思考、语音/静音状态感知、5 档节奏的 AI 时间、回复语言切换、API 用量监测、小黄点自动群聊与复制到主页面。',
+    '从左上角进入「AI 对话模式」直接在原版界面聊天，支持联网搜索、深度思考、语音状态同步、5 档 AI 时间、回复语言、用量统计、黄点群聊与复制到主页面。',
   step6Label: 'AI 对话模式',
   skip: '跳过',
   back: '上一步',
@@ -974,30 +1011,30 @@ const ZH_TEXT: UiText = {
   templatePageBtn: '开源 UI 模板',
   templatePageTitle: 'Nightcord 本体 UI 开源模板',
   templatePageSubtitle:
-    '将当前 Nightcord（25時、ナイトコードで。）本体界面（顶部三点栏、左侧成员栏、聊天消息流、文件卡片与底部输入框）抽离为纯净、可直接复用的开源前端模板。',
+    '抽离「25時、ナイトコードで。」本体界面（窗口栏、侧边栏、消息流、文件卡片与底部输入框）为独立前端模板。',
   templateBackBtn: '返回主应用',
-  templatePreviewTitle: 'Nightcord 本体 UI 实时预览',
+  templatePreviewTitle: '本体 UI 实时预览',
   templatePreviewDesktop: '桌面视图',
   templatePreviewMobile: '移动端宽度',
-  templatePaletteTitle: 'Nightcord 配色规范（点击色值复制）',
-  templateCodeTitle: '开箱即用模板源码',
+  templatePaletteTitle: '配色色值（点击复制）',
+  templateCodeTitle: '模板源码',
   templateCopyCodeBtn: '复制代码',
   templateCopiedBtn: '已复制',
   templateDownloadBtn: '下载模板文件',
-  templateArchitectureTitle: 'UI 结构与开源复用说明',
+  templateArchitectureTitle: '界面结构',
   templateArchitectureDesc:
-    '本体 UI 由「顶部窗口栏（#3E365B / 分界线 #29203B）」「左侧频道与语音成员栏（#3E365B / 选中 #51476A）」「中间消息流与文件卡片（#51476A / 卡片 #6B6483）」以及「底部输入框（#3E365B）」四部分组成。若只需干净的 Nightcord 聊天界面壳子，可直接复制或下载下方 React + Tailwind TSX 组件或单文件纯 HTML 模板。',
+    '由顶部窗口栏（#3E365B / 分界线 #29203B）、左侧频道与成员栏（#3E365B / 选中 #51476A）、消息流与文件卡片（#51476A / #6B6483）及底部输入框（#3E365B）组成。下方可直接复制或下载 TSX 组件与单文件 HTML。',
   templateLicenseNote:
-    '原创代码与 UI 模板采用 CC BY-NC-SA 4.0 协议开源；角色与 Nightcord 原作版权归 SEGA 所有。',
+    '代码与 UI 模板采用 CC BY-NC-SA 4.0；角色与 Nightcord 版权归 SEGA 所有。',
   templateCopiedColor: (hex) => `已复制色值 ${hex}`,
   templateSkillEntryTitle: 'Nightcord 风格指南 Skill（SKILL.md）',
   templateSkillEntryDesc:
-    '整理了整套配色、窗口比例、SVG 图标画法、弹窗/卡片组件写法和常见避坑项，可直接下载或复制给 AI 编程工具按 Nightcord 风格写页面。',
+    '包含整套配色、窗口比例、SVG 图标画法及组件写法的 Markdown 文件，可直接投喂给 AI 编程工具或参考复用。',
   templateSkillJumpBtn: '查看 / 复制 SKILL.md',
   templateSkillDownloadBtn: '下载 SKILL.md',
   templateSkillTab: 'Style Skill (SKILL.md)',
   statusAddTimeToggle: '为状态切换添加时间',
-  statusAddTimeHint: '不会直接显示在界面中，自动播放时按该时间与右侧消息同步切换。',
+  statusAddTimeHint: '自动播放时按设定时间与消息同步切状态。',
   statusTimeInvalid: '请输入有效时间（HH:MM）',
   statusTimeSyncBtn: '同步时间',
   statusScheduledListLabel: (count) => `已添加的定时切换（${count}）`,
@@ -1022,17 +1059,19 @@ const ZH_TEXT: UiText = {
   aiReadyBadge: '已就绪',
   aiUnconfiguredBadge: '未填 Key',
   aiCharModalTitle: (name) => `${name} 的设定`,
+  aiProviderPresetLabel: '常见官方预设',
+  aiProviderPresetCustom: '自定义地址',
   aiProtocolLabel: '接口协议',
   aiProtocolOpenai: 'OpenAI 兼容（通用）',
   aiProtocolDeepseek: 'DeepSeek 官方 (api.deepseek.com)',
   aiProtocolGemini: 'Google Gemini API',
   aiProtocolAnthropic: 'Anthropic Claude API',
   aiBaseUrlLabel: '接口地址',
-  aiBaseUrlHint: '浏览器直接请求，填官方地址或支持跨域的兼容地址即可。',
+  aiBaseUrlHint: '浏览器直连请求，填写官方或支持跨域的兼容地址。',
   aiResetDefaultUrl: '恢复默认',
   aiApiKeyLabel: 'API Key',
   aiApiKeyPlaceholder: '填入你的 API Key',
-  aiLocalOnlyNote: '仅保存在你的浏览器本地，不会上传到任何服务器。',
+  aiLocalOnlyNote: '仅存于当前浏览器本地。',
   aiUsingGlobalKeyBadge: '正使用全局 Key',
   aiModelLabel: '模型',
   aiFetchModelsBtn: '获取列表',
@@ -1089,22 +1128,22 @@ const ZH_TEXT: UiText = {
   aiToastRequestFailed: (name, reason) => `${name} 回复失败（${reason}）`,
   aiGuideTitle: 'AI 新手引导',
   aiGuideBadges: ['1 / 5', '2 / 5', '3 / 5', '4 / 5', '5 / 5'],
-  aiGuideStep1Title: '界面操作与下拉菜单',
+  aiGuideStep1Title: '界面与菜单',
   aiGuideStep1Desc:
-    '聊天窗口保持原版样式，在底部直接打字即可对话（支持 Aa 加粗与 @ 提醒）。点右上角蓝点可打开 AI 全局设置；左上角「25時、ナイトコードで。▾」收拢了 AI 全局设置、用量监测、会话复制到主页面和这个新手引导。',
+    '保持原版聊天界面，底部可直接发消息（支持 Aa 加粗与 @）。右上角蓝点打开 AI 设置，左上角「25時、ナイトコードで。▾」包含 AI 设置、用量监测、复制到主页和本引导。',
   aiGuideStep1Note: '',
-  aiGuideStep2Title: '接口连接与角色单独配置',
+  aiGuideStep2Title: '接口连接与角色配置',
   aiGuideStep2Desc:
-    '可在全局设置共用一套 Key，也可长按（右键）左侧成员头像为每位角色单独配置 OpenAI 兼容、DeepSeek、Gemini 或 Claude 接口、拉取模型、随机度和性格设定（可一键填入 Nightcord 预设）。',
-  aiGuideStep3Title: '状态感知、聊天时间与回复设置',
+    '支持全局共享 Key，也可长按（右键）左侧成员头像为每位角色单独配置 OpenAI 兼容、DeepSeek、Gemini 或 Claude 接口、拉取模型列表与预设人设。',
+  aiGuideStep3Title: '状态感知、时间节奏与回复',
   aiGuideStep3Desc:
-    '成员在语音通话、静音、纯打字或离线都会同步给 AI。开启 AI 推算时间后可选择 5 档聊天频率，时间只写入消息时间戳不会混入正文；此外还能开关联网搜索、深度思考、回复篇幅（含详细模式字数上限）和独立回复语言。',
-  aiGuideStep4Title: '自然互动与小黄点自由聊天',
+    '语音通话、静音、在线、离线状态同步给 AI。开启 AI 推算时间后可设 5 档频率，时间写入消息时间戳不混入正文；另支持联网搜索、深度思考、篇幅上限与回复语言。',
+  aiGuideStep4Title: '文件卡片与黄点自由互动',
   aiGuideStep4Desc:
-    '成员会根据上下文决定是否 @ 别人或发送文件卡片。点右上角小黄点可开启群聊互动：支持标准连聊，或 5 秒～30 分钟不定时发言的「陪伴模式」（可选随机上下线/进出语音），再点一次小黄点即停止。',
+    '成员会视对话情况 @ 别人或发文件卡片。右上角黄点支持标准连聊，或 5 秒～30 分钟不定时发言的「陪伴模式」（可随机切上下线/语音），再点黄点即可停止。',
   aiGuideStep5Title: '用量监测、消息操作与复制到主页',
   aiGuideStep5Desc:
-    '在「25時▾」打开「API 用量监测」可查看本次和历史实际消耗的 Token（接口未提供时标注未知）。长按任意消息可编辑、重新生成或删除，也能导出 .txt 或复制到主页面新建会话。想重温说明时，随时点左上角「25時、ナイトコードで。▾」里的「AI 新手引导」。',
+    '在「25時▾」打开「API 用量监测」可看每次和累计 Token。长按消息可编辑、重新生成或删除，也能导出 .txt 或复制到主页面。',
   aiGuideOpenConfigBtn: '去配置 AI 设置',
   editMessageBtn: '编辑',
   regenerateMessageBtn: '重新生成',
@@ -1189,7 +1228,7 @@ const ZH_TEXT: UiText = {
   aiOutputLangJa: '日本語',
   aiUsageBtn: 'API 用量监测',
   aiUsageModalTitle: 'API 用量监测',
-  aiUsageModalSub: '直接记录每次接口返回里的实际用量，不会为了统计而多发请求。',
+  aiUsageModalSub: '仅统计接口返回的实际用量字段。',
   aiUsageSessionTitle: '本次会话',
   aiUsageHistoryTitle: '历史累计',
   aiUsageResetSessionBtn: '重置本次统计',
@@ -1206,7 +1245,7 @@ const ZH_TEXT: UiText = {
   aiUsageExtraLabel: '其他',
   aiUsageUnknown: '未知',
   aiUsagePartialUnknownNote: (unknownCount) => `另有 ${unknownCount} 次未返回`,
-  aiUsageCostNotice: '这里统计的是接口实际返回的 Token 数，与计费账单不同；如果接口没返回某项数据会显示“未知”，不会估算。',
+  aiUsageCostNotice: '仅显示接口返回的原始 Token 数，与账单计费无关；未返回项记为「未知」。',
   aiUsageBreakdownTitle: '请求明细',
   aiUsageFilterSession: '本次会话',
   aiUsageFilterHistory: '全部历史',
@@ -1220,6 +1259,23 @@ const ZH_TEXT: UiText = {
   aiUsagePurposeRegenerate: '重新生成',
   aiUsagePurposeTimeAnalysis: '时间推算',
   aiUsagePurposeTest: '测试连接',
+  errorDetailsBtn: '查看详情',
+  errorModalTitle: '报错诊断面板',
+  errorScreenshotHint:
+    '排查遇到问题时，可截取本页发给开发者（API Key 和令牌已自动脱敏）。',
+  errorSummaryHeading: '原因分析',
+  errorWhatHappenedHeading: '发生过程',
+  errorContextHeading: '请求参数与应用快照',
+  errorRecentActionsHeading: '近期操作时间线',
+  errorSuggestionsHeading: '排查步骤',
+  errorTechnicalHeading: '原始报错与响应头/体',
+  errorDeviceHeading: '设备、视口、网络与本地存储',
+  errorCopyReportBtn: '复制诊断文本',
+  errorCopiedReportToast: '已复制报错诊断信息',
+  errorCodeLabel: '错误码',
+  errorTimeLabel: '发生时间',
+  errorCategoryLabel: '类型',
+  errorCharNameRequired: '角色名称不能为空',
 };
 
 const EN_TEXT: UiText = {
@@ -1436,17 +1492,19 @@ const EN_TEXT: UiText = {
   aiReadyBadge: 'Ready',
   aiUnconfiguredBadge: 'No Key',
   aiCharModalTitle: (name) => `${name} · Settings`,
+  aiProviderPresetLabel: 'Official Provider Preset',
+  aiProviderPresetCustom: 'Custom URL',
   aiProtocolLabel: 'Protocol',
   aiProtocolOpenai: 'OpenAI Compatible',
   aiProtocolDeepseek: 'DeepSeek Official (api.deepseek.com)',
   aiProtocolGemini: 'Google Gemini API',
   aiProtocolAnthropic: 'Anthropic Claude API',
   aiBaseUrlLabel: 'Base URL',
-  aiBaseUrlHint: 'Sent straight from your browser. Use an official or CORS-friendly endpoint.',
+  aiBaseUrlHint: 'Called directly from the browser; use an official or CORS-enabled endpoint.',
   aiResetDefaultUrl: 'Default',
   aiApiKeyLabel: 'API Key',
   aiApiKeyPlaceholder: 'Paste your API Key',
-  aiLocalOnlyNote: 'Saved only in this browser. Never uploaded to any server.',
+  aiLocalOnlyNote: 'Saved in this browser only.',
   aiUsingGlobalKeyBadge: 'Using shared key',
   aiModelLabel: 'Model',
   aiFetchModelsBtn: 'Fetch List',
@@ -1603,7 +1661,7 @@ const EN_TEXT: UiText = {
   aiOutputLangJa: '日本語',
   aiUsageBtn: 'API Usage Monitor',
   aiUsageModalTitle: 'API Usage Monitor',
-  aiUsageModalSub: 'Counts actual tokens reported by provider responses without making extra requests.',
+  aiUsageModalSub: 'Logs token counts returned by API responses.',
   aiUsageSessionTitle: 'This Session',
   aiUsageHistoryTitle: 'All-Time Saved',
   aiUsageResetSessionBtn: 'Reset Session',
@@ -1620,7 +1678,7 @@ const EN_TEXT: UiText = {
   aiUsageExtraLabel: 'Other',
   aiUsageUnknown: 'Unknown',
   aiUsagePartialUnknownNote: (unknownCount) => `+${unknownCount} without data`,
-  aiUsageCostNotice: 'Shows raw token counts from API responses only (separate from billing). Omitted fields stay labeled "Unknown".',
+  aiUsageCostNotice: 'Raw API token counts only (separate from billing); omitted fields show "Unknown".',
   aiUsageBreakdownTitle: 'Request Log',
   aiUsageFilterSession: 'Session',
   aiUsageFilterHistory: 'All History',
@@ -1634,6 +1692,23 @@ const EN_TEXT: UiText = {
   aiUsagePurposeRegenerate: 'Regenerate',
   aiUsagePurposeTimeAnalysis: 'Time Check',
   aiUsagePurposeTest: 'Test',
+  errorDetailsBtn: 'Details',
+  errorModalTitle: 'Error Diagnostics',
+  errorScreenshotHint:
+    'Screenshot this view when sharing an issue with the developer (API keys and tokens are masked).',
+  errorSummaryHeading: 'Cause & Analysis',
+  errorWhatHappenedHeading: 'Incident',
+  errorContextHeading: 'Request & App Snapshot',
+  errorRecentActionsHeading: 'Action Timeline',
+  errorSuggestionsHeading: 'Checks & Fixes',
+  errorTechnicalHeading: 'Raw Payload, Headers & Stack',
+  errorDeviceHeading: 'Device, Viewport, Network & Storage',
+  errorCopyReportBtn: 'Copy Diagnostics',
+  errorCopiedReportToast: 'Copied diagnostic report',
+  errorCodeLabel: 'Code',
+  errorTimeLabel: 'Occurred At',
+  errorCategoryLabel: 'Category',
+  errorCharNameRequired: 'Character name cannot be empty',
 };
 
 export function getUiText(lang: UiLanguage): UiText {

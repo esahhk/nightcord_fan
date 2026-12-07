@@ -7,6 +7,7 @@ import type {
   ChatAttachment,
   ChatMessage,
   CustomMessageTime,
+  ErrorDiagnosticReport,
   MessageDateTime,
   UiLanguage,
 } from '../types/nightcord';
@@ -59,9 +60,11 @@ interface ChatAreaProps {
   animatedFromIndex?: number | null;
   aiMode?: boolean;
   aiGeneratingName?: string | null;
+  recentActions?: string[];
   onEditMessage?: (messageId: string, nextText: string) => void;
   onRegenerateMessage?: (messageId: string) => void;
   onStopAi?: () => void;
+  onInspectErrorReport?: (report: ErrorDiagnosticReport) => void;
 }
 
 export function ChatArea({
@@ -98,9 +101,11 @@ export function ChatArea({
   animatedFromIndex = null,
   aiMode = false,
   aiGeneratingName = null,
+  recentActions = [],
   onEditMessage,
   onRegenerateMessage,
   onStopAi,
+  onInspectErrorReport,
 }: ChatAreaProps) {
   const t = getUiText(lang);
   const canCompose = mode === 'studio' || aiMode;
@@ -570,7 +575,7 @@ export function ChatArea({
                     ) : (
                       msg.text && (
                         <div
-                          className={`break-words text-[13.5px] leading-[1.44] ${
+                          className={`break-words [overflow-wrap:anywhere] text-[13.5px] leading-[1.44] ${
                             msg.isBold ? 'font-bold text-white' : 'font-normal text-[#EFEBF5]'
                           } ${
                             msg.fileMedia || msg.imageMedia || msg.attachments?.length ? 'mt-2' : ''
@@ -681,6 +686,7 @@ export function ChatArea({
             lang={lang}
             characters={characters}
             activeCharacter={activeCharacter}
+            recentActions={recentActions}
             onSelectCharacter={onSelectCharacter}
             onSaveCharacter={onSaveCharacter}
             onMentionCharacter={handleMentionPick}
@@ -691,6 +697,7 @@ export function ChatArea({
             lastMessageDateTime={lastMessageDateTime}
             onChangeCustomTime={onChangeCustomTime}
             onSyncCustomTimeNow={onSyncCustomTimeNow}
+            onInspectErrorReport={onInspectErrorReport}
           />
         )}
 

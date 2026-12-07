@@ -485,9 +485,9 @@ export const NIGHTCORD_HTML_TEMPLATE = `<!doctype html>
           <div class="server-head"><span>25時、ナイトコードで。</span><span>▾</span></div>
           <div class="channel-item">
             <svg width="18" height="18" viewBox="0 0 100 100">
-              <path fill-rule="evenodd" d="M 50 7 A 43 43 0 1 0 50 93 A 43 43 0 1 0 50 7 Z M 58.8 17.5 A 32.5 32.5 0 1 1 58.8 82.5 A 32.5 32.5 0 1 1 58.8 17.5 Z" fill="#FFFFFF"/>
-              <circle cx="48.3" cy="50" r="5.6" fill="#FFFFFF"/>
-              <circle cx="69.3" cy="50" r="5.6" fill="#FFFFFF"/>
+              <path fill-rule="evenodd" d="M 50 7 A 43 43 0 1 0 50 93 A 43 43 0 1 0 50 7 Z M 59.3 11.8 A 32.5 38.2 0 1 1 59.3 88.2 A 32.5 38.2 0 1 1 59.3 11.8 Z" fill="#FFFFFF"/>
+              <circle cx="48.8" cy="50" r="5.4" fill="#FFFFFF"/>
+              <circle cx="69.8" cy="50" r="5.4" fill="#FFFFFF"/>
             </svg>
             <span>作業</span>
           </div>
@@ -501,9 +501,9 @@ export const NIGHTCORD_HTML_TEMPLATE = `<!doctype html>
         <main class="main">
           <header class="chat-head">
             <svg width="20" height="20" viewBox="0 0 100 100">
-              <path fill-rule="evenodd" d="M 50 7 A 43 43 0 1 0 50 93 A 43 43 0 1 0 50 7 Z M 58.8 17.5 A 32.5 32.5 0 1 1 58.8 82.5 A 32.5 32.5 0 1 1 58.8 17.5 Z" fill="#FFFFFF"/>
-              <circle cx="48.3" cy="50" r="5.6" fill="#FFFFFF"/>
-              <circle cx="69.3" cy="50" r="5.6" fill="#FFFFFF"/>
+              <path fill-rule="evenodd" d="M 50 7 A 43 43 0 1 0 50 93 A 43 43 0 1 0 50 7 Z M 59.3 11.8 A 32.5 38.2 0 1 1 59.3 88.2 A 32.5 38.2 0 1 1 59.3 11.8 Z" fill="#FFFFFF"/>
+              <circle cx="48.8" cy="50" r="5.4" fill="#FFFFFF"/>
+              <circle cx="69.8" cy="50" r="5.4" fill="#FFFFFF"/>
             </svg>
             <span>作業</span>
           </header>

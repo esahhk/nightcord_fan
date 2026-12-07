@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { UiLanguage } from '../types/nightcord';
+import type { ErrorDiagnosticReport, UiLanguage } from '../types/nightcord';
 import { NIGHTCORD_CHANGELOG, parseAnalyticsCountResponse } from '../utils/analyticsCount';
+import {
+  analyzeAdminCountError,
+  createErrorDiagnosticReport,
+} from '../utils/errorDiagnostics';
+import { getUiText } from '../utils/i18n';
+import { ErrorDiagnosticsModal } from './ErrorDiagnosticsModal';
 import { WorkChannelIcon } from './NightcordArt';
 
 interface AdminSubpageProps {
@@ -66,49 +72,131 @@ const ADMIN_COPY: Record<UiLanguage, AdminLocaleCopy> = {
 
 export function AdminSubpage({ lang, onSelectLanguage }: AdminSubpageProps) {
   const copy = ADMIN_COPY[lang];
+  const t = getUiText(lang);
   const [visitCount, setVisitCount] = useState<number | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [errorCode, setErrorCode] = useState('');
+  const [errorSummary, setErrorSummary] = useState('');
+  const [errorReport, setErrorReport] = useState<ErrorDiagnosticReport | null>(null);
+  const [errorModalOpen, setErrorModalOpen] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
-  const loadCount = useCallback(async (signal?: AbortSignal) => {
-    setStatus('loading');
-    setErrorCode('');
-    try {
-      const response = await fetch('/api/count', {
-        method: 'GET',
-        cache: 'no-store',
-        headers: {
-          Accept: 'application/json',
-        },
-        signal,
-      });
-      const contentType = response.headers.get('content-type') ?? '';
-      if (!contentType.toLowerCase().includes('application/json')) {
-        throw new Error(response.ok ? 'NON_JSON' : `HTTP_${response.status}`);
+  const loadCount = useCallback(
+    async (signal?: AbortSignal) => {
+      setStatus('loading');
+      setErrorCode('');
+      setErrorSummary('');
+      setErrorReport(null);
+      let httpStatus: number | undefined;
+      let statusText = '';
+      let contentType = '';
+      let apiDetail = '';
+      let latencyMs = 0;
+      const responseHeaders: Record<string, string> = {};
+      const startedAt = Date.now();
+      try {
+        const response = await fetch('/api/count', {
+          method: 'GET',
+          cache: 'no-store',
+          headers: {
+            Accept: 'application/json',
+          },
+          signal,
+        });
+        latencyMs = Math.max(1, Date.now() - startedAt);
+        httpStatus = response.status;
+        statusText = response.statusText || '';
+        contentType = response.headers.get('content-type') ?? '';
+        for (const h of ['cf-ray', 'server', 'date', 'cache-control', 'content-type']) {
+          const v = response.headers.get(h);
+          if (v && v.trim()) {
+            responseHeaders[h] = v.trim();
+          }
+        }
+        if (!contentType.toLowerCase().includes('application/json')) {
+          throw new Error(response.ok ? 'NON_JSON' : `HTTP_${response.status}`);
+        }
+        const payload: unknown = await response.json();
+        if (!response.ok) {
+          const obj = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : null;
+          const apiError =
+            obj && typeof obj.error === 'string' && obj.error ? obj.error : `HTTP_${response.status}`;
+          if (obj && typeof obj.detail === 'string') {
+            apiDetail = obj.detail;
+          }
+          throw new Error(apiError);
+        }
+        const parsed = parseAnalyticsCountResponse(payload);
+        if (parsed === null) {
+          throw new Error('INVALID_COUNT');
+        }
+        setVisitCount(parsed);
+        setStatus('ready');
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
+        }
+        if (!latencyMs) {
+          latencyMs = Math.max(1, Date.now() - startedAt);
+        }
+        const rawMsg = err instanceof Error && err.message ? err.message : 'ERROR';
+        const analysis = analyzeAdminCountError({
+          code: rawMsg,
+          httpStatus,
+          apiDetail,
+          contentType,
+          rawMessage: err instanceof Error ? `${err.name}: ${err.message}` : String(err),
+          lang,
+        });
+        setErrorCode(analysis.code);
+        setErrorSummary(analysis.summary);
+        const headerBlock = Object.keys(responseHeaders).length
+          ? `[Response Headers]\n${Object.entries(responseHeaders)
+              .map(([k, v]) => `${k}: ${v}`)
+              .join('\n')}`
+          : '';
+        setErrorReport(
+          createErrorDiagnosticReport({
+            category: analysis.category,
+            title: `${copy.channelTitle} (/api/count)`,
+            summary: analysis.summary,
+            detail: analysis.detail,
+            technicalMessage: [
+              rawMsg,
+              apiDetail ? `Detail: ${apiDetail}` : '',
+              headerBlock,
+            ]
+              .filter(Boolean)
+              .join('\n\n'),
+            whatHappened:
+              lang === 'zh'
+                ? '在 /admin 请求 GET /api/count 查询 Cloudflare Analytics Engine 访问统计失败。'
+                : lang === 'ja'
+                  ? '/admin で GET /api/count からアクセス統計を取得中に失敗しました。'
+                  : 'GET /api/count on /admin failed querying Cloudflare Analytics Engine.',
+            uiLanguage: lang,
+            code: analysis.code,
+            httpStatus: analysis.httpStatus,
+            contextItems: [
+              { label: 'Method', value: 'GET', group: 'request' },
+              { label: 'Endpoint', value: '/api/count', group: 'request' },
+              { label: 'Dataset', value: 'ANALYTICS -> site_hits', group: 'request' },
+              ...(httpStatus ? [{ label: 'HTTP Status', value: String(httpStatus), group: 'request' as const }] : []),
+              ...(statusText ? [{ label: 'StatusText', value: statusText, group: 'request' as const }] : []),
+              ...(contentType ? [{ label: 'Content-Type', value: contentType, group: 'request' as const }] : []),
+              { label: 'Latency', value: `${latencyMs}ms`, group: 'request' },
+              ...(responseHeaders['cf-ray'] ? [{ label: 'CF-Ray', value: responseHeaders['cf-ray'], group: 'request' as const }] : []),
+              ...(responseHeaders.server ? [{ label: 'Server', value: responseHeaders.server, group: 'request' as const }] : []),
+            ],
+            recentActions: ['Open /admin overview', `GET /api/count (${latencyMs}ms)`],
+            suggestions: analysis.suggestions,
+          })
+        );
+        setStatus('error');
       }
-      const payload: unknown = await response.json();
-      if (!response.ok) {
-        const apiError =
-          payload && typeof payload === 'object' && typeof (payload as { error?: unknown }).error === 'string'
-            ? (payload as { error: string }).error
-            : `HTTP_${response.status}`;
-        throw new Error(apiError);
-      }
-      const parsed = parseAnalyticsCountResponse(payload);
-      if (parsed === null) {
-        throw new Error('INVALID_COUNT');
-      }
-      setVisitCount(parsed);
-      setStatus('ready');
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        return;
-      }
-      setErrorCode(err instanceof Error && err.message ? err.message.slice(0, 40) : 'ERROR');
-      setStatus('error');
-    }
-  }, []);
+    },
+    [copy.channelTitle, lang]
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -272,25 +360,42 @@ export function AdminSubpage({ lang, onSelectLanguage }: AdminSubpageProps) {
                         : '--'}
                   </div>
                 </div>
-                <div className="flex items-center gap-2 font-mono text-[11.5px] text-[#B8B0C8]">
-                  <span
-                    className={`h-2 w-2 rounded-full ${
-                      status === 'ready'
-                        ? 'bg-[#55D8C1]'
+                <div className="flex max-w-full flex-col items-start gap-1.5 sm:items-end">
+                  <div className="flex flex-wrap items-center gap-2 font-mono text-[11.5px] text-[#B8B0C8]">
+                    <span
+                      className={`h-2 w-2 shrink-0 rounded-full ${
+                        status === 'ready'
+                          ? 'bg-[#55D8C1]'
+                          : status === 'loading'
+                            ? 'bg-[#FFDD57]'
+                            : 'bg-[#FE55A8]'
+                      }`}
+                    />
+                    <span className="[overflow-wrap:anywhere]">
+                      {status === 'ready'
+                        ? '/api/count'
                         : status === 'loading'
-                          ? 'bg-[#FFDD57]'
-                          : 'bg-[#FE55A8]'
-                    }`}
-                  />
-                  <span>
-                    {status === 'ready'
-                      ? '/api/count'
-                      : status === 'loading'
-                        ? copy.visitsLoading
-                        : errorCode
-                          ? `${copy.visitsUnavailable} (${errorCode})`
-                          : copy.visitsUnavailable}
-                  </span>
+                          ? copy.visitsLoading
+                          : errorCode
+                            ? `${copy.visitsUnavailable} (${errorCode})`
+                            : copy.visitsUnavailable}
+                    </span>
+                    {status === 'error' && errorReport && (
+                      <button
+                        type="button"
+                        data-action="admin-error-details"
+                        onClick={() => setErrorModalOpen(true)}
+                        className="cursor-pointer rounded-[5px] border border-[#FE55A8]/70 bg-[#51476A] px-2.5 py-0.5 font-sans text-[11px] font-semibold text-[#FF9BC9] transition-colors hover:bg-[#6B6483] hover:text-white"
+                      >
+                        {t.errorDetailsBtn}
+                      </button>
+                    )}
+                  </div>
+                  {status === 'error' && errorSummary && (
+                    <div className="max-w-[520px] text-left text-[11.5px] leading-[1.45] text-[#FF9BC9] [overflow-wrap:anywhere] sm:text-right">
+                      {errorSummary}
+                    </div>
+                  )}
                 </div>
               </section>
 
@@ -353,6 +458,12 @@ export function AdminSubpage({ lang, onSelectLanguage }: AdminSubpageProps) {
           </div>
         </main>
       </div>
+
+      <ErrorDiagnosticsModal
+        report={errorModalOpen ? errorReport : null}
+        lang={lang}
+        onClose={() => setErrorModalOpen(false)}
+      />
     </div>
   );
 }

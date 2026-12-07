@@ -4,17 +4,18 @@ export function drawWorkIcon(ctx: CanvasRenderingContext2D, s: number): void {
   const cx = s * 0.5;
   const cy = s * 0.5;
   const outerR = s * 0.43;
-  const innerR = s * 0.325;
-  const innerCx = s * 0.588;
+  const innerRx = s * 0.325;
+  const innerRy = s * 0.382;
+  const innerCx = s * 0.593;
 
   ctx.clearRect(0, 0, s, s);
   ctx.fillStyle = '#FFFFFF';
   ctx.beginPath();
   ctx.arc(cx, cy, outerR, 0, Math.PI * 2, false);
-  ctx.arc(innerCx, cy, innerR, 0, Math.PI * 2, true);
+  ctx.ellipse(innerCx, cy, innerRx, innerRy, 0, 0, Math.PI * 2, true);
   ctx.fill('evenodd');
 
-  const dotR = s * 0.056;
+  const dotR = s * 0.054;
   ctx.beginPath();
   ctx.arc(innerCx - s * 0.105, cy, dotR, 0, Math.PI * 2);
   ctx.arc(innerCx + s * 0.105, cy, dotR, 0, Math.PI * 2);
@@ -32,19 +33,20 @@ export function drawKAvatar(ctx: CanvasRenderingContext2D, s: number, bgColor: s
   ctx.fill();
 
   const outerR = s * 0.345;
-  const innerR = s * 0.258;
-  const innerCx = s * 0.572;
+  const innerRx = s * 0.26;
+  const innerRy = s * 0.306;
+  const innerCx = s * 0.575;
 
   ctx.fillStyle = '#FFFFFF';
   ctx.beginPath();
   ctx.arc(cx, cy, outerR, 0, Math.PI * 2, false);
-  ctx.arc(innerCx, cy, innerR, 0, Math.PI * 2, true);
+  ctx.ellipse(innerCx, cy, innerRx, innerRy, 0, 0, Math.PI * 2, true);
   ctx.fill('evenodd');
 
-  const dotR = s * 0.044;
+  const dotR = s * 0.043;
   ctx.beginPath();
-  ctx.arc(innerCx - s * 0.088, cy, dotR, 0, Math.PI * 2);
-  ctx.arc(innerCx + s * 0.088, cy, dotR, 0, Math.PI * 2);
+  ctx.arc(innerCx - s * 0.085, cy, dotR, 0, Math.PI * 2);
+  ctx.arc(innerCx + s * 0.085, cy, dotR, 0, Math.PI * 2);
   ctx.fill();
 }
 

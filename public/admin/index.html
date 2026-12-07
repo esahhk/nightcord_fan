@@ -353,8 +353,17 @@
         color: #efebf5;
       }
 
+      .stat-meta-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 6px;
+        max-width: 100%;
+      }
+
       .stat-meta {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: 8px;
         font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -362,11 +371,39 @@
         color: #b8b0c8;
       }
 
+      .stat-error-summary {
+        max-width: 520px;
+        text-align: right;
+        font-size: 11.5px;
+        line-height: 1.45;
+        color: #ff9bc9;
+        overflow-wrap: anywhere;
+      }
+
+      .stat-details-btn {
+        cursor: pointer;
+        border-radius: 5px;
+        border: 1px solid rgba(254, 85, 168, 0.7);
+        background: #51476a;
+        padding: 2px 10px;
+        font-family: inherit;
+        font-size: 11px;
+        font-weight: 600;
+        color: #ff9bc9;
+        transition: background-color 0.15s, color 0.15s;
+      }
+
+      .stat-details-btn:hover {
+        background: #6b6483;
+        color: #ffffff;
+      }
+
       .meta-dot {
         width: 8px;
         height: 8px;
         border-radius: 50%;
         background: #ffdd57;
+        flex-shrink: 0;
       }
 
       .meta-dot.ready {
@@ -375,6 +412,351 @@
 
       .meta-dot.error {
         background: #fe55a8;
+      }
+
+      /* 报错诊断弹窗样式（遵循 Nightcord 原版配色与高密度分割线排版） */
+      .diag-backdrop {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 70;
+        background: rgba(0, 0, 0, 0.72);
+        padding: 10px;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .diag-backdrop.open {
+        display: flex;
+      }
+
+      .diag-dialog {
+        width: 100%;
+        max-width: 780px;
+        max-height: calc(100dvh - 20px);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        border-radius: 10px;
+        border: 1px solid #6b6483;
+        background: #3e365b;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+      }
+
+      .diag-header {
+        height: 52px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        border-bottom: 1px solid #29203b;
+        background: #3e365b;
+        padding: 0 18px;
+        flex-shrink: 0;
+      }
+
+      .diag-header-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+      }
+
+      .diag-indicator {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #fe55a8;
+        flex-shrink: 0;
+      }
+
+      .diag-title {
+        margin: 0;
+        font-size: 14.5px;
+        font-weight: 700;
+        color: #efebf5;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .diag-dots {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+
+      .diag-dots span {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+      }
+
+      /* 顶部紧凑元数据摘要条 */
+      .diag-meta-strip {
+        flex-shrink: 0;
+        border-bottom: 1px solid #2c2946;
+        background: #29203b;
+        padding: 8px 18px;
+        font-size: 11px;
+        line-height: 1.45;
+        font-variant-numeric: tabular-nums;
+        color: #c5bed4;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 8px;
+        overflow-wrap: anywhere;
+      }
+
+      .diag-meta-title {
+        font-weight: 600;
+        color: #efebf5;
+      }
+
+      .diag-meta-sep {
+        color: #6b6483;
+      }
+
+      .diag-code-badge {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        color: #ff9bc9;
+      }
+
+      .diag-meta-uptime {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        color: #45ddfd;
+      }
+
+      .diag-screenshot-hint {
+        flex-shrink: 0;
+        border-bottom: 1px solid #2c2946;
+        background: #51476a;
+        padding: 8px 18px;
+        font-size: 11.5px;
+        font-weight: 500;
+        line-height: 1.45;
+        color: #efebf5;
+      }
+
+      .diag-body {
+        flex: 1;
+        overflow-y: auto;
+        background: #29203b;
+      }
+
+      .diag-section {
+        border-bottom: 1px solid #2c2946;
+        padding: 14px 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .diag-section:last-child {
+        border-bottom: none;
+      }
+
+      .diag-sec-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .diag-sec-title {
+        margin: 0;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+        color: #efebf5;
+      }
+
+      .diag-time {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+        color: #b8b0c8;
+      }
+
+      .diag-summary {
+        margin: 0;
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 1.5;
+        color: #ff9bc9;
+        overflow-wrap: anywhere;
+      }
+
+      .diag-text {
+        margin: 0;
+        font-size: 12px;
+        line-height: 1.55;
+        color: #dcd7e5;
+        overflow-wrap: anywhere;
+      }
+
+      .diag-subblock {
+        margin-top: 4px;
+        border-top: 1px solid #2c2946;
+        padding-top: 10px;
+      }
+
+      .diag-sublabel {
+        margin-bottom: 6px;
+        font-size: 11px;
+        font-weight: 600;
+        color: #b8b0c8;
+      }
+
+      .diag-sublabel.cyan {
+        color: #45ddfd;
+      }
+
+      .diag-grid {
+        margin: 0;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px 18px;
+      }
+
+      .diag-grid.dense3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .diag-grid dt {
+        font-size: 10.5px;
+        color: #a89fc0;
+      }
+
+      .diag-grid dd {
+        margin: 2px 0 0;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.4;
+        color: #efebf5;
+        overflow-wrap: anywhere;
+      }
+
+      .diag-list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .diag-list li {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        font-size: 12px;
+        line-height: 1.5;
+        color: #dcd7e5;
+        overflow-wrap: anywhere;
+      }
+
+      .diag-list-num {
+        width: 16px;
+        flex-shrink: 0;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+        color: #45ddfd;
+      }
+
+      .diag-actions-list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.45;
+        color: #dcd7e5;
+      }
+
+      .diag-actions-list li {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        overflow-wrap: anywhere;
+      }
+
+      .diag-action-idx {
+        width: 18px;
+        text-align: right;
+        flex-shrink: 0;
+        color: #6b6483;
+      }
+
+      .diag-ua {
+        margin-top: 2px;
+        word-break: break-all;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 10.5px;
+        line-height: 1.45;
+        color: #b8b0c8;
+      }
+
+      .diag-pre {
+        margin: 0;
+        max-height: 180px;
+        overflow: auto;
+        white-space: pre-wrap;
+        word-break: break-all;
+        border-radius: 6px;
+        border: 1px solid #2c2946;
+        background: #1f1830;
+        padding: 10px 12px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 11px;
+        line-height: 1.45;
+        color: #e2dceb;
+      }
+
+      .diag-footer {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        border-top: 1px solid #29203b;
+        background: #3e365b;
+        padding: 12px 18px;
+        flex-shrink: 0;
+      }
+
+      .diag-btn {
+        cursor: pointer;
+        border-radius: 6px;
+        border: 1px solid #6b6483;
+        background: #51476a;
+        padding: 8px 14px;
+        font-size: 12px;
+        font-weight: 600;
+        color: #efebf5;
+        white-space: nowrap;
+        transition: background-color 0.15s, border-color 0.15s;
+      }
+
+      .diag-btn:hover {
+        background: #6b6483;
+        border-color: rgba(69, 221, 253, 0.7);
+        color: #ffffff;
+      }
+
+      .diag-btn.primary {
+        border-color: #7d7694;
+        font-weight: 700;
+        color: #ffffff;
       }
 
       .changelog-section {
@@ -516,6 +898,19 @@
         .log-card {
           padding: 14px 16px;
         }
+
+        .stat-meta-wrap {
+          align-items: flex-start;
+        }
+
+        .stat-error-summary {
+          text-align: left;
+        }
+
+        .diag-grid,
+        .diag-grid.dense3 {
+          grid-template-columns: 1fr;
+        }
       }
     </style>
   </head>
@@ -543,11 +938,11 @@
                 <svg width="17" height="17" viewBox="0 0 100 100" aria-hidden="true">
                   <path
                     fill-rule="evenodd"
-                    d="M 50 7 A 43 43 0 1 0 50 93 A 43 43 0 1 0 50 7 Z M 58.8 17.5 A 32.5 32.5 0 1 1 58.8 82.5 A 32.5 32.5 0 1 1 58.8 17.5 Z"
+                    d="M 50 7 A 43 43 0 1 0 50 93 A 43 43 0 1 0 50 7 Z M 59.3 11.8 A 32.5 38.2 0 1 1 59.3 88.2 A 32.5 38.2 0 1 1 59.3 11.8 Z"
                     fill="#FFFFFF"
                   />
-                  <circle cx="48.3" cy="50" r="5.6" fill="#FFFFFF" />
-                  <circle cx="69.3" cy="50" r="5.6" fill="#FFFFFF" />
+                  <circle cx="48.8" cy="50" r="5.4" fill="#FFFFFF" />
+                  <circle cx="69.8" cy="50" r="5.4" fill="#FFFFFF" />
                 </svg>
                 <span id="nav-overview">数据概览</span>
               </div>
@@ -596,11 +991,11 @@
               <svg width="20" height="20" viewBox="0 0 100 100" aria-hidden="true">
                 <path
                   fill-rule="evenodd"
-                  d="M 50 7 A 43 43 0 1 0 50 93 A 43 43 0 1 0 50 7 Z M 58.8 17.5 A 32.5 32.5 0 1 1 58.8 82.5 A 32.5 32.5 0 1 1 58.8 17.5 Z"
+                  d="M 50 7 A 43 43 0 1 0 50 93 A 43 43 0 1 0 50 7 Z M 59.3 11.8 A 32.5 38.2 0 1 1 59.3 88.2 A 32.5 38.2 0 1 1 59.3 11.8 Z"
                   fill="#FFFFFF"
                 />
-                <circle cx="48.3" cy="50" r="5.6" fill="#FFFFFF" />
-                <circle cx="69.3" cy="50" r="5.6" fill="#FFFFFF" />
+                <circle cx="48.8" cy="50" r="5.4" fill="#FFFFFF" />
+                <circle cx="69.8" cy="50" r="5.4" fill="#FFFFFF" />
               </svg>
               <h1 id="head-title" class="head-title">访问统计与更新日志</h1>
             </div>
@@ -622,9 +1017,25 @@
                   <div id="visits-label" class="stat-label">总访问次数</div>
                   <div id="visit-count" class="stat-value" data-testid="admin-visit-count">...</div>
                 </div>
-                <div class="stat-meta">
-                  <span id="meta-dot" class="meta-dot"></span>
-                  <span id="meta-text">正在查询...</span>
+                <div class="stat-meta-wrap">
+                  <div class="stat-meta">
+                    <span id="meta-dot" class="meta-dot"></span>
+                    <span id="meta-text">正在查询...</span>
+                    <button
+                      id="admin-error-details-btn"
+                      type="button"
+                      class="stat-details-btn"
+                      data-action="admin-error-details"
+                      style="display: none"
+                    >
+                      查看详情
+                    </button>
+                  </div>
+                  <div
+                    id="stat-error-summary"
+                    class="stat-error-summary"
+                    style="display: none"
+                  ></div>
                 </div>
               </section>
 
@@ -638,6 +1049,92 @@
             </div>
           </div>
         </main>
+      </div>
+
+      <!-- 独立错误诊断弹窗（Nightcord 原版配色与高密度遥测） -->
+      <div
+        id="diag-backdrop"
+        class="diag-backdrop"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="diag-modal-title"
+      >
+        <div id="diag-dialog" class="diag-dialog" data-testid="error-diagnostics-modal">
+          <div class="diag-header">
+            <div class="diag-header-left">
+              <span class="diag-indicator" aria-hidden="true"></span>
+              <h2 id="diag-modal-title" class="diag-title">报错诊断面板</h2>
+            </div>
+            <div class="diag-dots" aria-hidden="true">
+              <span style="background: #45ddfd"></span>
+              <span style="background: #ffdd57"></span>
+              <span style="background: #fe55a8"></span>
+            </div>
+          </div>
+
+          <div class="diag-meta-strip">
+            <span id="diag-report-title" class="diag-meta-title">/api/count</span>
+            <span class="diag-meta-sep" aria-hidden="true">·</span>
+            <span id="diag-report-code" class="diag-code-badge">ERROR</span>
+            <span class="diag-meta-sep" aria-hidden="true">·</span>
+            <span id="diag-occurred-at" class="diag-time"></span>
+            <span class="diag-meta-sep" aria-hidden="true">·</span>
+            <span id="diag-report-uptime" class="diag-meta-uptime">Uptime 0ms</span>
+          </div>
+
+          <div id="diag-screenshot-hint" class="diag-screenshot-hint" data-testid="error-screenshot-hint"></div>
+
+          <div class="diag-body">
+            <section class="diag-section">
+              <h3 id="diag-summary-heading" class="diag-sec-title">01. 原因分析</h3>
+              <p id="diag-summary-text" class="diag-summary"></p>
+              <p id="diag-detail-text" class="diag-text"></p>
+              <div class="diag-subblock">
+                <div id="diag-suggestions-heading" class="diag-sublabel cyan">排查步骤</div>
+                <ol id="diag-suggestions-list" class="diag-list"></ol>
+              </div>
+            </section>
+
+            <section class="diag-section">
+              <h3 id="diag-what-heading" class="diag-sec-title">02. 发生过程</h3>
+              <p id="diag-what-text" class="diag-text"></p>
+              <div class="diag-subblock">
+                <div id="diag-context-heading" class="diag-sublabel">请求参数与应用快照</div>
+                <dl id="diag-context-grid" class="diag-grid"></dl>
+              </div>
+              <div id="diag-actions-block" class="diag-subblock" style="display: none">
+                <div id="diag-actions-heading" class="diag-sublabel">近期操作时间线</div>
+                <ol id="diag-actions-list" class="diag-actions-list"></ol>
+              </div>
+            </section>
+
+            <section class="diag-section">
+              <h3 id="diag-device-heading" class="diag-sec-title">03. 设备、视口、网络与本地存储</h3>
+              <dl id="diag-device-grid" class="diag-grid dense3"></dl>
+              <div class="diag-subblock">
+                <div class="diag-sublabel">User-Agent</div>
+                <div id="diag-ua-text" class="diag-ua"></div>
+              </div>
+            </section>
+
+            <section class="diag-section">
+              <div class="diag-sec-head">
+                <h3 id="diag-technical-heading" class="diag-sec-title">04. 原始报错与响应头/体</h3>
+                <span id="diag-tech-meta" class="diag-time"></span>
+              </div>
+              <pre id="diag-technical-pre" class="diag-pre"></pre>
+            </section>
+          </div>
+
+          <div class="diag-footer">
+            <button id="diag-copy-btn" type="button" class="diag-btn" data-action="error-copy-report">
+              复制诊断文本
+            </button>
+            <button id="diag-close-btn" type="button" class="diag-btn primary" data-action="error-modal-close">
+              关闭
+            </button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -656,6 +1153,20 @@
             refreshBtn: '刷新',
             changelogTitle: '更新日志',
             latestTag: '最新',
+            errorDetailsBtn: '查看详情',
+            errorModalTitle: '报错诊断面板',
+            errorScreenshotHint:
+              '排查遇到问题时，可截取本页发给开发者（API Key 和令牌已自动脱敏）。',
+            errorSummaryHeading: '原因分析',
+            errorWhatHeading: '发生过程',
+            errorContextHeading: '请求参数与应用快照',
+            errorActionsHeading: '近期操作时间线',
+            errorSuggestionsHeading: '排查步骤',
+            errorDeviceHeading: '设备、视口、网络与本地存储',
+            errorTechnicalHeading: '原始报错与响应头/体',
+            errorCopyBtn: '复制诊断文本',
+            errorCopiedBtn: '已复制报错诊断信息',
+            closeBtn: '关闭',
           },
           ja: {
             channelTitle: 'アクセス統計・更新履歴',
@@ -668,6 +1179,20 @@
             refreshBtn: '更新',
             changelogTitle: '更新履歴',
             latestTag: '最新',
+            errorDetailsBtn: '詳細を見る',
+            errorModalTitle: 'エラー診断',
+            errorScreenshotHint:
+              '共有・切り分け時はこの画面をそのままスクリーンショットしてください（キーやトークンはマスク済み）。',
+            errorSummaryHeading: '原因と解析',
+            errorWhatHeading: '発生状況',
+            errorContextHeading: 'コンテキスト・状態スナップショット',
+            errorActionsHeading: '操作タイムライン',
+            errorSuggestionsHeading: '対処手順',
+            errorDeviceHeading: '端末・画面・ネットワーク・ストレージ',
+            errorTechnicalHeading: '生の技術詳細・ヘッダー',
+            errorCopyBtn: '診断テキストをコピー',
+            errorCopiedBtn: '診断情報をコピーしました',
+            closeBtn: '閉じる',
           },
           en: {
             channelTitle: 'Analytics & Changelog',
@@ -680,11 +1205,59 @@
             refreshBtn: 'Refresh',
             changelogTitle: 'Changelog',
             latestTag: 'Latest',
+            errorDetailsBtn: 'Details',
+            errorModalTitle: 'Error Diagnostics',
+            errorScreenshotHint:
+              'Screenshot this view when sharing an issue with the developer (API keys and tokens are masked).',
+            errorSummaryHeading: 'Cause & Analysis',
+            errorWhatHeading: 'Incident',
+            errorContextHeading: 'Request & App Snapshot',
+            errorActionsHeading: 'Action Timeline',
+            errorSuggestionsHeading: 'Checks & Fixes',
+            errorDeviceHeading: 'Device, Viewport, Network & Storage',
+            errorTechnicalHeading: 'Raw Payload, Headers & Stack',
+            errorCopyBtn: 'Copy Diagnostics',
+            errorCopiedBtn: 'Copied diagnostic report',
+            closeBtn: 'Close',
           },
         };
 
         // 更新日志数据
         var CHANGELOG = [
+          {
+            version: 'v2.7',
+            date: '2026-12-05',
+            accent: '#45DDFD',
+            locales: {
+              zh: {
+                title: '月牙图标细节精修、官方接口预设与简洁节奏提示词优化',
+                items: [
+                  '重绘全站 Nightcord 月牙图标（Canvas、SVG 降级、网页图标、模板代码、SKILL.md 与管理页），收细右侧连接弧线并把月牙两端修出尖细过渡',
+                  '在全局接口、成员独立设置中新增常见官方提供商预设（OpenAI、DeepSeek、Google Gemini、Anthropic Claude、OpenRouter、xAI、Moonshot、智谱清言、通义千问、硅基流动、Groq），选定即可自动填好协议、地址与对应模型列表',
+                  '强化 AI 简洁模式提示词与运行时护栏（哪怕时间跨度拉长也不写长篇寒暄汇总），并在低频/偏低频/均衡时间推算中加入防扎堆间隔校正',
+                  '优化小屏移动端长词换行、编辑栏展开区滚动上限及路由切换残留弹窗清理',
+                ],
+              },
+              ja: {
+                title: '三日月アイコン微調整・公式APIプリセット・簡潔会話と間隔最適化',
+                items: [
+                  'アプリ全体（Canvas・SVG・favicon・テンプレート・SKILL.md・管理ページ）の Nightcord 三日月アイコンを再調整し、右側の連結線を極細にして両端の先端をよりシャープに修正',
+                  '全体・メンバー別 API 設定に主要公式プロバイダプリセット（OpenAI / DeepSeek / Google Gemini / Anthropic Claude / OpenRouter / xAI / Moonshot / 智譜 / 通義千問 / SiliconFlow / Groq）を追加',
+                  '「短め」モードの指示と出力ガードレールを強化し、時間経過後でも自然な一言返信を維持するよう改善。低頻度／やや低頻度／バランス時の時刻密集を抑える間隔ルールを強化',
+                  'モバイル幅での長いURL折り返し、編集パネル展開時のスクロール制御、画面遷移時のポップアップ整理を修正',
+                ],
+              },
+              en: {
+                title: 'Crescent Icon Refinement, Official Provider Presets & Pacing Polish',
+                items: [
+                  'Refined the Nightcord crescent moon icon across Canvas, SVG, favicon, templates, SKILL.md, and /admin so the horns taper sharply into a delicate hairline right arc',
+                  'Added beginner-friendly official provider presets (OpenAI, DeepSeek, Google Gemini, Anthropic Claude, OpenRouter, xAI, Moonshot, Zhipu GLM, Qwen, SiliconFlow, Groq) with instant protocol, base URL, and curated model selection',
+                  'Tightened short-reply prompt rules and runtime sentence guarding even after long time jumps, plus anti-clustering time-gap rules for balanced/low-frequency AI timestamps',
+                  'Fixed long-word wrapping on narrow viewports, compact mobile scroll height for expanded role composer panels, and modal cleanup on hash navigation',
+                ],
+              },
+            },
+          },
           {
             version: 'v2.6',
             date: '2026-12-04',
@@ -938,7 +1511,26 @@
 
         var statusState = 'loading';
         var statusErrorCode = '';
+        var statusErrorSummary = '';
+        var lastErrorMeta = null;
+        var currentErrorReport = null;
+        var currentAsyncStorage = null;
         var visitCount = null;
+        var recentActions = [];
+
+        // 记录独立管理页近期操作时间线（最多保留 12 条带毫秒时间戳记录）
+        function recordAdminAction(label) {
+          var now = new Date();
+          var pad = function (n, len) { return String(n).padStart(len || 2, '0'); };
+          var ts =
+            pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds()) + '.' + pad(now.getMilliseconds(), 3);
+          recentActions.push('[' + ts + '] ' + label);
+          if (recentActions.length > 12) {
+            recentActions = recentActions.slice(-12);
+          }
+        }
+
+        recordAdminAction('Admin page initialized');
 
         var sidebarEl = document.getElementById('sidebar');
         var backdropEl = document.getElementById('mobile-backdrop');
@@ -947,9 +1539,16 @@
         var countEl = document.getElementById('visit-count');
         var metaDotEl = document.getElementById('meta-dot');
         var metaTextEl = document.getElementById('meta-text');
+        var detailsBtn = document.getElementById('admin-error-details-btn');
+        var errorSummaryEl = document.getElementById('stat-error-summary');
         var sidebarStatusDotEl = document.getElementById('sidebar-status-dot');
         var logListEl = document.getElementById('log-list');
         var langButtons = document.querySelectorAll('.lang-btn');
+
+        var diagBackdropEl = document.getElementById('diag-backdrop');
+        var diagDialogEl = document.getElementById('diag-dialog');
+        var diagCopyBtn = document.getElementById('diag-copy-btn');
+        var diagCloseBtn = document.getElementById('diag-close-btn');
 
         function closeMobileMenu() {
           sidebarEl.classList.remove('open');
@@ -964,6 +1563,713 @@
 
         backdropEl.addEventListener('click', closeMobileMenu);
 
+        // 对日志与 URL 中的敏感凭据进行打码
+        function sanitizeSecrets(raw) {
+          if (!raw) return '';
+          return String(raw)
+            .replace(/([?&](?:key|api_key|apikey|token|access_token|secret|auth|password)=)[^&\s"'<>]+/gi, '$1***')
+            .replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}/gi, '$1***')
+            .replace(/\b(sk-[A-Za-z0-9_-]{8,}|AIza[A-Za-z0-9_-]{12,}|xai-[A-Za-z0-9_-]{8,})\b/g, function (t) {
+              return t.length <= 8 ? '***' : t.slice(0, 4) + '***' + t.slice(-4);
+            });
+        }
+
+        // 格式化页面运行时长
+        function formatUptime(ms) {
+          if (!Number.isFinite(ms) || ms < 0) return '0ms';
+          var rounded = Math.round(ms);
+          if (rounded < 1000) return rounded + 'ms';
+          var totalSec = Math.floor(rounded / 1000);
+          var h = Math.floor(totalSec / 3600);
+          var m = Math.floor((totalSec % 3600) / 60);
+          var s = totalSec % 60;
+          if (h > 0) return h + 'h ' + m + 'm ' + s + 's';
+          if (m > 0) return m + 'm ' + s + 's';
+          return (rounded / 1000).toFixed(1) + 's';
+        }
+
+        // 统计同步 LocalStorage 键值与占用
+        function measureLocalStorageSync() {
+          try {
+            if (!window.localStorage) return 'Unavailable';
+            var count = window.localStorage.length;
+            var chars = 0;
+            for (var i = 0; i < count; i++) {
+              var k = window.localStorage.key(i);
+              if (!k) continue;
+              chars += k.length + (window.localStorage.getItem(k) || '').length;
+            }
+            return count + ' keys (~' + ((chars * 2) / 1024).toFixed(1) + ' KB)';
+          } catch (e) {
+            return 'Restricted';
+          }
+        }
+
+        // 异步探测 StorageQuota、IndexedDB 实例及 nightcord_* 键明细
+        function collectAsyncStorageTelemetry() {
+          var result = {
+            quotaSummary: 'Estimate unsupported',
+            indexedDbSummary: typeof window.indexedDB === 'undefined' ? 'Unavailable' : 'Available',
+            nightcordBreakdown: 'N/A',
+          };
+
+          try {
+            var parts = [];
+            for (var i = 0; i < window.localStorage.length; i++) {
+              var k = window.localStorage.key(i);
+              if (!k || k.indexOf('nightcord_') !== 0) continue;
+              var len = (window.localStorage.getItem(k) || '').length;
+              parts.push(k.replace(/^nightcord_/, '') + ':' + ((len * 2) / 1024).toFixed(1) + 'KB');
+            }
+            result.nightcordBreakdown = parts.length ? parts.join(' · ') : 'No nightcord_* keys';
+          } catch (e) {
+            result.nightcordBreakdown = 'Restricted';
+          }
+
+          var quotaPromise = Promise.resolve();
+          if (navigator.storage && navigator.storage.estimate) {
+            quotaPromise = navigator.storage
+              .estimate()
+              .then(function (est) {
+                var usedMb = typeof est.usage === 'number' ? (est.usage / (1024 * 1024)).toFixed(2) : '?';
+                var quotaMb = typeof est.quota === 'number' ? (est.quota / (1024 * 1024)).toFixed(0) : '?';
+                var pct =
+                  typeof est.usage === 'number' && typeof est.quota === 'number' && est.quota > 0
+                    ? ((est.usage / est.quota) * 100).toFixed(2) + '%'
+                    : '';
+                result.quotaSummary = usedMb + ' MB / ' + quotaMb + ' MB' + (pct ? ' (' + pct + ')' : '');
+                if (navigator.storage.persisted) {
+                  return navigator.storage.persisted().then(function (p) {
+                    result.quotaSummary += p ? ' · persisted' : ' · best-effort';
+                  }).catch(function () {});
+                }
+              })
+              .catch(function () {
+                result.quotaSummary = 'Estimate failed';
+              });
+          }
+
+          var idbPromise = Promise.resolve();
+          if (window.indexedDB && typeof window.indexedDB.databases === 'function') {
+            idbPromise = window.indexedDB
+              .databases()
+              .then(function (dbs) {
+                if (!dbs || !dbs.length) {
+                  result.indexedDbSummary = '0 DBs';
+                } else {
+                  result.indexedDbSummary = dbs
+                    .map(function (db) {
+                      return (db.name || 'unnamed') + '@v' + (db.version != null ? db.version : '?');
+                    })
+                    .join(', ');
+                }
+              })
+              .catch(function () {
+                result.indexedDbSummary = 'Probe failed';
+              });
+          }
+
+          return Promise.all([quotaPromise, idbPromise]).then(function () {
+            return result;
+          });
+        }
+
+        // 采集完整设备、视口、硬件、内存、网络与本地存储环境信息
+        function collectDeviceEnv() {
+          var ua = navigator.userAgent || '';
+          var platform = navigator.platform || '';
+          var lowerUa = ua.toLowerCase();
+          var osLabel = platform || 'Unknown OS';
+          if (/iphone|ipad|ipod/.test(lowerUa)) {
+            var iosVer = /os (\d+[._]\d+(?:[._]\d+)?)/i.exec(ua);
+            var dev = /ipad/i.test(ua) ? 'iPadOS / iOS' : 'iOS';
+            osLabel = iosVer ? dev + ' ' + iosVer[1].replace(/_/g, '.') : dev;
+          } else if (/android/.test(lowerUa)) {
+            var andVer = /android\s+([\d.]+)/i.exec(ua);
+            osLabel = andVer ? 'Android ' + andVer[1] : 'Android';
+          } else if (/windows nt/.test(lowerUa)) {
+            var nt = /windows nt ([\d.]+)/i.exec(ua);
+            osLabel = nt && nt[1] === '10.0' ? 'Windows 10/11' : nt ? 'Windows NT ' + nt[1] : 'Windows';
+          } else if (/mac os x|macintosh/.test(lowerUa)) {
+            var macVer = /mac os x (\d+[._]\d+(?:[._]\d+)?)/i.exec(ua);
+            osLabel = macVer ? 'macOS ' + macVer[1].replace(/_/g, '.') : 'macOS';
+          } else if (/linux/.test(lowerUa)) {
+            osLabel = 'Linux';
+          }
+
+          var browserLabel = 'Browser';
+          var m = /edg(?:a|ios)?\/([\d.]+)/i.exec(ua);
+          if (m) browserLabel = 'Edge ' + m[1];
+          else if ((m = /(?:firefox|fxios)\/([\d.]+)/i.exec(ua))) browserLabel = 'Firefox ' + m[1];
+          else if ((m = /(?:chrome|crios)\/([\d.]+)/i.exec(ua))) browserLabel = 'Chrome ' + m[1];
+          else if ((m = /version\/([\d.]+).*safari/i.exec(ua))) browserLabel = 'Safari ' + m[1];
+
+          var tz = 'Unknown';
+          try {
+            tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Unknown';
+          } catch (e) {}
+          var offsetMin = -new Date().getTimezoneOffset();
+          var sign = offsetMin >= 0 ? '+' : '-';
+          var absMin = Math.abs(offsetMin);
+          var utcOffset =
+            'UTC' + sign + String(Math.floor(absMin / 60)).padStart(2, '0') + ':' + String(absMin % 60).padStart(2, '0');
+
+          var conn = navigator.connection;
+          var connParts = conn
+            ? [
+                conn.effectiveType || '',
+                typeof conn.downlink === 'number' ? conn.downlink + 'Mbps' : '',
+                typeof conn.rtt === 'number' ? 'RTT ' + conn.rtt + 'ms' : '',
+                conn.saveData ? 'saveData' : '',
+              ].filter(Boolean)
+            : [];
+          var connStr = connParts.length ? connParts.join(' · ') : 'N/A';
+
+          var standalone =
+            (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+            Boolean(navigator.standalone);
+          var maxTouch = navigator.maxTouchPoints || 0;
+          var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+          var fine = window.matchMedia && window.matchMedia('(pointer: fine)').matches;
+          var hoverNone = window.matchMedia && window.matchMedia('(hover: none)').matches;
+          var pointerEnv = (coarse ? 'coarse' : fine ? 'fine' : 'unknown') + ' / hover:' + (hoverNone ? 'none' : 'yes');
+
+          var vv = window.visualViewport;
+          var visualViewport = vv
+            ? Math.round(vv.width) +
+              ' × ' +
+              Math.round(vv.height) +
+              ' px @ ' +
+              vv.scale.toFixed(2) +
+              'x (off ' +
+              Math.round(vv.offsetLeft) +
+              ',' +
+              Math.round(vv.offsetTop) +
+              ')'
+            : 'Unsupported';
+          var outerViewport = (window.outerWidth || 0) + ' × ' + (window.outerHeight || 0) + ' px';
+          var availScreen = window.screen
+            ? window.screen.availWidth + ' × ' + window.screen.availHeight + ' px · ' + window.screen.colorDepth + 'bit'
+            : 'N/A';
+          var orientation =
+            window.screen && window.screen.orientation && window.screen.orientation.type
+              ? window.screen.orientation.type + ' (' + (window.screen.orientation.angle || 0) + '°)'
+              : window.innerWidth >= window.innerHeight
+                ? 'landscape'
+                : 'portrait';
+
+          var hwParts = [];
+          if (typeof navigator.hardwareConcurrency === 'number') hwParts.push(navigator.hardwareConcurrency + ' cores');
+          if (typeof navigator.deviceMemory === 'number') hwParts.push('~' + navigator.deviceMemory + ' GB RAM');
+          if (platform) hwParts.push('plat:' + platform);
+
+          var perfMem = performance && performance.memory;
+          var jsHeap = perfMem
+            ? (perfMem.usedJSHeapSize / (1024 * 1024)).toFixed(1) +
+              ' / ' +
+              (perfMem.totalJSHeapSize / (1024 * 1024)).toFixed(1) +
+              ' MB (max ' +
+              (perfMem.jsHeapSizeLimit / (1024 * 1024)).toFixed(0) +
+              ' MB)'
+            : 'Not exposed';
+
+          var caps = [
+            'IDB:' + (typeof window.indexedDB !== 'undefined' ? 'y' : 'n'),
+            'Clip:' + (navigator.clipboard ? 'y' : 'n'),
+            'VV:' + (vv ? 'y' : 'n'),
+            'SW:' + (navigator.serviceWorker ? 'y' : 'n'),
+          ].join(' · ');
+
+          var secVis = [
+            window.isSecureContext ? 'Secure' : 'Non-Secure',
+            document.visibilityState || 'unknown',
+            'cookies:' + (navigator.cookieEnabled ? 'on' : 'off'),
+            'hist:' + (window.history ? window.history.length : '?'),
+          ].join(' · ');
+
+          return {
+            os: osLabel,
+            browser: browserLabel,
+            uptime: formatUptime(typeof performance !== 'undefined' ? performance.now() : 0),
+            viewport: window.innerWidth + ' × ' + window.innerHeight + ' px',
+            visualViewport: visualViewport,
+            outerViewport: outerViewport,
+            screen: window.screen
+              ? window.screen.width + ' × ' + window.screen.height + ' px (' + (window.devicePixelRatio || 1) + 'x)'
+              : 'N/A',
+            availScreen: availScreen,
+            orientation: orientation,
+            hardware: hwParts.length ? hwParts.join(' · ') : 'Unknown',
+            touch: (maxTouch > 0 ? 'Touch (' + maxTouch + ' pts)' : 'Desktop pointer (0 pts)') + ' · ' + pointerEnv,
+            displayMode: standalone ? 'Standalone (PWA)' : 'Browser Tab',
+            network: (navigator.onLine ? 'Online' : 'Offline') + ' (' + connStr + ')',
+            securityAndVisibility: secVis,
+            capabilities: caps,
+            jsHeap: jsHeap,
+            storageSync: measureLocalStorageSync(),
+            locale: currentLang + ' / ' + ((navigator.languages && navigator.languages.slice(0, 4).join(', ')) || navigator.language || 'Unknown'),
+            timezone: tz + ' (' + utcOffset + ')',
+            origin: sanitizeSecrets(location.origin || 'N/A'),
+            route: sanitizeSecrets(location.pathname + location.search + location.hash),
+            referrer: document.referrer ? sanitizeSecrets(document.referrer) : 'Direct',
+            userAgent: sanitizeSecrets(ua),
+          };
+        }
+
+        // 根据 /api/count 错误码与响应信息生成直接准确的中文/日文/英文诊断结论
+        function diagnoseCountError(meta, lang) {
+          var code = sanitizeSecrets((meta && meta.code) || 'ERROR');
+          var apiDetail = sanitizeSecrets((meta && meta.apiDetail) || '');
+          var contentType = (meta && meta.contentType) || '';
+          var httpStatus = meta && meta.httpStatus;
+
+          if (code === 'NON_JSON' || (contentType.toLowerCase().indexOf('text/html') !== -1 && !httpStatus)) {
+            return {
+              code: 'NON_JSON',
+              summary:
+                lang === 'zh'
+                  ? '接口 /api/count 没返回 JSON（本地预览未运行 Functions，或路由被 HTML 页面回退）'
+                  : lang === 'ja'
+                    ? '/api/count が JSON 以外を返しました（ローカル環境または Functions 未動作）'
+                    : '/api/count returned non-JSON (local preview or Pages Functions inactive)',
+              detail:
+                lang === 'zh'
+                  ? '响应 Content-Type 为「' + (contentType || 'unknown') + '」。本地 npm run dev 不运行 functions/api/count.js；若在线上出现，说明 Pages 路由回退到了 HTML。'
+                  : lang === 'ja'
+                    ? '応答 Content-Type が「' + (contentType || 'unknown') + '」でした。ローカルの npm run dev では Pages Functions は動作しません。'
+                    : 'Expected application/json from /api/count, received "' + (contentType || 'unknown') + '".',
+              suggestions:
+                lang === 'zh'
+                  ? [
+                      '本地 npm run dev 看到这是正常情况，在 Cloudflare Pages 线上或 wrangler pages dev 下才能查真实数据。',
+                      '核对仓库根目录是否有 functions/api/count.js，以及 Pages 构建目录是否填为 ./dist。',
+                    ]
+                  : lang === 'ja'
+                    ? [
+                        'ローカル開発サーバーではこの表示が正常です。Cloudflare Pages 本番環境か wrangler pages dev で確認してください。',
+                        'functions/api/count.js がリポジトリ直下にあるか確認してください。',
+                      ]
+                    : [
+                        'Expected on local npm run dev; deploy to Cloudflare Pages or run wrangler pages dev for live data.',
+                        'Verify functions/api/count.js exists at repo root and Pages output directory is ./dist.',
+                      ],
+            };
+          }
+
+          if (code === 'MISSING_CREDENTIALS') {
+            return {
+              code: 'MISSING_CREDENTIALS',
+              summary:
+                lang === 'zh'
+                  ? 'Cloudflare Pages 缺环境变量 CF_ACCOUNT_ID 或 CF_API_TOKEN (HTTP 500)'
+                  : lang === 'ja'
+                    ? 'Cloudflare Pages の環境変数 CF_ACCOUNT_ID / CF_API_TOKEN が不足 (HTTP 500)'
+                    : 'Missing Cloudflare Pages env vars CF_ACCOUNT_ID or CF_API_TOKEN (HTTP 500)',
+              detail:
+                lang === 'zh'
+                  ? 'functions/api/count.js 读不到 CF_ACCOUNT_ID 或 CF_API_TOKEN，调不了 Analytics Engine SQL 接口。'
+                  : lang === 'ja'
+                    ? 'functions/api/count.js が CF_ACCOUNT_ID または CF_API_TOKEN を読めないため認証できません。'
+                    : 'functions/api/count.js could not read CF_ACCOUNT_ID or CF_API_TOKEN from Pages bindings.',
+              suggestions:
+                lang === 'zh'
+                  ? [
+                      '去 Cloudflare Dashboard -> Pages -> Settings -> Variables and Secrets 补上 CF_ACCOUNT_ID 和 CF_API_TOKEN（需 Account Analytics: Read 权限）。',
+                      '改完环境变量后重新部署一次 Pages 才能生效。',
+                    ]
+                  : lang === 'ja'
+                    ? [
+                        'Cloudflare Pages の Variables and Secrets に CF_ACCOUNT_ID と CF_API_TOKEN（Account Analytics: Read）を設定し、再デプロイしてください。',
+                      ]
+                    : [
+                        'Set CF_ACCOUNT_ID and CF_API_TOKEN (Account Analytics: Read) in Cloudflare Pages Variables and Secrets, then redeploy.',
+                      ],
+            };
+          }
+
+          if (code.indexOf('UPSTREAM_401') === 0 || code.indexOf('UPSTREAM_403') === 0) {
+            return {
+              code: code,
+              summary:
+                lang === 'zh'
+                  ? 'Cloudflare API 凭证被拒 (' + code + ')' + (apiDetail ? '：' + apiDetail : '')
+                  : lang === 'ja'
+                    ? 'Cloudflare API 認証エラー (' + code + ')' + (apiDetail ? '：' + apiDetail : '')
+                    : 'Cloudflare API authentication rejected (' + code + ')' + (apiDetail ? ': ' + apiDetail : ''),
+              detail:
+                apiDetail ||
+                (lang === 'zh'
+                  ? 'CF_API_TOKEN 缺 Account Analytics: Read 权限、已过期，或和 CF_ACCOUNT_ID 对不上。'
+                  : lang === 'ja'
+                    ? 'CF_API_TOKEN の権限不足または CF_ACCOUNT_ID の不一致の可能性があります。'
+                    : 'CF_API_TOKEN may lack Account Analytics: Read permission or belong to another account.'),
+              suggestions:
+                lang === 'zh'
+                  ? [
+                      '检查 CF_API_TOKEN 是否勾选了 Account Analytics: Read 且未过期。',
+                      '核对 CF_ACCOUNT_ID 前后有没有多粘空格。',
+                    ]
+                  : lang === 'ja'
+                    ? ['CF_API_TOKEN の権限（Account Analytics: Read）と CF_ACCOUNT_ID をご確認ください。']
+                    : ['Verify CF_API_TOKEN has Account Analytics: Read and matches CF_ACCOUNT_ID.'],
+            };
+          }
+
+          if (code === 'HTTP_404') {
+            return {
+              code: 'HTTP_404',
+              summary:
+                lang === 'zh'
+                  ? '找不到 /api/count 接口 (HTTP 404)'
+                  : lang === 'ja'
+                    ? '/api/count エンドポイントが見つかりません (HTTP 404)'
+                    : 'Endpoint /api/count not found (HTTP 404)',
+              detail: (meta && meta.rawMessage) || 'HTTP 404',
+              suggestions:
+                lang === 'zh'
+                  ? ['确认当前在 Cloudflare Pages 部署环境中，且 functions/api/count.js 已打包发布。']
+                  : lang === 'ja'
+                    ? ['Cloudflare Pages Functions に functions/api/count.js が公開されているか確認してください。']
+                    : ['Confirm functions/api/count.js is deployed in Cloudflare Pages Functions.'],
+            };
+          }
+
+          return {
+            code: code,
+            summary:
+              lang === 'zh'
+                ? '统计数据查询失败 (' + code + ')' + (apiDetail ? '：' + apiDetail : '')
+                : lang === 'ja'
+                  ? 'アクセス数の取得に失敗しました (' + code + ')'
+                  : 'Failed loading analytics count (' + code + ')',
+            detail: apiDetail || (meta && meta.rawMessage) || code,
+            suggestions:
+              lang === 'zh'
+                ? [
+                    '确认 wrangler.jsonc 与 Pages 后台绑定为 ANALYTICS -> site_hits。',
+                    '点右上角「刷新」重试，或截图当前面板发给开发者。',
+                  ]
+                : lang === 'ja'
+                  ? [
+                      'ANALYTICS -> site_hits のバインディング設定を確認するか、この画面をスクリーンショットしてください。',
+                    ]
+                  : ['Verify ANALYTICS -> site_hits binding and retry, or screenshot this dialog for support.'],
+          };
+        }
+
+        function buildDiagnosticReport(meta) {
+          var diag = diagnoseCountError(meta, currentLang);
+          var env = collectDeviceEnv();
+          var now = new Date();
+          var pad = function (n) { return String(n).padStart(2, '0'); };
+          var occurredAt =
+            now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + ' ' +
+            pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds()) +
+            ' (' + now.toISOString() + ')';
+
+          var headerLines = [];
+          if (meta.responseHeaders) {
+            for (var hk in meta.responseHeaders) {
+              if (Object.prototype.hasOwnProperty.call(meta.responseHeaders, hk)) {
+                headerLines.push(hk + ': ' + meta.responseHeaders[hk]);
+              }
+            }
+          }
+
+          var ctxItems = [
+            { label: 'Endpoint', value: '/api/count' },
+            { label: 'HTTP Method', value: 'GET' },
+            { label: 'Dataset Binding', value: 'ANALYTICS -> site_hits' },
+            {
+              label: 'HTTP Status',
+              value: meta.httpStatus
+                ? String(meta.httpStatus) + (meta.statusText ? ' ' + meta.statusText : '')
+                : 'N/A',
+            },
+            { label: 'Latency', value: typeof meta.latencyMs === 'number' ? meta.latencyMs + 'ms' : 'N/A' },
+            { label: 'Content-Type', value: meta.contentType || 'N/A' },
+          ];
+          if (meta.responseHeaders && meta.responseHeaders['cf-ray']) {
+            ctxItems.push({ label: 'cf-ray', value: meta.responseHeaders['cf-ray'] });
+          }
+          if (meta.responseHeaders && meta.responseHeaders['server']) {
+            ctxItems.push({ label: 'Server', value: meta.responseHeaders['server'] });
+          }
+
+          var rawParts = [
+            (meta.rawMessage || diag.code) + (meta.statusText ? ' (' + meta.statusText + ')' : ''),
+            meta.apiDetail ? 'Detail: ' + meta.apiDetail : '',
+            meta.contentType ? 'Content-Type: ' + meta.contentType : '',
+            typeof meta.latencyMs === 'number' ? 'Latency: ' + meta.latencyMs + 'ms' : '',
+            headerLines.length ? '\n[Response Headers]\n' + headerLines.join('\n') : '',
+          ].filter(Boolean);
+
+          return {
+            title: COPY[currentLang].channelTitle + ' (/api/count)',
+            code: diag.code,
+            httpStatus: meta.httpStatus,
+            occurredAt: occurredAt,
+            summary: diag.summary,
+            detail: diag.detail,
+            whatHappened:
+              currentLang === 'zh'
+                ? '在独立管理页 /admin 请求 GET /api/count 查询 Cloudflare Analytics Engine 访问总量时失败。'
+                : currentLang === 'ja'
+                  ? '/admin ページから GET /api/count を呼び出した際に失敗しました。'
+                  : 'Requested GET /api/count from standalone /admin page and received an error.',
+            contextItems: ctxItems,
+            recentActions: recentActions.slice(-12),
+            suggestions: diag.suggestions,
+            device: env,
+            technicalMessage: sanitizeSecrets(rawParts.join('\n')),
+          };
+        }
+
+        function renderErrorModalContent() {
+          if (!currentErrorReport) return;
+          var copy = COPY[currentLang];
+          document.getElementById('diag-modal-title').textContent = copy.errorModalTitle;
+          document.getElementById('diag-report-title').textContent = currentErrorReport.title;
+          // 若错误码本身已包含 HTTP 状态码（例如 HTTP_404），避免重复拼接 HTTP 状态
+          document.getElementById('diag-report-code').textContent =
+            currentErrorReport.code +
+            (currentErrorReport.httpStatus &&
+            currentErrorReport.code !== 'HTTP_' + currentErrorReport.httpStatus
+              ? ' · HTTP ' + currentErrorReport.httpStatus
+              : '');
+          document.getElementById('diag-occurred-at').textContent = currentErrorReport.occurredAt;
+          document.getElementById('diag-report-uptime').textContent = 'Uptime ' + currentErrorReport.device.uptime;
+          document.getElementById('diag-screenshot-hint').textContent = copy.errorScreenshotHint;
+          document.getElementById('diag-summary-heading').textContent = '01. ' + copy.errorSummaryHeading;
+          document.getElementById('diag-summary-text').textContent = currentErrorReport.summary;
+          var detailEl = document.getElementById('diag-detail-text');
+          if (currentErrorReport.detail && currentErrorReport.detail !== currentErrorReport.summary) {
+            detailEl.style.display = 'block';
+            detailEl.textContent = currentErrorReport.detail;
+          } else {
+            detailEl.style.display = 'none';
+            detailEl.textContent = '';
+          }
+          document.getElementById('diag-what-heading').textContent = '02. ' + copy.errorWhatHeading;
+          document.getElementById('diag-what-text').textContent = currentErrorReport.whatHappened;
+          document.getElementById('diag-context-heading').textContent = copy.errorContextHeading;
+          document.getElementById('diag-suggestions-heading').textContent = copy.errorSuggestionsHeading;
+          document.getElementById('diag-device-heading').textContent = '03. ' + copy.errorDeviceHeading;
+          document.getElementById('diag-technical-heading').textContent = '04. ' + copy.errorTechnicalHeading;
+          document.getElementById('diag-tech-meta').textContent = currentErrorReport.httpStatus
+            ? 'HTTP ' + currentErrorReport.httpStatus
+            : currentErrorReport.code;
+          diagCopyBtn.textContent = copy.errorCopyBtn;
+          diagCloseBtn.textContent = copy.closeBtn;
+
+          var ctxGrid = document.getElementById('diag-context-grid');
+          ctxGrid.textContent = '';
+          for (var c = 0; c < currentErrorReport.contextItems.length; c++) {
+            var item = currentErrorReport.contextItems[c];
+            var wrap = document.createElement('div');
+            var dt = document.createElement('dt');
+            dt.textContent = item.label;
+            var dd = document.createElement('dd');
+            dd.textContent = item.value;
+            wrap.appendChild(dt);
+            wrap.appendChild(dd);
+            ctxGrid.appendChild(wrap);
+          }
+
+          var actionsBlock = document.getElementById('diag-actions-block');
+          var actionsList = document.getElementById('diag-actions-list');
+          actionsList.textContent = '';
+          if (currentErrorReport.recentActions && currentErrorReport.recentActions.length) {
+            actionsBlock.style.display = 'block';
+            document.getElementById('diag-actions-heading').textContent =
+              copy.errorActionsHeading + ' (' + currentErrorReport.recentActions.length + ')';
+            for (var a = 0; a < currentErrorReport.recentActions.length; a++) {
+              var ali = document.createElement('li');
+              var idxSpan = document.createElement('span');
+              idxSpan.className = 'diag-action-idx';
+              idxSpan.textContent = String(a + 1).padStart(2, '0');
+              var txtSpan = document.createElement('span');
+              txtSpan.textContent = currentErrorReport.recentActions[a];
+              ali.appendChild(idxSpan);
+              ali.appendChild(txtSpan);
+              actionsList.appendChild(ali);
+            }
+          } else {
+            actionsBlock.style.display = 'none';
+          }
+
+          var tipList = document.getElementById('diag-suggestions-list');
+          tipList.textContent = '';
+          for (var s = 0; s < currentErrorReport.suggestions.length; s++) {
+            var li = document.createElement('li');
+            var num = document.createElement('span');
+            num.className = 'diag-list-num';
+            num.textContent = String(s + 1) + '.';
+            var span = document.createElement('span');
+            span.textContent = currentErrorReport.suggestions[s];
+            li.appendChild(num);
+            li.appendChild(span);
+            tipList.appendChild(li);
+          }
+
+          var env = currentErrorReport.device;
+          var probing = currentLang === 'zh' ? '检测中...' : currentLang === 'ja' ? '計測中...' : 'Probing...';
+          var quotaVal = currentAsyncStorage ? currentAsyncStorage.quotaSummary : probing;
+          var idbVal = currentAsyncStorage ? currentAsyncStorage.indexedDbSummary : probing;
+          var ncKeysVal = currentAsyncStorage ? currentAsyncStorage.nightcordBreakdown : probing;
+
+          var devItems = [
+            { label: currentLang === 'zh' ? '操作系统' : currentLang === 'ja' ? 'OS / 端末' : 'OS / Platform', value: env.os },
+            { label: currentLang === 'zh' ? '浏览器引擎' : currentLang === 'ja' ? 'ブラウザ' : 'Browser', value: env.browser },
+            { label: currentLang === 'zh' ? '页面运行时长' : currentLang === 'ja' ? '稼働時間' : 'Page Uptime', value: env.uptime },
+            { label: currentLang === 'zh' ? '布局视口' : currentLang === 'ja' ? 'レイアウト幅・高' : 'Layout Viewport', value: env.viewport },
+            { label: currentLang === 'zh' ? '视觉视口 (VV)' : 'VisualViewport', value: env.visualViewport },
+            { label: currentLang === 'zh' ? '浏览器外框' : currentLang === 'ja' ? 'ウィンドウ外寸' : 'Outer Window', value: env.outerViewport },
+            { label: currentLang === 'zh' ? '屏幕 / 缩放' : currentLang === 'ja' ? '画面 / 倍率' : 'Screen / DPR', value: env.screen },
+            { label: currentLang === 'zh' ? '可用屏幕 / 色深' : currentLang === 'ja' ? '有効領域' : 'Avail Screen', value: env.availScreen },
+            { label: currentLang === 'zh' ? '屏幕方向' : currentLang === 'ja' ? '画面の向き' : 'Orientation', value: env.orientation },
+            { label: currentLang === 'zh' ? '硬件规格' : currentLang === 'ja' ? 'ハードウェア' : 'Hardware', value: env.hardware },
+            { label: currentLang === 'zh' ? '触控 / 指针' : currentLang === 'ja' ? 'ポインタ' : 'Touch / Pointer', value: env.touch },
+            { label: currentLang === 'zh' ? '运行形态' : currentLang === 'ja' ? '表示モード' : 'Display Mode', value: env.displayMode },
+            { label: currentLang === 'zh' ? '网络链路' : currentLang === 'ja' ? 'ネットワーク' : 'Network', value: env.network },
+            { label: currentLang === 'zh' ? '上下文与可见性' : currentLang === 'ja' ? '可視性' : 'Security / Vis', value: env.securityAndVisibility },
+            { label: currentLang === 'zh' ? '浏览器能力' : currentLang === 'ja' ? 'ブラウザ機能' : 'Capabilities', value: env.capabilities },
+            { label: currentLang === 'zh' ? 'JS 堆内存' : currentLang === 'ja' ? 'JS ヒープ' : 'JS Heap', value: env.jsHeap },
+            { label: currentLang === 'zh' ? 'LocalStorage 占用' : 'LocalStorage', value: env.storageSync },
+            { label: currentLang === 'zh' ? '存储配额估算' : currentLang === 'ja' ? 'ストレージ枠' : 'Storage Quota', value: quotaVal },
+            { label: currentLang === 'zh' ? 'IndexedDB 实例' : 'IndexedDB', value: idbVal },
+            { label: currentLang === 'zh' ? 'Nightcord 键值分布' : 'Nightcord Keys', value: ncKeysVal },
+            { label: currentLang === 'zh' ? '语言' : currentLang === 'ja' ? '言語' : 'Locale', value: env.locale },
+            { label: currentLang === 'zh' ? '时区与偏移' : currentLang === 'ja' ? 'タイムゾーン' : 'Timezone', value: env.timezone },
+            { label: 'Origin', value: env.origin },
+            { label: currentLang === 'zh' ? '当前路径' : currentLang === 'ja' ? 'ルート' : 'Route', value: env.route },
+            { label: 'Referrer', value: env.referrer },
+          ];
+          var devGrid = document.getElementById('diag-device-grid');
+          devGrid.textContent = '';
+          for (var d = 0; d < devItems.length; d++) {
+            var dw = document.createElement('div');
+            var ddt = document.createElement('dt');
+            ddt.textContent = devItems[d].label;
+            var ddd = document.createElement('dd');
+            ddd.textContent = devItems[d].value;
+            dw.appendChild(ddt);
+            dw.appendChild(ddd);
+            devGrid.appendChild(dw);
+          }
+
+          document.getElementById('diag-ua-text').textContent = env.userAgent;
+          document.getElementById('diag-technical-pre').textContent = currentErrorReport.technicalMessage;
+        }
+
+        function openErrorModal() {
+          if (!lastErrorMeta) return;
+          recordAdminAction('Opened error diagnostics modal');
+          currentErrorReport = buildDiagnosticReport(lastErrorMeta);
+          currentAsyncStorage = null;
+          renderErrorModalContent();
+          diagBackdropEl.classList.add('open');
+          collectAsyncStorageTelemetry().then(function (telemetry) {
+            currentAsyncStorage = telemetry;
+            if (diagBackdropEl.classList.contains('open')) {
+              renderErrorModalContent();
+            }
+          });
+        }
+
+        function closeErrorModal() {
+          diagBackdropEl.classList.remove('open');
+        }
+
+        detailsBtn.addEventListener('click', openErrorModal);
+        diagCloseBtn.addEventListener('click', closeErrorModal);
+        diagBackdropEl.addEventListener('click', closeErrorModal);
+        diagDialogEl.addEventListener('click', function (e) {
+          e.stopPropagation();
+        });
+        window.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape' && diagBackdropEl.classList.contains('open')) {
+            closeErrorModal();
+          }
+        });
+
+        // 一键复制完整诊断报告文本（含请求参数、状态快照、存储配额与全量设备参数）
+        diagCopyBtn.addEventListener('click', function () {
+          if (!currentErrorReport) return;
+          var copy = COPY[currentLang];
+          var r = currentErrorReport;
+          var d = r.device;
+          var lines = [
+            '=== Nightcord Admin Error Diagnostic Report ===',
+            'Title: ' + r.title,
+            'Code: ' + r.code + (r.httpStatus ? ' (HTTP ' + r.httpStatus + ')' : ''),
+            'Time: ' + r.occurredAt,
+            'Page Uptime: ' + d.uptime,
+            '',
+            '[Summary]',
+            r.summary,
+          ];
+          if (r.detail && r.detail !== r.summary) {
+            lines.push('', '[Detail]', r.detail);
+          }
+          lines.push('', '[What Happened]', r.whatHappened);
+          if (r.contextItems && r.contextItems.length) {
+            lines.push('', '[Context & Request]');
+            for (var ci = 0; ci < r.contextItems.length; ci++) {
+              lines.push('- ' + r.contextItems[ci].label + ': ' + r.contextItems[ci].value);
+            }
+          }
+          if (r.recentActions && r.recentActions.length) {
+            lines.push('', '[Recent Actions]');
+            for (var ai = 0; ai < r.recentActions.length; ai++) {
+              lines.push((ai + 1) + '. ' + r.recentActions[ai]);
+            }
+          }
+          lines.push(
+            '',
+            '[Technical Raw Message]',
+            r.technicalMessage || '(none)',
+            '',
+            '[Device & Environment]',
+            '- OS: ' + d.os + ' | Browser: ' + d.browser,
+            '- Viewport: ' + d.viewport + ' | VisualViewport: ' + d.visualViewport + ' | Outer: ' + d.outerViewport,
+            '- Screen: ' + d.screen + ' | Avail: ' + d.availScreen + ' | Orientation: ' + d.orientation,
+            '- Hardware: ' + d.hardware,
+            '- Touch / Pointer: ' + d.touch + ' | Display: ' + d.displayMode,
+            '- Network: ' + d.network + ' | Security: ' + d.securityAndVisibility,
+            '- Capabilities: ' + d.capabilities,
+            '- JS Heap: ' + d.jsHeap + ' | Uptime: ' + d.uptime,
+            '- LocalStorage: ' + d.storageSync,
+            currentAsyncStorage ? '- Storage Quota: ' + currentAsyncStorage.quotaSummary : '',
+            currentAsyncStorage ? '- IndexedDB: ' + currentAsyncStorage.indexedDbSummary : '',
+            currentAsyncStorage ? '- Nightcord Keys: ' + currentAsyncStorage.nightcordBreakdown : '',
+            '- Locale: ' + d.locale + ' | Timezone: ' + d.timezone,
+            '- Origin: ' + d.origin + ' | Route: ' + d.route + ' | Referrer: ' + d.referrer,
+            '- UserAgent: ' + d.userAgent
+          );
+          var text = lines.filter(function (l) { return l !== ''; }).join('\n');
+          var markCopied = function () {
+            diagCopyBtn.textContent = copy.errorCopiedBtn;
+            setTimeout(function () {
+              diagCopyBtn.textContent = COPY[currentLang].errorCopyBtn;
+            }, 1800);
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(markCopied).catch(function () {});
+          } else {
+            var ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+              if (document.execCommand('copy')) markCopied();
+            } catch (err) {}
+            document.body.removeChild(ta);
+          }
+        });
+
         function renderStatus() {
           var copy = COPY[currentLang];
           metaDotEl.className = 'meta-dot';
@@ -973,10 +2279,14 @@
             countEl.textContent = visitCount.toLocaleString();
             metaDotEl.classList.add('ready');
             metaTextEl.textContent = '/api/count';
+            detailsBtn.style.display = 'none';
+            errorSummaryEl.style.display = 'none';
             refreshBtn.disabled = false;
           } else if (statusState === 'loading') {
             countEl.textContent = '...';
             metaTextEl.textContent = copy.visitsLoading;
+            detailsBtn.style.display = 'none';
+            errorSummaryEl.style.display = 'none';
             refreshBtn.disabled = true;
           } else {
             countEl.textContent = '--';
@@ -985,6 +2295,10 @@
             metaTextEl.textContent = statusErrorCode
               ? copy.visitsUnavailable + ' (' + statusErrorCode + ')'
               : copy.visitsUnavailable;
+            detailsBtn.textContent = copy.errorDetailsBtn;
+            detailsBtn.style.display = lastErrorMeta ? 'inline-block' : 'none';
+            errorSummaryEl.textContent = statusErrorSummary || '';
+            errorSummaryEl.style.display = statusErrorSummary ? 'block' : 'none';
             refreshBtn.disabled = false;
           }
         }
@@ -1054,6 +2368,7 @@
 
         function applyLanguage(nextLang) {
           currentLang = nextLang;
+          recordAdminAction('Language -> ' + nextLang);
           var copy = COPY[currentLang];
 
           document.getElementById('label-nav').textContent = copy.sectionNav;
@@ -1069,6 +2384,16 @@
             btn.classList.toggle('active', btn.getAttribute('data-lang') === currentLang);
           }
 
+          if (lastErrorMeta) {
+            var diag = diagnoseCountError(lastErrorMeta, currentLang);
+            statusErrorCode = diag.code;
+            statusErrorSummary = diag.summary;
+            if (diagBackdropEl.classList.contains('open')) {
+              currentErrorReport = buildDiagnosticReport(lastErrorMeta);
+              renderErrorModalContent();
+            }
+          }
+
           renderStatus();
           renderChangelog();
         }
@@ -1082,11 +2407,21 @@
           });
         }
 
-        // 从 /api/count 查询 Analytics Engine 统计总数
+        // 从 /api/count 查询 Analytics Engine 统计总数并记录响应耗时与安全响应头
         function loadVisitCount() {
           statusState = 'loading';
           statusErrorCode = '';
+          statusErrorSummary = '';
+          lastErrorMeta = null;
           renderStatus();
+          recordAdminAction('Fetch GET /api/count');
+
+          var startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+          var lastHttpStatus;
+          var lastStatusText = '';
+          var lastContentType = '';
+          var lastApiDetail = '';
+          var lastResponseHeaders = {};
 
           fetch('/api/count', {
             method: 'GET',
@@ -1096,8 +2431,15 @@
             },
           })
             .then(function (response) {
-              var contentType = (response.headers.get('content-type') || '').toLowerCase();
-              if (contentType.indexOf('application/json') === -1) {
+              lastHttpStatus = response.status;
+              lastStatusText = response.statusText || '';
+              lastContentType = response.headers.get('content-type') || '';
+              var headerNames = ['cf-ray', 'server', 'date', 'cache-control', 'content-type', 'x-request-id'];
+              for (var hi = 0; hi < headerNames.length; hi++) {
+                var val = response.headers.get(headerNames[hi]);
+                if (val) lastResponseHeaders[headerNames[hi]] = val;
+              }
+              if (lastContentType.toLowerCase().indexOf('application/json') === -1) {
                 throw new Error(response.ok ? 'NON_JSON' : 'HTTP_' + response.status);
               }
               return response.json().then(function (payload) {
@@ -1106,6 +2448,9 @@
                     payload && typeof payload.error === 'string' && payload.error
                       ? payload.error
                       : 'HTTP_' + response.status;
+                  if (payload && typeof payload.detail === 'string') {
+                    lastApiDetail = payload.detail;
+                  }
                   throw new Error(errCode);
                 }
                 return payload;
@@ -1125,11 +2470,32 @@
               visitCount = Math.round(numeric);
               statusState = 'ready';
               statusErrorCode = '';
+              statusErrorSummary = '';
+              lastErrorMeta = null;
+              recordAdminAction('/api/count ok: ' + visitCount);
               renderStatus();
             })
             .catch(function (err) {
+              var elapsed = Math.max(
+                0,
+                Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt)
+              );
+              var rawMsg = err && err.message ? String(err.message) : 'ERROR';
+              lastErrorMeta = {
+                code: rawMsg,
+                httpStatus: lastHttpStatus,
+                statusText: lastStatusText,
+                latencyMs: elapsed,
+                contentType: lastContentType,
+                apiDetail: lastApiDetail,
+                responseHeaders: lastResponseHeaders,
+                rawMessage: err && err.name ? err.name + ': ' + rawMsg : rawMsg,
+              };
+              var diag = diagnoseCountError(lastErrorMeta, currentLang);
               statusState = 'error';
-              statusErrorCode = err && err.message ? String(err.message).slice(0, 40) : 'ERROR';
+              statusErrorCode = diag.code;
+              statusErrorSummary = diag.summary;
+              recordAdminAction('/api/count error: ' + diag.code + ' (' + elapsed + 'ms)');
               renderStatus();
             });
         }

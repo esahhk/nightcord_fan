@@ -3,12 +3,14 @@ import type { FormEvent } from 'react';
 import type {
   AppMode,
   Conversation,
+  ErrorDiagnosticReport,
   MemberPresenceStatus,
   MemberStatusEvent,
   MessageDateTime,
   UiLanguage,
   VoiceMember,
 } from '../types/nightcord';
+import { createErrorDiagnosticReport } from '../utils/errorDiagnostics';
 import { getUiText } from '../utils/i18n';
 import {
   formatDateTimeBadge,
@@ -68,6 +70,8 @@ interface SidebarProps {
   onOpenAiGlobalSettings?: () => void;
   onOpenAiUsage?: () => void;
   aiSessionRequestCount?: number;
+  recentActions?: string[];
+  onInspectErrorReport?: (report: ErrorDiagnosticReport) => void;
 }
 
 export function Sidebar({
@@ -113,12 +117,15 @@ export function Sidebar({
   onOpenAiGlobalSettings,
   onOpenAiUsage,
   aiSessionRequestCount = 0,
+  recentActions = [],
+  onInspectErrorReport,
 }: SidebarProps) {
   const t = getUiText(lang);
   const canManageMembers = mode === 'studio' || aiMode;
   const [newTitle, setNewTitle] = useState('');
   const [fromTemplate, setFromTemplate] = useState(false);
   const [createExpanded, setCreateExpanded] = useState(false);
+  const [createTitleError, setCreateTitleError] = useState<string | null>(null);
   const [memberMenuId, setMemberMenuId] = useState<string | null>(null);
   const [memberMenuFlipUp, setMemberMenuFlipUp] = useState(false);
   const [statusTimeEnabled, setStatusTimeEnabled] = useState(false);
@@ -237,8 +244,16 @@ export function Sidebar({
   const handleCreateSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!newTitle.trim()) {
+      setCreateTitleError(
+        lang === 'zh'
+          ? '请输入对话名称'
+          : lang === 'ja'
+            ? '会話名を入力してください'
+            : 'Enter a conversation name'
+      );
       return;
     }
+    setCreateTitleError(null);
     onCreateConversation(newTitle, fromTemplate);
     setNewTitle('');
     setFromTemplate(false);
@@ -454,7 +469,65 @@ export function Sidebar({
                     </button>
                   </div>
                   {statusTimeError && (
-                    <div className="text-[10px] font-medium text-[#FF9BC9]">{statusTimeError}</div>
+                    <div
+                      data-testid="status-time-error"
+                      className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-medium text-[#FF9BC9]"
+                    >
+                      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{statusTimeError}</span>
+                      {onInspectErrorReport && (
+                        <button
+                          type="button"
+                          data-action="status-time-error-details"
+                          onClick={() =>
+                            onInspectErrorReport(
+                              createErrorDiagnosticReport({
+                                category: 'validation',
+                                title:
+                                  lang === 'zh'
+                                    ? '定时状态时间无效'
+                                    : lang === 'ja'
+                                      ? '状態切替時刻エラー'
+                                      : 'Scheduled Status Time Invalid',
+                                summary: statusTimeError,
+                                detail:
+                                  lang === 'zh'
+                                    ? '成员上下线/进出语音事件需要有效的年月日及 24 小时制时钟（HH:MM）。'
+                                    : lang === 'ja'
+                                      ? 'メンバーの状態変更予約には有効な日付と時刻（HH:MM）が必要です。'
+                                      : 'Scheduled member status changes require a valid date and 24-hour HH:MM time.',
+                                technicalMessage: `INVALID_STATUS_SCHEDULE_TIME: year=${statusTimeYear}, month=${statusTimeMonth}, day=${statusTimeDay}, time="${statusTimeClock}"`,
+                                whatHappened:
+                                  lang === 'zh'
+                                    ? `在成员「${member.name}」长按菜单中勾选「为状态切换添加时间」并点击状态时，日期或时间格式校验未通过。`
+                                    : lang === 'ja'
+                                      ? `メンバー「${member.name}」のメニューで時刻指定付きステータス変更を実行しようとしましたが、時刻形式が無効でした。`
+                                      : `Failed scheduling a timed status event for "${member.name}" due to invalid date/time.`,
+                                uiLanguage: lang,
+                                code: 'INVALID_STATUS_TIME',
+                                contextItems: [
+                                  { label: lang === 'zh' ? '目标成员' : lang === 'ja' ? '対象メンバー' : 'Member', value: member.name },
+                                  { label: lang === 'zh' ? '当前频道' : lang === 'ja' ? 'チャンネル' : 'Channel', value: activeChannelTitle },
+                                  {
+                                    label: lang === 'zh' ? '输入日期时间' : lang === 'ja' ? '入力日時' : 'Input Date/Time',
+                                    value: `${statusTimeYear}/${statusTimeMonth}/${statusTimeDay} ${statusTimeClock || '(empty)'}`,
+                                  },
+                                ],
+                                recentActions,
+                                suggestions:
+                                  lang === 'zh'
+                                    ? ['点击日期框旁的「同步推荐」填入合法时间后再选择状态。']
+                                    : lang === 'ja'
+                                      ? ['「推奨時刻をセット」を押して有効な日時を入力してください。']
+                                      : ['Click Sync to fill a valid suggested timestamp and try again.'],
+                              })
+                            )
+                          }
+                          className="shrink-0 cursor-pointer rounded border border-[#FE55A8]/60 bg-[#29203B] px-1.5 py-0.5 text-[9.5px] font-semibold text-[#FFD8EC] hover:border-[#FE55A8] hover:text-white"
+                        >
+                          {t.errorDetailsBtn}
+                        </button>
+                      )}
+                    </div>
                   )}
                   {memberEvents.length > 0 && (
                     <div className="mt-0.5 flex flex-col gap-1 border-t border-[#52486E] pt-1.5">
@@ -593,7 +666,7 @@ export function Sidebar({
               role="menu"
               data-testid="server-dropdown"
               onClick={(e) => e.stopPropagation()}
-              className="nc-modal-enter nc-scroll absolute left-2 right-2 top-[54px] z-50 max-h-[calc(100dvh-96px)] overflow-y-auto overflow-x-hidden rounded-[10px] border border-[#6B6483] bg-[#29203B] p-3 shadow-[0_18px_42px_rgba(0,0,0,0.72)]"
+              className="nc-modal-enter nc-scroll absolute left-2 right-2 top-[54px] z-50 max-h-[calc(var(--nc-app-height,100dvh)-96px)] overflow-y-auto overflow-x-hidden rounded-[10px] border border-[#6B6483] bg-[#29203B] p-3 shadow-[0_18px_42px_rgba(0,0,0,0.72)]"
             >
               <div className="mb-2 flex items-center justify-between gap-1 px-0.5">
                 <span className="truncate text-[11px] font-medium tracking-[0.04em] text-[#C5BED4]">
@@ -667,10 +740,74 @@ export function Sidebar({
                     type="text"
                     data-action="new-conv-title"
                     value={newTitle}
-                    onChange={(e) => setNewTitle(e.target.value)}
+                    onChange={(e) => {
+                      setNewTitle(e.target.value);
+                      if (createTitleError) {
+                        setCreateTitleError(null);
+                      }
+                    }}
                     placeholder={t.createConvPlaceholder}
                     className="h-[32px] w-full rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#A8A0B9] outline-none focus:border-[#45DDFD]/80"
                   />
+                  {createTitleError && (
+                    <div
+                      data-testid="create-conv-error"
+                      className="flex flex-wrap items-center justify-between gap-1.5 text-[10.5px] text-[#FF9BC9]"
+                    >
+                      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{createTitleError}</span>
+                      {onInspectErrorReport && (
+                        <button
+                          type="button"
+                          data-action="create-conv-error-details"
+                          onClick={() =>
+                            onInspectErrorReport(
+                              createErrorDiagnosticReport({
+                                category: 'validation',
+                                title:
+                                  lang === 'zh'
+                                    ? '对话名称为空'
+                                    : lang === 'ja'
+                                      ? '会話名が未入力'
+                                      : 'Conversation Title Empty',
+                                summary: createTitleError,
+                                detail:
+                                  lang === 'zh'
+                                    ? '新建对话需要填写非空白名称。'
+                                    : lang === 'ja'
+                                      ? '新規会話の作成には 1 文字以上の名前が必要です。'
+                                      : 'Enter at least one non-whitespace character for the conversation title.',
+                                technicalMessage: 'EMPTY_CONVERSATION_TITLE',
+                                whatHappened:
+                                  lang === 'zh'
+                                    ? '提交新建对话表单时名称为空。'
+                                    : lang === 'ja'
+                                      ? '新規会話フォームをタイトル空欄のまま送信しました。'
+                                      : 'Submitted the New Conversation form with an empty title.',
+                                uiLanguage: lang,
+                                code: 'EMPTY_CONVERSATION_TITLE',
+                                contextItems: [
+                                  { label: lang === 'zh' ? '当前模式' : lang === 'ja' ? 'モード' : 'Mode', value: aiMode ? 'AI' : mode, group: 'state' },
+                                  { label: lang === 'zh' ? '复制模板' : lang === 'ja' ? 'テンプレ複製' : 'Copy Template', value: String(fromTemplate), group: 'state' },
+                                  { label: lang === 'zh' ? '现有对话数' : lang === 'ja' ? '会話数' : 'Conversations', value: String(conversations.length), group: 'state' },
+                                  { label: lang === 'zh' ? '当前会话' : lang === 'ja' ? '選択中会話' : 'Active Chat', value: activeConversationId, group: 'state' },
+                                ],
+                                recentActions,
+                                suggestions:
+                                  lang === 'zh'
+                                    ? ['填入对话名称后再次提交。']
+                                    : lang === 'ja'
+                                      ? ['タイトルを入力してから作成を押してください。']
+                                      : ['Type a conversation title and submit again.'],
+                              })
+                            )
+                          }
+                          className="shrink-0 cursor-pointer rounded border border-[#FE55A8]/60 bg-[#29203B] px-1.5 py-0.5 text-[10px] font-semibold text-[#FFD8EC] hover:border-[#FE55A8] hover:text-white"
+                        >
+                          {t.errorDetailsBtn}
+                        </button>
+                      )}
+                    </div>
+                  )}
                   <label className="flex cursor-pointer items-center gap-2 text-[11px] text-[#D8D2E3]">
                     <input
                       type="checkbox"

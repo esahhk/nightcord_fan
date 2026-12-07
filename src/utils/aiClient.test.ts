@@ -1,23 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  AI_OFFICIAL_PROVIDER_PRESETS,
   AI_PROTOCOL_METAS,
   DEFAULT_AI_GLOBAL_CONFIG,
   appendUsageRecordToState,
   buildAiChatPayload,
   buildDedicatedTimeAnalyzerPrompt,
+  buildTimeFrequencyDirective,
   computeAiAutoChatDelayMs,
   createDefaultAiCharacterConfig,
   createEmptyUsageState,
   describeMemberPresenceStatus,
+  detectOfficialProviderPresetId,
   editMessageText,
   enforceDetailedCharLimit,
+  enforceShortReplyLength,
   extractMentionedCharacters,
   extractProviderUsage,
   formatAiConversationTranscript,
   getAiCharacterConfig,
   getEligibleAiCharacters,
   getNightcordCharacterPresetPrompt,
+  getOfficialProviderPresetById,
+  getPresetModelsForEndpoint,
   isMemberOnlineForAi,
   normalizeAiEndpoint,
   parseAiDateTimeTag,
@@ -61,6 +67,7 @@ import type {
   AiOutputLanguage,
   AiTimeFrequency,
   AiUsageRecord,
+  ChatMessage,
 } from '../types/nightcord';
 
 test('isAiSubpageLocation recognizes /ai, ?view=ai, and #ai routes', () => {
@@ -1664,6 +1671,114 @@ test('requestAiCompletion handles thinkingEnabled payloads with 400 fallback, st
     globalThis.fetch = originalFetch;
   }
 });
+
+test('official provider presets cover common endpoints and return curated models cleanly', () => {
+  const deepseek = getOfficialProviderPresetById('deepseek');
+  assert.ok(deepseek);
+  assert.equal(deepseek.protocol, 'deepseek');
+  assert.equal(deepseek.baseUrl, 'https://api.deepseek.com/v1');
+
+  const zhipu = getOfficialProviderPresetById('zhipu');
+  assert.ok(zhipu);
+  assert.equal(zhipu.protocol, 'openai');
+  assert.ok(zhipu.models.includes('glm-4-flash'));
+
+  assert.equal(
+    detectOfficialProviderPresetId('openai', 'https://open.bigmodel.cn/api/paas/v4/'),
+    'zhipu'
+  );
+  assert.equal(
+    detectOfficialProviderPresetId('openai', 'https://dashscope.aliyuncs.com/compatible-mode/v1'),
+    'qwen'
+  );
+  assert.equal(
+    detectOfficialProviderPresetId('gemini', 'https://generativelanguage.googleapis.com/v1beta'),
+    'gemini'
+  );
+  assert.equal(
+    detectOfficialProviderPresetId('openai', 'https://my-private-proxy.example.com/v1'),
+    'custom'
+  );
+
+  assert.deepEqual(
+    getPresetModelsForEndpoint('openai', 'https://api.siliconflow.cn/v1'),
+    getOfficialProviderPresetById('siliconflow')?.models
+  );
+  assert.deepEqual(
+    getPresetModelsForEndpoint('openai', 'https://my-private-proxy.example.com/v1'),
+    AI_PROTOCOL_METAS.openai.presetModels
+  );
+  assert.ok(AI_OFFICIAL_PROVIDER_PRESETS.length >= 10);
+});
+
+test('enforceShortReplyLength keeps concise single-line pings intact and trims multi-sentence/overlong output', () => {
+  assert.equal(enforceShortReplyLength('うん'), 'うん');
+  assert.equal(enforceShortReplyLength('了解、もうすぐ行く'), '了解、もうすぐ行く');
+  assert.equal(enforceShortReplyLength('  yeah, almost done  '), 'yeah, almost done');
+
+  const multiCjk =
+    'なるほど、それなら助かるよ！ついでにさっきのラフも今すぐ直して再アップしておくから少し待っててね。';
+  assert.equal(enforceShortReplyLength(multiCjk), 'なるほど、それなら助かるよ！');
+
+  const multiLine = 'うん、見た。\nところで今日の25時の作業ってどう進める予定？いろいろ話そう！';
+  assert.equal(enforceShortReplyLength(multiLine), 'うん、見た。');
+
+  const longSingleCjk =
+    '夜遅くまで作業お疲れさま今日はもう少し進めてから寝ようと思ってるけどそっちはどうかな';
+  const trimmedCjk = enforceShortReplyLength(longSingleCjk);
+  assert.ok(Array.from(trimmedCjk).length <= 36);
+
+  const longEn =
+    'Yeah that sounds good to me! Actually let us go ahead and check the vocal stems again after midnight.';
+  assert.equal(enforceShortReplyLength(longEn), 'Yeah that sounds good to me!');
+});
+
+test('anti-clustering time pacing guardrail activates on dense clusters in low and somewhat_low modes', () => {
+  const k = INITIAL_CHARACTERS[0];
+  const baseDate = new Date(2026, 10, 23, 23, 0, 0);
+  const denseHistory: ChatMessage[] = [
+    createOutgoingMessage('1本目', k, baseDate, {
+      timestamp: '昨日 23:01',
+      sentAt: { year: 2026, month: 11, day: 23, hour: 23, minute: 1 },
+    })!,
+    createOutgoingMessage('2本目', k, baseDate, {
+      timestamp: '昨日 23:03',
+      sentAt: { year: 2026, month: 11, day: 23, hour: 23, minute: 3 },
+    })!,
+    createOutgoingMessage('3本目', k, baseDate, {
+      timestamp: '昨日 23:05',
+      sentAt: { year: 2026, month: 11, day: 23, hour: 23, minute: 5 },
+    })!,
+  ];
+
+  const lowPayload = buildAiChatPayload(k, denseHistory, '', INITIAL_CHARACTERS, {
+    timeMode: 'ai_inferred',
+    timeFrequency: 'low',
+    now: baseDate,
+  });
+  assert.match(lowPayload.systemInstruction, /ANTI-CLUSTERING OVERRIDE/);
+  assert.match(buildTimeFrequencyDirective('low'), /2–14\+ hours/);
+
+  const analyzer = buildDedicatedTimeAnalyzerPrompt({
+    speakerName: k.name,
+    cleanedReply: '了解',
+    history: denseHistory,
+    timeFrequency: 'low',
+    allCharacters: INITIAL_CHARACTERS,
+    prevDt: denseHistory[2].sentAt,
+    now: baseDate,
+  });
+  assert.match(analyzer.userPrompt, /ANTI-CLUSTERING OVERRIDE/);
+  assert.doesNotMatch(analyzer.userPrompt, /0–5 min bursts/);
+
+  const balancedPayload = buildAiChatPayload(k, denseHistory, '', INITIAL_CHARACTERS, {
+    timeMode: 'ai_inferred',
+    timeFrequency: 'balanced',
+    now: baseDate,
+  });
+  assert.match(balancedPayload.systemInstruction, /ANTI-CLUSTERING HINT/);
+});
+
 
 
 

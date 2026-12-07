@@ -33,6 +33,40 @@ export function parseAnalyticsCountResponse(payload: unknown): number | null {
 
 export const NIGHTCORD_CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v2.7',
+    date: '2026-12-05',
+    accent: '#45DDFD',
+    locales: {
+      zh: {
+        title: '月牙图标细节精修、官方接口预设与简洁节奏提示词优化',
+        items: [
+          '重绘全站 Nightcord 月牙图标（Canvas、SVG 降级、网页图标、模板代码、SKILL.md 与管理页），收细右侧连接弧线并把月牙两端修出尖细过渡',
+          '在全局接口、成员独立设置中新增常见官方提供商预设（OpenAI、DeepSeek、Google Gemini、Anthropic Claude、OpenRouter、xAI、Moonshot、智谱清言、通义千问、硅基流动、Groq），选定即可自动填好协议、地址与对应模型列表',
+          '强化 AI 简洁模式提示词与运行时护栏（哪怕时间跨度拉长也不写长篇寒暄汇总），并在低频/偏低频/均衡时间推算中加入防扎堆间隔校正',
+          '优化小屏移动端长词换行、编辑栏展开区滚动上限及路由切换残留弹窗清理',
+        ],
+      },
+      ja: {
+        title: '三日月アイコン微調整・公式APIプリセット・簡潔会話と間隔最適化',
+        items: [
+          'アプリ全体（Canvas・SVG・favicon・テンプレート・SKILL.md・管理ページ）の Nightcord 三日月アイコンを再調整し、右側の連結線を極細にして両端の先端をよりシャープに修正',
+          '全体・メンバー別 API 設定に主要公式プロバイダプリセット（OpenAI / DeepSeek / Google Gemini / Anthropic Claude / OpenRouter / xAI / Moonshot / 智譜 / 通義千問 / SiliconFlow / Groq）を追加',
+          '「短め」モードの指示と出力ガードレールを強化し、時間経過後でも自然な一言返信を維持するよう改善。低頻度／やや低頻度／バランス時の時刻密集を抑える間隔ルールを強化',
+          'モバイル幅での長いURL折り返し、編集パネル展開時のスクロール制御、画面遷移時のポップアップ整理を修正',
+        ],
+      },
+      en: {
+        title: 'Crescent Icon Refinement, Official Provider Presets & Pacing Polish',
+        items: [
+          'Refined the Nightcord crescent moon icon across Canvas, SVG, favicon, templates, SKILL.md, and /admin so the horns taper sharply into a delicate hairline right arc',
+          'Added beginner-friendly official provider presets (OpenAI, DeepSeek, Google Gemini, Anthropic Claude, OpenRouter, xAI, Moonshot, Zhipu GLM, Qwen, SiliconFlow, Groq) with instant protocol, base URL, and curated model selection',
+          'Tightened short-reply prompt rules and runtime sentence guarding even after long time jumps, plus anti-clustering time-gap rules for balanced/low-frequency AI timestamps',
+          'Fixed long-word wrapping on narrow viewports, compact mobile scroll height for expanded role composer panels, and modal cleanup on hash navigation',
+        ],
+      },
+    },
+  },
+  {
     version: 'v2.6',
     date: '2026-12-04',
     accent: '#45DDFD',

@@ -382,6 +382,7 @@ test('UI template subpage routing and standalone template exports are valid', ()
   assert.ok(NIGHTCORD_STYLE_SKILL_MD.includes('228px'));
   assert.ok(NIGHTCORD_STYLE_SKILL_MD.includes('52px'));
   assert.ok(NIGHTCORD_STYLE_SKILL_MD.includes('M 50 7 A 43 43'));
+  assert.ok(NIGHTCORD_STYLE_SKILL_MD.includes('M 59.3 11.8 A 32.5 38.2'));
   assert.ok(getUiText('zh').templateSkillTab.includes('SKILL.md'));
   assert.ok(getUiText('ja').templateSkillDownloadBtn.includes('SKILL.md'));
   assert.ok(getUiText('en').templateSkillJumpBtn.includes('SKILL.md'));
@@ -820,7 +821,7 @@ test('isAdminSubpageLocation, parseAnalyticsCountResponse, and NIGHTCORD_CHANGEL
 
   assert.deepEqual(
     NIGHTCORD_CHANGELOG.map((entry) => entry.version),
-    ['v2.6', 'v2.5', 'v2.4', 'v2.3', 'v2.2', 'v2.1', 'v2.0']
+    ['v2.7', 'v2.6', 'v2.5', 'v2.4', 'v2.3', 'v2.2', 'v2.1', 'v2.0']
   );
   for (const entry of NIGHTCORD_CHANGELOG) {
     assert.ok(entry.version);

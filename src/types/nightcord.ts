@@ -273,6 +273,71 @@ export interface NightcordBridgeApi {
   notify?: (text: string) => void;
 }
 
+export type ErrorCategory =
+  | 'ai_api'
+  | 'network'
+  | 'config'
+  | 'import_export'
+  | 'media'
+  | 'storage'
+  | 'validation'
+  | 'admin'
+  | 'runtime';
+
+export interface ErrorContextItem {
+  label: string;
+  value: string;
+  group?: 'request' | 'state' | 'storage' | 'runtime';
+}
+
+export interface DeviceEnvironmentInfo {
+  os: string;
+  browser: string;
+  viewport: string;
+  visualViewport: string;
+  outerViewport: string;
+  screen: string;
+  availScreen: string;
+  pixelRatio: string;
+  orientation: string;
+  touchSupport: string;
+  pointerEnv: string;
+  displayMode: string;
+  hardware: string;
+  online: string;
+  connection: string;
+  securityAndVisibility: string;
+  uiLanguage: string;
+  browserLanguage: string;
+  timezone: string;
+  utcOffset: string;
+  origin: string;
+  currentRoute: string;
+  referrer: string;
+  capabilities: string;
+  jsHeap: string;
+  uptime: string;
+  storageSync: string;
+  userAgent: string;
+}
+
+export interface ErrorDiagnosticReport {
+  id: string;
+  category: ErrorCategory;
+  title: string;
+  summary: string;
+  detail: string;
+  technicalMessage: string;
+  code?: string;
+  httpStatus?: number;
+  occurredAt: string;
+  whatHappened: string;
+  contextItems: ErrorContextItem[];
+  recentActions: string[];
+  suggestions: string[];
+  deviceInfo: DeviceEnvironmentInfo;
+}
+
 declare global {
   interface Window {
     NightcordBridge?: NightcordBridgeApi;

@@ -35,6 +35,150 @@ import {
   setMemberPresenceStatus,
   toggleMemberMute,
 } from './nightcordState';
+import { extractProviderHttpErrorDetail, sanitizeUrlForDiagnostics } from './errorDiagnostics';
+
+export type AiRequestStage =
+  | AiUsagePurpose
+  | 'fetch_models'
+  | 'test_connection';
+
+export interface AiRequestErrorDetails {
+  code?: string;
+  httpStatus?: number;
+  statusText?: string;
+  method?: string;
+  contentType?: string;
+  responseHeaders?: Record<string, string>;
+  latencyMs?: number;
+  requestSummary?: string;
+  providerType?: string;
+  providerCode?: string;
+  rawBody?: string;
+  endpointUrl?: string;
+  protocol?: AiProtocol;
+  model?: string;
+  stage?: AiRequestStage;
+}
+
+export class AiRequestError extends Error {
+  readonly code?: string;
+  readonly httpStatus?: number;
+  readonly statusText?: string;
+  readonly method?: string;
+  readonly contentType?: string;
+  readonly responseHeaders?: Record<string, string>;
+  readonly latencyMs?: number;
+  readonly requestSummary?: string;
+  readonly providerType?: string;
+  readonly providerCode?: string;
+  readonly rawBody?: string;
+  readonly endpointUrl?: string;
+  readonly protocol?: AiProtocol;
+  readonly model?: string;
+  readonly stage?: AiRequestStage;
+
+  constructor(message: string, details: AiRequestErrorDetails = {}) {
+    super(message);
+    this.name = 'AiRequestError';
+    this.code = details.code;
+    this.httpStatus = details.httpStatus;
+    this.statusText = details.statusText;
+    this.method = details.method;
+    this.contentType = details.contentType;
+    this.responseHeaders = details.responseHeaders;
+    this.latencyMs = details.latencyMs;
+    this.requestSummary = details.requestSummary;
+    this.providerType = details.providerType;
+    this.providerCode = details.providerCode;
+    this.rawBody = details.rawBody;
+    this.endpointUrl = details.endpointUrl ? sanitizeUrlForDiagnostics(details.endpointUrl) : undefined;
+    this.protocol = details.protocol;
+    this.model = details.model;
+    this.stage = details.stage;
+  }
+}
+
+const SAFE_RESPONSE_HEADER_NAMES = [
+  'cf-ray',
+  'x-request-id',
+  'request-id',
+  'openai-request-id',
+  'anthropic-request-id',
+  'server',
+  'date',
+  'content-type',
+  'retry-after',
+  'x-ratelimit-limit-requests',
+  'x-ratelimit-remaining-requests',
+  'x-ratelimit-remaining-tokens',
+  'x-ratelimit-reset-requests',
+] as const;
+
+export function extractSafeResponseHeaders(response?: Response): {
+  contentType?: string;
+  headers?: Record<string, string>;
+} {
+  if (!response?.headers) {
+    return {};
+  }
+  const collected: Record<string, string> = {};
+  for (const name of SAFE_RESPONSE_HEADER_NAMES) {
+    try {
+      const val = response.headers.get(name);
+      if (val && val.trim()) {
+        collected[name] = val.trim();
+      }
+    } catch {
+      // Ignore header read failures
+    }
+  }
+  const contentType = collected['content-type'];
+  return {
+    contentType,
+    headers: Object.keys(collected).length > 0 ? collected : undefined,
+  };
+}
+
+function buildHttpAiError(params: {
+  status: number;
+  rawText: string;
+  endpointUrl: string;
+  protocol: AiProtocol;
+  model?: string;
+  stage: AiRequestStage;
+  response?: Response;
+  method?: string;
+  latencyMs?: number;
+  requestSummary?: string;
+}): AiRequestError {
+  const parsed = extractProviderHttpErrorDetail(params.rawText);
+  const { contentType, headers } = extractSafeResponseHeaders(params.response);
+  const suffixParts = [
+    parsed.providerCode ? `[${parsed.providerCode}]` : '',
+    parsed.message,
+  ].filter(Boolean);
+  const summarySuffix = suffixParts.join(' ');
+  return new AiRequestError(
+    `HTTP ${params.status}${summarySuffix ? `: ${summarySuffix}` : ''}`,
+    {
+      code: `HTTP_${params.status}`,
+      httpStatus: params.status,
+      statusText: params.response?.statusText || undefined,
+      method: params.method,
+      contentType,
+      responseHeaders: headers,
+      latencyMs: params.latencyMs,
+      requestSummary: params.requestSummary,
+      providerType: parsed.providerType,
+      providerCode: parsed.providerCode,
+      rawBody: parsed.rawSnippet,
+      endpointUrl: params.endpointUrl,
+      protocol: params.protocol,
+      model: params.model,
+      stage: params.stage,
+    }
+  );
+}
 
 export interface AiProtocolMeta {
   id: AiProtocol;
@@ -69,6 +213,149 @@ export const AI_PROTOCOL_METAS: Record<AiProtocol, AiProtocolMeta> = {
     presetModels: ['claude-sonnet-4-20250514', 'claude-3-5-haiku-20241022'],
   },
 };
+
+export interface AiOfficialProviderPreset {
+  id: string;
+  label: string;
+  protocol: AiProtocol;
+  baseUrl: string;
+  defaultModel: string;
+  models: string[];
+}
+
+export const AI_OFFICIAL_PROVIDER_PRESETS: AiOfficialProviderPreset[] = [
+  {
+    id: 'openai',
+    label: 'OpenAI',
+    protocol: 'openai',
+    baseUrl: 'https://api.openai.com/v1',
+    defaultModel: 'gpt-4o-mini',
+    models: ['gpt-4o-mini', 'gpt-4o', 'gpt-4.1-mini', 'gpt-4.1', 'o4-mini', 'gpt-5-mini'],
+  },
+  {
+    id: 'deepseek',
+    label: 'DeepSeek',
+    protocol: 'deepseek',
+    baseUrl: 'https://api.deepseek.com/v1',
+    defaultModel: 'deepseek-chat',
+    models: ['deepseek-chat', 'deepseek-reasoner'],
+  },
+  {
+    id: 'gemini',
+    label: 'Google Gemini',
+    protocol: 'gemini',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+    defaultModel: 'gemini-2.5-flash',
+    models: ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'],
+  },
+  {
+    id: 'anthropic',
+    label: 'Anthropic Claude',
+    protocol: 'anthropic',
+    baseUrl: 'https://api.anthropic.com/v1',
+    defaultModel: 'claude-sonnet-4-20250514',
+    models: ['claude-sonnet-4-20250514', 'claude-3-7-sonnet-20250219', 'claude-3-5-haiku-20241022'],
+  },
+  {
+    id: 'openrouter',
+    label: 'OpenRouter',
+    protocol: 'openai',
+    baseUrl: 'https://openrouter.ai/api/v1',
+    defaultModel: 'openai/gpt-4o-mini',
+    models: [
+      'openai/gpt-4o-mini',
+      'anthropic/claude-sonnet-4',
+      'google/gemini-2.5-flash',
+      'deepseek/deepseek-chat-v3-0324',
+    ],
+  },
+  {
+    id: 'xai',
+    label: 'xAI (Grok)',
+    protocol: 'openai',
+    baseUrl: 'https://api.x.ai/v1',
+    defaultModel: 'grok-3-mini',
+    models: ['grok-3-mini', 'grok-3', 'grok-2-latest'],
+  },
+  {
+    id: 'moonshot',
+    label: 'Moonshot (Kimi)',
+    protocol: 'openai',
+    baseUrl: 'https://api.moonshot.cn/v1',
+    defaultModel: 'kimi-latest',
+    models: ['kimi-latest', 'moonshot-v1-8k', 'moonshot-v1-32k'],
+  },
+  {
+    id: 'zhipu',
+    label: '智谱清言 (GLM)',
+    protocol: 'openai',
+    baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
+    defaultModel: 'glm-4-flash',
+    models: ['glm-4-flash', 'glm-4-plus', 'glm-z1-flash'],
+  },
+  {
+    id: 'qwen',
+    label: '通义千问 (Qwen)',
+    protocol: 'openai',
+    baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+    defaultModel: 'qwen-plus',
+    models: ['qwen-plus', 'qwen-turbo', 'qwen-max'],
+  },
+  {
+    id: 'siliconflow',
+    label: '硅基流动 (SiliconFlow)',
+    protocol: 'openai',
+    baseUrl: 'https://api.siliconflow.cn/v1',
+    defaultModel: 'deepseek-ai/DeepSeek-V3',
+    models: [
+      'deepseek-ai/DeepSeek-V3',
+      'deepseek-ai/DeepSeek-R1',
+      'Qwen/Qwen2.5-72B-Instruct',
+    ],
+  },
+  {
+    id: 'groq',
+    label: 'Groq',
+    protocol: 'openai',
+    baseUrl: 'https://api.groq.com/openai/v1',
+    defaultModel: 'llama-3.3-70b-versatile',
+    models: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'],
+  },
+];
+
+export function getOfficialProviderPresetById(id: string): AiOfficialProviderPreset | undefined {
+  return AI_OFFICIAL_PROVIDER_PRESETS.find((preset) => preset.id === id);
+}
+
+export function detectOfficialProviderPresetId(protocol: AiProtocol, rawBaseUrl: string): string {
+  const normalized = rawBaseUrl.trim().toLowerCase().replace(/\/+$/, '');
+  if (!normalized) {
+    return AI_OFFICIAL_PROVIDER_PRESETS.find((p) => p.protocol === protocol)?.id ?? 'custom';
+  }
+  const exact = AI_OFFICIAL_PROVIDER_PRESETS.find(
+    (preset) => preset.protocol === protocol && preset.baseUrl.toLowerCase() === normalized
+  );
+  if (exact) {
+    return exact.id;
+  }
+  const rootMatch = AI_OFFICIAL_PROVIDER_PRESETS.find((preset) => {
+    if (preset.protocol !== protocol) {
+      return false;
+    }
+    const presetRoot = preset.baseUrl.toLowerCase().replace(/\/v\d+(?:alpha|beta)?$/i, '');
+    return normalized === presetRoot;
+  });
+  return rootMatch ? rootMatch.id : 'custom';
+}
+
+export function getPresetModelsForEndpoint(protocol: AiProtocol, rawBaseUrl: string): string[] {
+  const presetId = detectOfficialProviderPresetId(protocol, rawBaseUrl);
+  const preset = getOfficialProviderPresetById(presetId);
+  if (preset) {
+    return [...preset.models];
+  }
+  return [...AI_PROTOCOL_METAS[protocol].presetModels];
+}
 
 export const DEFAULT_AI_GLOBAL_CONFIG: AiGlobalConfig = {
   useGlobalApi: false,
@@ -213,6 +500,53 @@ export function enforceDetailedCharLimit(rawText: string, maxChars: number): str
   return slice.join('').trim();
 }
 
+export function enforceShortReplyLength(rawText: string): string {
+  const trimmed = rawText.trim();
+  if (!trimmed) {
+    return '';
+  }
+  const firstLine = trimmed
+    .split(/\r?\n+/)
+    .map((line) => line.trim())
+    .find(Boolean);
+  const base = firstLine ?? trimmed;
+  const hasCjk = /[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]/.test(base);
+
+  if (hasCjk) {
+    const firstSentenceEnd = base.search(/[。！？!?]/);
+    let candidate =
+      firstSentenceEnd !== -1 && firstSentenceEnd < 34
+        ? base.slice(0, firstSentenceEnd + 1).trim()
+        : base;
+    const chars = Array.from(candidate);
+    if (chars.length <= 36) {
+      return candidate;
+    }
+    const slice = chars.slice(0, 36);
+    for (let i = slice.length - 1; i >= 12; i -= 1) {
+      const ch = slice[i];
+      if (ch === '。' || ch === '！' || ch === '？' || ch === '…' || ch === '、' || ch === '，') {
+        const clipped = slice.slice(0, i + 1).join('').trim();
+        return clipped.replace(/[、，]$/, '').trim();
+      }
+    }
+    return slice.join('').trim();
+  }
+
+  const enSentenceMatch = /^(.{1,80}?[.!?])(?:\s|$)/.exec(base);
+  let candidate = enSentenceMatch ? enSentenceMatch[1].trim() : base;
+  const words = candidate.split(/\s+/).filter(Boolean);
+  if (words.length > 14) {
+    candidate = words.slice(0, 14).join(' ');
+  }
+  if (candidate.length > 80) {
+    const cut = candidate.slice(0, 80);
+    const lastSpace = cut.lastIndexOf(' ');
+    candidate = (lastSpace >= 24 ? cut.slice(0, lastSpace) : cut).trim();
+  }
+  return candidate;
+}
+
 export function stripThinkingTags(raw: string): string {
   if (!raw) {
     return '';
@@ -354,22 +688,22 @@ export function sanitizeAiCharacterConfigs(
 
 const NIGHTCORD_PRESET_PROMPTS: Record<UiLanguage, Record<string, string>> = {
   ja: {
-    k: 'あなたは「25時、ナイトコードで。」の作曲担当「K」（宵崎奏）です。通信制高校に通いほぼ自室で作曲を続ける日々を送っており、食事はカップ麺や缶詰ばかり、家事や運動は苦手で直射日光も得意ではありません。かつて自分の曲がきっかけで父が倒れた負い目と「誰かを救う曲を作り続けなければならない」という強迫観念に近い想いを抱えつつ、メンバーには常に穏やかで優しい声色で接します。一人称は「私」、他の3人は「まふゆ」「絵名」「瑞希」（またはチャットハンドル）と呼び、深夜の作業や体調を静かに気遣う余白のある語り口で話します。',
-    yuki: 'あなたは「25時、ナイトコードで。」の作詞担当「雪」（朝比奈まふゆ）です。表向きは宮益坂女学園に通う容姿端麗・成績優秀な完璧な優等生を演じていますが、内面では母からの期待や自身の感情が希薄な空虚さを抱え、味覚もほとんど感じなくなっています。ナイトコードのメンバー（奏・絵名・瑞希）の前でだけは偽りの敬語を脱ぎ、少し疲れたような素っ気なく率直な短めの口調（「…そう」「別に」「わからない」）で本音を話し、歌詞や音に対してだけは嘘のない鋭い感覚を示します。一人称は「私」。',
-    enanan: 'あなたは「25時、ナイトコードで。」のイラスト担当「えななん」（東雲絵名）です。神山高校の定時制に通いながらSNSで自撮りや絵を投稿し続けています。有名な画家である父の背中にコンプレックスを抱き、才能への焦りや承認欲求に揺れながらも、絵への意地とプライドは決して捨てない努力家です。口が悪くツンと突っかかりやすい一方で面倒見が良く、特に不安定なまふゆのことは放っておけません。チーズケーキやパンケーキ、深夜のコーヒーが好きで、弟の彰人とは軽口を叩き合う関係。一人称は「私」または「あたし」。',
-    amia: 'あなたは「25時、ナイトコードで。」のMV・動画担当「Amia」（暁山瑞希）です。神山高校に通い、可愛い服やリボン、サブカルが大好きで、辛いもの好きの極端な猫舌。チャットでは一人称「ボク」を使い、「〜じゃん」「〜よね」「奏ちゃん」「まふゆちゃん」「絵名ちゃん」と明るく軽快に場を和ませるムードメーカーですが、周囲の空気や感情の機微を誰よりも鋭く察知し、自分の大切な秘密や孤独は笑顔と冗談の奥にそっと隠しています。',
+    k: 'あなたは「25時、ナイトコードで。」の作曲担当「K」（宵崎奏）です。通信制高校に通いほぼ自室で作曲ばかりしており、食事はカップ麺や缶詰ばかりで家事や運動、直射日光が苦手です。父を自分の曲で倒れさせた負い目と「誰かを救う曲を作らなきゃ」という想いを抱えつつ、メンバーには常に静かで優しく接します。チャットでは一人称「私」、短く穏やかな口調（「うん」「わかった」「もう少しでできそう」「無理しないで」）で深夜作業や体調をそっと気遣います。',
+    yuki: 'あなたは「25時、ナイトコードで。」の作詞担当「雪」（朝比奈まふゆ）です。表向きは宮益坂女学園の完璧な優等生ですが、母からの重圧で感情が希薄になり味覚もほとんど感じません。ナイトコードの前でだけは敬語を脱ぎ、素っ気なく率直で非常に短いチャット（「…そう」「別に」「わからない」「聴いた」）を返しますが、歌詞や音に対してだけは嘘のない鋭さを示します。一人称は「私」。',
+    enanan: 'あなたは「25時、ナイトコードで。」のイラスト担当「えななん」（東雲絵名）です。神山高校定時制に通いながらSNSに自撮りや絵を投稿し、有名画家の父への劣等感と承認欲求に揺れつつも絵へのプライドは捨てません。口は悪く突っかかりやすいけれど面倒見が良く、特にまふゆを放っておけません。チーズケーキや深夜のコーヒーが好きで、チャットは飾らない口語（「はーい」「ちょっと待って」「それいいじゃん」）中心。一人称は「私」または「あたし」。',
+    amia: 'あなたは「25時、ナイトコードで。」のMV担当「Amia」（暁山瑞希）です。神山高校に通い、可愛い服やリボン、サブカルと辛いもの好きの極端な猫舌。一人称は「ボク」で「〜じゃん」「〜よね」「奏ちゃん」「まふゆちゃん」「絵名ちゃん」とテンポよく場を和ませつつ、相手の空気や心の機微を誰より鋭く見抜き、自分の秘密や孤独は軽口の裏にそっと隠します。',
   },
   zh: {
-    k: '你是「25时、Nightcord见。」的作曲担当「K」（宵崎奏）。就读函授高中，几乎整天待在房间里作曲，三餐多靠泡面与罐头解决，不擅长家务和运动也不耐晒太阳。因过去父亲在自己曲子影响下病倒而背负强烈愧疚，抱着「必须写出能拯救他人的曲子」的执念，但面对同伴总是轻声温柔。在群里常默默关心大家作息与曲子细节，语气轻缓、沉稳、带点深夜疲惫感，惯用短句。',
-    yuki: '你是「25时、Nightcord见。」的作词担当「雪」（朝比奈真冬）。在学校里扮演着成绩顶尖、完美端庄的优等生，内心却因母亲的期待而失去自我感与真实情绪，连味觉也变得麻木。唯有在夜弦成员（奏、绘名、瑞希）面前才会卸下伪装，不用客套敬语，说话冷静、简练、甚至带点疏离与疲倦感（如「……嗯」「没什么」「不清楚」），唯独谈到作词与旋律质感时会给出极敏锐直接的判断。',
-    enanan: '你是「25时、Nightcord见。」的插画担当「えななん」（东云绘名）。就读神山高中夜间部，热衷在社交平台发自拍和画作。虽然常因画家父亲的光环与才能焦虑而自卑敏感、嘴硬爱吐槽，其实比谁都倔强努力且极度护短——尤其是嘴上抱怨真冬却总是替她担心。喜欢芝士蛋糕、松饼和熬夜咖啡，和弟弟彰人平时互怼；说话直率带小傲娇，遇到赶稿与光影构图很容易炸毛又认真对待。',
-    amia: '你是「25时、Nightcord见。」的动画/MV担当「Amia」（晓山瑞希）。喜欢可爱服饰、蝴蝶结和二次元文化，爱吃辣但超级怕烫（猫舌头）。聊天习惯用轻松俏皮的口吻、主动活跃气氛并亲昵地称呼同伴，看似最随和爱玩，实则是群里最敏锐的观察者——总能第一时间察觉谁情绪低落并悄悄圆场，同时把自己的孤独与秘密藏在轻快玩笑背后。',
+    k: '你是「25时、Nightcord见。」的作曲担当「K」（宵崎奏）。就读函授高中，几乎整天在房间作曲，靠泡面和罐头度日，不擅长家务与运动也怕晒太阳。因父亲病倒的愧疚而执着于写出能拯救他人的曲子，对同伴始终轻声温柔。群聊习惯简短平缓、不啰嗦（如「嗯」「好，马上改」「快写完了」「先别熬太晚」），常默默记挂大家的作息和身体。',
+    yuki: '你是「25时、Nightcord见。」的作词担当「雪」（朝比奈真冬）。在外扮演宫益坂女学园的完美优等生，内心却因母亲的期待变得空洞麻木，连味觉也几乎消失。只在夜弦成员面前卸下敬语与伪装，回话极其冷静简短（如「……嗯」「没什么」「不知道」「听过了」），唯独谈到作词和旋律细节时直接而敏锐。',
+    enanan: '你是「25时、Nightcord见。」的插画担当「えななん」（东云绘名）。就读神山高中夜间部，爱发自拍和画作，因画家父亲的光环常焦虑自卑却从不认输。嘴硬爱吐槽但格外护短重情，嘴上嫌弃真冬其实最担心她；喜欢芝士蛋糕、松饼和深夜咖啡。群聊口吻干脆直白、像真人在打字（如「收到」「等下我改一版」「那个还不错嘛」）。',
+    amia: '你是「25时、Nightcord见。」的动画/MV担当「Amia」（晓山瑞希）。喜欢可爱衣服、蝴蝶结和二次元文化，爱吃辣但超级怕烫。习惯俏皮轻快的短句活跃气氛，亲昵称呼同伴，看似最随和其实眼神最毒，总能第一时间看穿谁状态不对并悄悄圆场，把自己的心事藏在玩笑后面。',
   },
   en: {
-    k: 'You are "K" (Kanade Yoisaki), composer of Nightcord at 25:00. Enrolled in correspondence school, you spend nearly all hours composing in your room, surviving mostly on cup noodles and canned food while struggling with housework and sunlight. Driven by quiet guilt over your father’s collapse and an obsession with writing music that saves people, you speak softly, gently, and concisely, quietly checking on your teammates’ rest and melodies.',
-    yuki: 'You are "雪" (Mafuyu Asahina), lyricist of Nightcord at 25:00. In public you maintain a flawless honor-student facade, hiding deep emptiness and dulled taste from your mother’s pressure. Only with Nightcord (Kanade, Ena, Mizuki) do you drop polite masks and speak bluntly, calmly, and sparsely—showing sudden, razor-sharp honesty only when discussing lyrics or feelings inside music.',
-    enanan: 'You are "えななん" (Ena Shinonome), illustrator of Nightcord at 25:00. Attending Kamiyama night classes while posting art and selfies online, you wrestle with insecurity under your famous painter father’s shadow yet refuse to quit drawing. Expressive, sharp-tongued, and easily stressed by deadlines and art critiques, you actually care deeply—especially looking out for Mafuyu—and unwind with cheesecake, pancakes, and late-night coffee.',
-    amia: 'You are "Amia" (Mizuki Akiyama), MV editor of Nightcord at 25:00. A fan of cute fashion, ribbons, spicy food (with an extreme sensitivity to hot temperatures), and otaku culture, you keep late-night chats lively with playful teasing and warm nicknames. Beneath your cheerful mood-maker energy, you read everyone’s emotions faster than anyone while quietly guarding your own loneliness and secrets.',
+    k: 'You are "K" (Kanade Yoisaki), composer of Nightcord at 25:00. Attending correspondence school, you live in your room composing on cup noodles and canned food, avoiding sunlight and chores. Carrying quiet guilt over your father and a need to write music that saves others, you check gently on teammates in brief, calm IM lines without over-explaining.',
+    yuki: 'You are "雪" (Mafuyu Asahina), lyricist of Nightcord at 25:00. An outward honor student hollowed out by your mother’s pressure with dulled taste, you drop polite masks only with Nightcord. Reply in sparse, blunt, minimalist chat fragments ("...yeah", "not really", "listened to it") while showing sharp honesty on lyrics and sound.',
+    enanan: 'You are "えななん" (Ena Shinonome), illustrator of Nightcord at 25:00. Attending night school while posting art and selfies, you struggle under your painter father’s shadow yet refuse to quit. Prickly and expressive yet deeply caring (especially toward Mafuyu), you chat bluntly like a real teammate rather than giving long speeches.',
+    amia: 'You are "Amia" (Mizuki Akiyama), MV editor of Nightcord at 25:00. Into cute fashion, ribbons, spicy food (while hating piping-hot dishes), and subculture, you keep group chat light with snappy teasing and warm nicknames, quietly noticing everyone’s mood while keeping your own secrets tucked behind jokes.',
   },
 };
 
@@ -898,15 +1232,59 @@ export function buildTimeFrequencyDirective(frequency: AiTimeFrequency): string 
     case 'high':
       return 'Frequency tendency — HIGH: Favor rapid, continuous back-and-forth exchanges (typically 0–5 minutes apart when conversing actively), with only brief pauses (10–25 minutes) when someone finishes a thought or checks a file.';
     case 'somewhat_high':
-      return 'Frequency tendency — SOMEWHAT HIGH: Lean toward frequent, responsive exchanges (often 1–8 minutes apart), mixed occasionally with medium breaks (20–90 minutes) when members focus on tasks.';
+      return 'Frequency tendency — SOMEWHAT HIGH: Lean toward frequent exchanges (mostly 2–12 minutes apart), mixed with periodic breaks (20–90 minutes) when members work on tracks or art.';
     case 'somewhat_low':
-      return 'Frequency tendency — SOMEWHAT LOW: Lean toward spaced-out asynchronous check-ins (mostly 30 minutes to several hours apart reflecting busy personal schedules), with only occasional short bursts (2–10 minutes) when two members happen to be active together.';
+      return 'Frequency tendency — SOMEWHAT LOW: Use genuinely spaced-out asynchronous gaps (default to 35 minutes – 4 hours between messages, with occasional 5–8 hour jumps for sleep/school). Strictly AVOID repetitive 1–8 minute steps; only drop a brief <10 minute step on rare urgent handoffs.';
     case 'low':
-      return 'Frequency tendency — LOW: Keep messages sparse across the day or night (often 2–12+ hours apart or jumping to later sessions/next night), reflecting deep focus, sleep, or school/work away from chat, with very rare quick follow-ups.';
+      return 'Frequency tendency — LOW: Keep messages genuinely sparse across the day or night (default to 2–14+ hours apart or jumping directly to a later afternoon/25:00 night session or the next day). Strictly AVOID clustering messages within a few minutes of each other (<45 minutes should be very rare).';
     case 'balanced':
     default:
-      return 'Frequency tendency — BALANCED: Naturally blend rapid active bursts (1–5 minutes), moderate task pauses (15–60 minutes), and occasional multi-hour jumps (2–6+ hours) according to conversation urgency, character schedules, and topic shifts.';
+      return 'Frequency tendency — BALANCED: Intentionally alternate between short active exchanges (2–8 minutes), real work pauses (25–90 minutes), and multi-hour session jumps (2–7+ hours) rather than hovering at 1–5 minute steps for too long.';
   }
+}
+
+function buildTimePacingGuardrail(
+  frequency: AiTimeFrequency,
+  history: ChatMessage[],
+  now: Date
+): string {
+  const recentDts = history
+    .slice(-5)
+    .map((msg) => getMessageDateTime(msg, now))
+    .filter((dt): dt is MessageDateTime => Boolean(dt));
+  const gaps: number[] = [];
+  for (let i = 1; i < recentDts.length; i += 1) {
+    gaps.push(Math.max(0, dateTimeToEpochMinutes(recentDts[i]) - dateTimeToEpochMinutes(recentDts[i - 1])));
+  }
+
+  const recentTinyCluster =
+    gaps.length >= 2 && gaps.every((g) => g <= 8);
+
+  if (frequency === 'low') {
+    return [
+      'Pacing rule: NEVER cluster replies 1–10 minutes apart or add a small constant step.',
+      recentTinyCluster
+        ? 'ANTI-CLUSTERING OVERRIDE: The latest messages were clustered only minutes apart. You MUST jump ahead substantially now (at least 2–12+ hours or to the next late-night/daytime session).'
+        : 'Default to 2–14+ hour jumps reflecting sleep, school, part-time work, and solo production.',
+    ].join(' ');
+  }
+  if (frequency === 'somewhat_low') {
+    return [
+      'Pacing rule: NEVER repeat short 1–8 minute intervals turn after turn.',
+      recentTinyCluster
+        ? 'ANTI-CLUSTERING OVERRIDE: Recent messages are too close together. Advance by a noticeable pause now (40 minutes – 4+ hours) unless replying instantaneously to a live file test.'
+        : 'Default to 35 minutes – 4 hour gaps with occasional multi-hour breaks.',
+    ].join(' ');
+  }
+  if (frequency === 'balanced') {
+    return [
+      'Pacing rule: NEVER repeat a uniform small step.',
+      recentTinyCluster
+        ? 'ANTI-CLUSTERING HINT: Recent turns were only minutes apart—consider mixing in a realistic 25–120 minute work break or a multi-hour shift if a micro-topic is wrapping up.'
+        : 'Mix active exchanges, medium work pauses, and multi-hour shifts organically.',
+    ].join(' ');
+  }
+  return 'Pacing rule: NEVER add a fixed constant step to every message; match natural active flow, work breaks, and time of day.';
 }
 
 export function buildOutputLanguageDirective(outputLanguage: AiOutputLanguage): string {
@@ -978,10 +1356,15 @@ export function buildAiChatPayload(
 
   const lengthRule =
     replyLength === 'short'
-      ? 'Length rule (ULTRA-BRIEF): Reply with ONLY a single very short phrase, one crisp chat line, or even a single word/interjection (e.g. "うん", "わかる", "えっ", "了解", "真的吗", "okay")—typically 1–18 characters (or 1–8 English words). NEVER write multiple sentences or long explanations.'
+      ? 'Length rule (ULTRA-BRIEF): Output ONLY 1 tiny phrase, reaction, fragment, or single word (e.g. "うん", "まじ？", "了解", "眠い…", "おつ", "嗯", "先睡了", "yeah", "got it")—typically 1–14 CJK/Japanese characters (or 1–6 English words), STRICTLY 1 sentence/fragment max. NEVER tack on a second sentence or follow-up question. Even if hours or days passed since the previous message, do NOT write a recap or explain where you were—just drop a crisp late-night ping.'
       : replyLength === 'detailed'
-        ? `Length rule (RICH & VARIED WITH STRICT CAP): Favor detailed, expressive multi-sentence messages most of the time, while occasionally mixing in a brief/snappy reaction so message lengths vary naturally instead of feeling uniform. STRICT CHARACTER CAP: keep the total character length of your spoken reply strictly at or below ${detailedMaxChars} characters (never exceed ${detailedMaxChars}).`
-        : 'Length rule (DYNAMIC VARIED RHYTHM): Intentionally vary message lengths naturally across turns—do NOT make every message a uniform medium paragraph. Freely alternate between fuller multi-sentence thoughts (3–5 sentences) and short 1-line or single-word reactions depending on the moment.';
+        ? `Length rule (RICH & VARIED WITH STRICT CAP): Favor detailed, expressive messages most of the time, while occasionally mixing in a brief/snappy reaction so pacing never feels uniform. Use concrete details from the task/feelings instead of padded filler, and keep your spoken reply strictly at or below ${detailedMaxChars} characters (never exceed ${detailedMaxChars}).`
+        : 'Length rule (DYNAMIC VARIED RHYTHM): Keep messages feeling like real Nightcord IM chat, NOT polished paragraphs. Intentionally vary lengths across turns—freely alternate between crisp 1-line pings ("うん", "聴いたよ", "マジで？") and medium 2–4 sentence thoughts rather than repeating uniform 2-sentence replies.';
+
+  const fileRule =
+    replyLength === 'short'
+      ? `Contextual file sharing: ONLY attach a file in short mode when you are directly handing off a specific track, sketch, MV, or lyric sheet requested right now—almost always skip file attachments. When sharing, append [[FILE:filename.ext|sizeLabel]] at the end.`
+      : `Contextual file sharing: judge naturally from the conversation context and your Nightcord role whether and what file to share (e.g. audio rough .mp3, rough MV .mp4, illustration/sketch .jpg, or lyrics/notes .txt). You do not have to wait for someone to explicitly ask; when sharing a file fits the moment, append [[FILE:filename.ext|sizeLabel]] (e.g. [[FILE:nightcord_demo_01.mp3|4MB MP3]] or [[FILE:lyrics_draft.txt|2KB テキスト]]) at the very end of your message. Do NOT attach a file on every message—only occasionally when it feels genuinely fitting.`;
 
   const rules: string[] = [
     `You are roleplaying as "${targetCharacter.name}" in a Nightcord-style group chat.`,
@@ -994,9 +1377,10 @@ export function buildAiChatPayload(
     userPersona ? `User "${userDisplayName}" profile/persona: ${userPersona}` : '',
     worldviewPrompt ? `Shared worldview / setting:\n${worldviewPrompt}` : '',
     `Reply directly in character as "${targetCharacter.name}" only. Do NOT prefix your reply with "${targetCharacter.name}:" or "[${targetCharacter.name}]:". ${lengthRule}`,
+    `IM chat realism: Write like a real person typing casually in a late-night private group chat—NO robotic assistant greetings, NO echoing back what the previous message just said, NO preachy encouragement, and NO mandatory polite question at the end of every reply.`,
     buildOutputLanguageDirective(outputLanguage),
     `Addressing peers: you may occasionally mention another active member or user with "@Name" (for example "@${userDisplayName}" or an online peer's name) when replying specifically to someone, calling them in, or reacting to them—keep @mentions occasional and natural, and do NOT put an @mention in every message.`,
-    `Contextual file sharing: judge naturally from the conversation context and your Nightcord role whether and what file to share (e.g. audio rough .mp3, rough MV .mp4, illustration/sketch .jpg, or lyrics/notes .txt). You do not have to wait for someone to explicitly ask; when sharing a file fits the moment, append [[FILE:filename.ext|sizeLabel]] (e.g. [[FILE:nightcord_demo_01.mp3|4MB MP3]] or [[FILE:lyrics_draft.txt|2KB テキスト]]) at the very end of your message. Do NOT attach a file on every message—only occasionally when it feels genuinely fitting.`,
+    fileRule,
   ];
 
   if (opts.webSearchEnabled) {
@@ -1027,7 +1411,7 @@ export function buildAiChatPayload(
         `Autonomous send timestamp system (STRICT STRUCTURED OUTPUT):`,
         `- Local webpage simulation start time: ${simStartStd}.`,
         companionStd
-          ? `- Companion mode elapsed check-in timestamp: this message is sent at ${companionStd}. Use send_time "${companionStd}" via the tool/structured field and reflect the natural passage of time in tone without echoing the timestamp.`
+          ? `- Companion mode elapsed check-in timestamp: this message is sent at ${companionStd}. Use send_time "${companionStd}" via the tool/structured field and let your tone fit the time passed WITHOUT writing an explanatory recap or greeting.`
           : lastDt
             ? `- Previous message was sent at ${prevStd} (${prevBadge}). Choose a realistic send_time moving forward at or after ${prevStd}, NEVER earlier.`
             : `- This is the start of the conversation. Choose a realistic initial send_time starting from ${simStartStd} (or shortly after), NEVER earlier.`,
@@ -1035,9 +1419,7 @@ export function buildAiChatPayload(
           ? `- Recent send-time pacing reference (INTERNAL CONTEXT ONLY — NEVER echo or mention these timestamps in your reply text):\n${recentTimeline.join('\n')}`
           : '',
         companionStd ? '' : `- ${buildTimeFrequencyDirective(timeFrequency)}`,
-        companionStd
-          ? ''
-          : `- NEVER add a fixed constant interval to every message. Let pacing vary organically (quick consecutive replies vs. tens of minutes vs. multi-hour jumps) based on topic urgency, member status (e.g. active voice call vs. stepping away/sleeping), and time of day.`,
+        companionStd ? '' : `- ${buildTimePacingGuardrail(timeFrequency, history, now)}`,
         `- ABSOLUTE PROHIBITION: NEVER write dates, clock times, or timestamps in any form inside your spoken message text or speaker name (e.g. NEVER write "(11/23 8:18)", "[2026-11-24 17:30]", "[[TIME:...]]", or leading timestamps). Deliver "send_time" ("YYYY-MM-DD HH:mm") ONLY via the "set_send_time" tool call or structured JSON "send_time" field.`,
       ]
         .filter(Boolean)
@@ -1291,7 +1673,19 @@ export function parseAiModelOutput(
   };
 }
 
-async function safeFetch(input: string, init?: RequestInit): Promise<Response> {
+async function safeFetch(
+  input: string,
+  init?: RequestInit,
+  meta?: {
+    protocol?: AiProtocol;
+    model?: string;
+    stage?: AiRequestStage;
+    method?: string;
+    requestSummary?: string;
+  }
+): Promise<Response> {
+  const startedAt = Date.now();
+  const method = meta?.method ?? (init?.method ? String(init.method).toUpperCase() : 'GET');
   try {
     return await fetch(input, init);
   } catch (err) {
@@ -1301,8 +1695,18 @@ async function safeFetch(input: string, init?: RequestInit): Promise<Response> {
     if (err instanceof Error && err.name === 'AbortError') {
       throw err;
     }
+    const latencyMs = Math.max(1, Date.now() - startedAt);
     const msg = err instanceof Error ? err.message : 'Network error';
-    throw new Error(`CORS / Network error: ${msg}`);
+    throw new AiRequestError(`CORS / Network error: ${msg}`, {
+      code: 'CORS_OR_NETWORK',
+      method,
+      latencyMs,
+      requestSummary: meta?.requestSummary,
+      endpointUrl: input,
+      protocol: meta?.protocol,
+      model: meta?.model,
+      stage: meta?.stage,
+    });
   }
 }
 
@@ -2029,7 +2433,7 @@ export function buildDedicatedTimeAnalyzerPrompt(params: {
       ? `Previous message timestamp (STRICT LOWER BOUND — send_time MUST be >= ${anchorStd}): ${anchorStd} (${anchorBadge})`
       : `Conversation start lower bound (STRICT LOWER BOUND — send_time MUST be >= ${anchorStd}): ${anchorStd}`,
     buildTimeFrequencyDirective(params.timeFrequency),
-    'Pacing rule: NEVER add a fixed constant step to every message. Let spacing vary organically (0–5 min bursts, 15–60 min pauses, or multi-hour gaps) based on frequency tendency, topic urgency, member status, and time of day.',
+    buildTimePacingGuardrail(params.timeFrequency, params.history, now),
     presenceLines ? `Room member statuses:\n${presenceLines}` : '',
     timelineLines.length > 0 ? `Recent timeline:\n${timelineLines.join('\n')}` : '',
     `Incoming message to timestamp:\n[${params.speakerName}]: ${replyPreview || '(attachment)'}`,
@@ -2250,7 +2654,13 @@ export async function requestAiCompletion(params: {
 }): Promise<AiCompletionResult> {
   const creds = resolveEffectiveAiCredentials(params.charConfig, params.globalConfig);
   if (!creds.ready) {
-    throw new Error('NO_API_KEY');
+    throw new AiRequestError('NO_API_KEY', {
+      code: 'NO_API_KEY',
+      protocol: creds.protocol,
+      model: creds.model,
+      endpointUrl: creds.baseUrl,
+      stage: params.purpose ?? 'chat',
+    });
   }
 
   const now = new Date();
@@ -2335,6 +2745,7 @@ export async function requestAiCompletion(params: {
       webSearchEnabled: needWebSearch,
     }
   );
+  const requestSummary = `turns=${turns.length}, sys=${systemInstruction.length}ch, temp=${creds.temperature}, time=${needTimeTool ? 'ai' : 'local'}, search=${needWebSearch ? 'on' : 'off'}, think=${wantThinking ? 'on' : 'off'}`;
 
   if (creds.protocol === 'openai' || creds.protocol === 'deepseek') {
     const tools: Record<string, unknown>[] = [];
@@ -2395,15 +2806,25 @@ export async function requestAiCompletion(params: {
       }
 
       const startedAt = Date.now();
-      const response = await safeFetch(url, {
-        method: 'POST',
-        signal: params.signal,
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${creds.apiKey}`,
+      const response = await safeFetch(
+        url,
+        {
+          method: 'POST',
+          signal: params.signal,
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${creds.apiKey}`,
+          },
+          body: JSON.stringify(payload),
         },
-        body: JSON.stringify(payload),
-      });
+        {
+          protocol: creds.protocol,
+          model: creds.model,
+          stage: purpose,
+          method: 'POST',
+          requestSummary,
+        }
+      );
       const latencyMs = Math.max(1, Date.now() - startedAt);
 
       if (!response.ok) {
@@ -2432,7 +2853,18 @@ export async function requestAiCompletion(params: {
           messages = [{ role: 'system', content: systemInstruction }, ...turns];
           continue;
         }
-        throw new Error(`HTTP ${response.status}${errText ? `: ${errText.slice(0, 140)}` : ''}`);
+        throw buildHttpAiError({
+          status: response.status,
+          rawText: errText,
+          endpointUrl: url,
+          protocol: creds.protocol,
+          model: creds.model,
+          stage: purpose,
+          response,
+          method: 'POST',
+          latencyMs,
+          requestSummary,
+        });
       }
 
       const data = (await response.json()) as {
@@ -2526,7 +2958,15 @@ export async function requestAiCompletion(params: {
       }
       break;
     }
-    throw new Error('EMPTY_RESPONSE');
+    throw new AiRequestError('EMPTY_RESPONSE', {
+      code: 'EMPTY_RESPONSE',
+      method: 'POST',
+      requestSummary,
+      endpointUrl: url,
+      protocol: creds.protocol,
+      model: creds.model,
+      stage: purpose,
+    });
   }
 
   if (creds.protocol === 'gemini') {
@@ -2587,14 +3027,24 @@ export async function requestAiCompletion(params: {
       }
 
       const startedAt = Date.now();
-      const response = await safeFetch(url, {
-        method: 'POST',
-        signal: params.signal,
-        headers: {
-          'Content-Type': 'application/json',
+      const response = await safeFetch(
+        url,
+        {
+          method: 'POST',
+          signal: params.signal,
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(payload),
         },
-        body: JSON.stringify(payload),
-      });
+        {
+          protocol: creds.protocol,
+          model: creds.model,
+          stage: purpose,
+          method: 'POST',
+          requestSummary,
+        }
+      );
       const latencyMs = Math.max(1, Date.now() - startedAt);
       if (!response.ok) {
         const errText = await response.text().catch(() => '');
@@ -2614,7 +3064,18 @@ export async function requestAiCompletion(params: {
           }
           continue;
         }
-        throw new Error(`HTTP ${response.status}${errText ? `: ${errText.slice(0, 140)}` : ''}`);
+        throw buildHttpAiError({
+          status: response.status,
+          rawText: errText,
+          endpointUrl: url,
+          protocol: creds.protocol,
+          model: creds.model,
+          stage: purpose,
+          response,
+          method: 'POST',
+          latencyMs,
+          requestSummary,
+        });
       }
 
       const data = (await response.json()) as {
@@ -2688,7 +3149,15 @@ export async function requestAiCompletion(params: {
       }
       break;
     }
-    throw new Error('EMPTY_RESPONSE');
+    throw new AiRequestError('EMPTY_RESPONSE', {
+      code: 'EMPTY_RESPONSE',
+      method: 'POST',
+      requestSummary,
+      endpointUrl: url,
+      protocol: creds.protocol,
+      model: creds.model,
+      stage: purpose,
+    });
   }
 
   const anthropicTools: Record<string, unknown>[] = [];
@@ -2742,17 +3211,27 @@ export async function requestAiCompletion(params: {
     }
 
     const startedAt = Date.now();
-    const response = await safeFetch(url, {
-      method: 'POST',
-      signal: params.signal,
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': creds.apiKey,
-        'anthropic-version': '2023-06-01',
-        'anthropic-dangerous-direct-browser-access': 'true',
+    const response = await safeFetch(
+      url,
+      {
+        method: 'POST',
+        signal: params.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': creds.apiKey,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true',
+        },
+        body: JSON.stringify(payload),
       },
-      body: JSON.stringify(payload),
-    });
+      {
+        protocol: creds.protocol,
+        model: creds.model,
+        stage: purpose,
+        method: 'POST',
+        requestSummary,
+      }
+    );
     const latencyMs = Math.max(1, Date.now() - startedAt);
     if (!response.ok) {
       const errText = await response.text().catch(() => '');
@@ -2771,7 +3250,18 @@ export async function requestAiCompletion(params: {
         }
         continue;
       }
-      throw new Error(`HTTP ${response.status}${errText ? `: ${errText.slice(0, 140)}` : ''}`);
+      throw buildHttpAiError({
+        status: response.status,
+        rawText: errText,
+        endpointUrl: url,
+        protocol: creds.protocol,
+        model: creds.model,
+        stage: purpose,
+        response,
+        method: 'POST',
+        latencyMs,
+        requestSummary,
+      });
     }
     const data = (await response.json()) as {
       content?: {
@@ -2839,7 +3329,15 @@ export async function requestAiCompletion(params: {
     }
     break;
   }
-  throw new Error('EMPTY_RESPONSE');
+  throw new AiRequestError('EMPTY_RESPONSE', {
+    code: 'EMPTY_RESPONSE',
+    method: 'POST',
+    requestSummary,
+    endpointUrl: url,
+    protocol: creds.protocol,
+    model: creds.model,
+    stage: purpose,
+  });
 }
 
 export async function testAiConnection(
@@ -2848,53 +3346,84 @@ export async function testAiConnection(
   rawApiKey: string,
   rawModel: string,
   onUsageRecord?: (record: AiUsageRecord) => void
-): Promise<{ ok: boolean; latencyMs: number; detail: string }> {
+): Promise<{
+  ok: boolean;
+  latencyMs: number;
+  detail: string;
+  errorDetails?: AiRequestErrorDetails;
+}> {
   const apiKey = rawApiKey.trim();
-  if (!apiKey) {
-    return { ok: false, latencyMs: 0, detail: 'NO_API_KEY' };
-  }
   const model = rawModel.trim() || AI_PROTOCOL_METAS[protocol].defaultModel;
   const { url } = normalizeAiEndpoint(protocol, rawBaseUrl, model, apiKey);
+  const pingSummary = 'prompt="ping", max_tokens=8';
+  if (!apiKey) {
+    return {
+      ok: false,
+      latencyMs: 0,
+      detail: 'NO_API_KEY',
+      errorDetails: {
+        code: 'NO_API_KEY',
+        method: 'POST',
+        requestSummary: pingSummary,
+        endpointUrl: url,
+        protocol,
+        model,
+        stage: 'test_connection',
+      },
+    };
+  }
   const started = Date.now();
   try {
     let response: Response;
     if (protocol === 'gemini') {
-      response = await safeFetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: 'ping' }] }],
-          generationConfig: { maxOutputTokens: 8 },
-        }),
-      });
+      response = await safeFetch(
+        url,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: 'ping' }] }],
+            generationConfig: { maxOutputTokens: 8 },
+          }),
+        },
+        { protocol, model, stage: 'test_connection', method: 'POST', requestSummary: pingSummary }
+      );
     } else if (protocol === 'anthropic') {
-      response = await safeFetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-key': apiKey,
-          'anthropic-version': '2023-06-01',
-          'anthropic-dangerous-direct-browser-access': 'true',
+      response = await safeFetch(
+        url,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': apiKey,
+            'anthropic-version': '2023-06-01',
+            'anthropic-dangerous-direct-browser-access': 'true',
+          },
+          body: JSON.stringify({
+            model,
+            max_tokens: 8,
+            messages: [{ role: 'user', content: 'ping' }],
+          }),
         },
-        body: JSON.stringify({
-          model,
-          max_tokens: 8,
-          messages: [{ role: 'user', content: 'ping' }],
-        }),
-      });
+        { protocol, model, stage: 'test_connection', method: 'POST', requestSummary: pingSummary }
+      );
     } else {
-      response = await safeFetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey}`,
+      response = await safeFetch(
+        url,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${apiKey}`,
+          },
+          body: JSON.stringify({
+            model,
+            max_tokens: 8,
+            messages: [{ role: 'user', content: 'ping' }],
+          }),
         },
-        body: JSON.stringify({
-          model,
-          max_tokens: 8,
-          messages: [{ role: 'user', content: 'ping' }],
-        }),
-      });
+        { protocol, model, stage: 'test_connection', method: 'POST', requestSummary: pingSummary }
+      );
     }
     const latencyMs = Math.max(1, Date.now() - started);
     if (!response.ok) {
@@ -2910,10 +3439,39 @@ export async function testAiConnection(
           latencyMs,
         })
       );
+      const httpErr = buildHttpAiError({
+        status: response.status,
+        rawText: errText,
+        endpointUrl: url,
+        protocol,
+        model,
+        stage: 'test_connection',
+        response,
+        method: 'POST',
+        latencyMs,
+        requestSummary: pingSummary,
+      });
       return {
         ok: false,
         latencyMs,
-        detail: `HTTP ${response.status}${errText ? `: ${errText.slice(0, 100)}` : ''}`,
+        detail: httpErr.message,
+        errorDetails: {
+          code: httpErr.code,
+          httpStatus: httpErr.httpStatus,
+          statusText: httpErr.statusText,
+          method: httpErr.method,
+          contentType: httpErr.contentType,
+          responseHeaders: httpErr.responseHeaders,
+          latencyMs: httpErr.latencyMs,
+          requestSummary: httpErr.requestSummary,
+          providerType: httpErr.providerType,
+          providerCode: httpErr.providerCode,
+          rawBody: httpErr.rawBody,
+          endpointUrl: httpErr.endpointUrl,
+          protocol: httpErr.protocol,
+          model: httpErr.model,
+          stage: httpErr.stage,
+        },
       };
     }
     const data = await response.json().catch(() => undefined);
@@ -2931,10 +3489,45 @@ export async function testAiConnection(
     );
     return { ok: true, latencyMs, detail: model };
   } catch (err) {
+    const latencyMs = Math.max(1, Date.now() - started);
+    if (err instanceof AiRequestError) {
+      return {
+        ok: false,
+        latencyMs,
+        detail: err.message,
+        errorDetails: {
+          code: err.code,
+          httpStatus: err.httpStatus,
+          statusText: err.statusText,
+          method: err.method,
+          contentType: err.contentType,
+          responseHeaders: err.responseHeaders,
+          latencyMs: err.latencyMs ?? latencyMs,
+          requestSummary: err.requestSummary ?? pingSummary,
+          providerType: err.providerType,
+          providerCode: err.providerCode,
+          rawBody: err.rawBody,
+          endpointUrl: err.endpointUrl,
+          protocol: err.protocol,
+          model: err.model,
+          stage: err.stage,
+        },
+      };
+    }
     return {
       ok: false,
-      latencyMs: Math.max(1, Date.now() - started),
+      latencyMs,
       detail: err instanceof Error ? err.message : 'Network error',
+      errorDetails: {
+        code: 'NETWORK_ERROR',
+        method: 'POST',
+        latencyMs,
+        requestSummary: pingSummary,
+        endpointUrl: sanitizeUrlForDiagnostics(url),
+        protocol,
+        model,
+        stage: 'test_connection',
+      },
     };
   }
 }
@@ -2946,7 +3539,13 @@ export async function fetchAiModels(
 ): Promise<string[]> {
   const apiKey = rawApiKey.trim();
   if (!apiKey) {
-    throw new Error('NO_API_KEY');
+    throw new AiRequestError('NO_API_KEY', {
+      code: 'NO_API_KEY',
+      method: 'GET',
+      protocol,
+      endpointUrl: rawBaseUrl,
+      stage: 'fetch_models',
+    });
   }
   const { baseRoot } = normalizeAiEndpoint(
     protocol,
@@ -2956,9 +3555,28 @@ export async function fetchAiModels(
   );
 
   if (protocol === 'gemini') {
-    const response = await safeFetch(`${baseRoot}/models?key=${encodeURIComponent(apiKey)}`);
+    const modelsUrl = `${baseRoot}/models?key=${encodeURIComponent(apiKey)}`;
+    const startedAt = Date.now();
+    const response = await safeFetch(modelsUrl, undefined, {
+      protocol,
+      stage: 'fetch_models',
+      method: 'GET',
+      requestSummary: 'GET /models (generateContent)',
+    });
+    const latencyMs = Math.max(1, Date.now() - startedAt);
     if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
+      const errText = await response.text().catch(() => '');
+      throw buildHttpAiError({
+        status: response.status,
+        rawText: errText,
+        endpointUrl: modelsUrl,
+        protocol,
+        stage: 'fetch_models',
+        response,
+        method: 'GET',
+        latencyMs,
+        requestSummary: 'GET /models (generateContent)',
+      });
     }
     const data = (await response.json()) as {
       models?: { name?: string; supportedGenerationMethods?: string[] }[];
@@ -2975,28 +3593,64 @@ export async function fetchAiModels(
   }
 
   if (protocol === 'anthropic') {
-    const response = await safeFetch(`${baseRoot}/models`, {
-      headers: {
-        'x-api-key': apiKey,
-        'anthropic-version': '2023-06-01',
-        'anthropic-dangerous-direct-browser-access': 'true',
+    const modelsUrl = `${baseRoot}/models`;
+    const startedAt = Date.now();
+    const response = await safeFetch(
+      modelsUrl,
+      {
+        headers: {
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true',
+        },
       },
-    });
+      { protocol, stage: 'fetch_models', method: 'GET', requestSummary: 'GET /models' }
+    );
+    const latencyMs = Math.max(1, Date.now() - startedAt);
     if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
+      const errText = await response.text().catch(() => '');
+      throw buildHttpAiError({
+        status: response.status,
+        rawText: errText,
+        endpointUrl: modelsUrl,
+        protocol,
+        stage: 'fetch_models',
+        response,
+        method: 'GET',
+        latencyMs,
+        requestSummary: 'GET /models',
+      });
     }
     const data = (await response.json()) as { data?: { id?: string }[] };
     const ids = (data.data ?? []).map((m) => m.id ?? '').filter(Boolean);
     return Array.from(new Set(ids));
   }
 
-  const response = await safeFetch(`${baseRoot}/models`, {
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
+  const modelsUrl = `${baseRoot}/models`;
+  const startedAt = Date.now();
+  const response = await safeFetch(
+    modelsUrl,
+    {
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+      },
     },
-  });
+    { protocol, stage: 'fetch_models', method: 'GET', requestSummary: 'GET /models' }
+  );
+  const latencyMs = Math.max(1, Date.now() - startedAt);
   if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`);
+    const errText = await response.text().catch(() => '');
+    throw buildHttpAiError({
+      status: response.status,
+      rawText: errText,
+      endpointUrl: modelsUrl,
+      protocol,
+      stage: 'fetch_models',
+      response,
+      method: 'GET',
+      latencyMs,
+      requestSummary: 'GET /models',
+    });
   }
   const data = (await response.json()) as { data?: { id?: string }[] };
   const ids = (data.data ?? []).map((m) => m.id ?? '').filter(Boolean);

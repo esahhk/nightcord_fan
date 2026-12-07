@@ -6,18 +6,36 @@ import type {
   AiProtocol,
   AiUsageRecord,
   CharacterProfile,
+  ErrorDiagnosticReport,
   UiLanguage,
 } from '../types/nightcord';
 import {
+  AI_OFFICIAL_PROVIDER_PRESETS,
   AI_PROTOCOL_METAS,
+  AiRequestError,
   clampAiTemperature,
+  detectOfficialProviderPresetId,
   fetchAiModels,
   getNightcordCharacterPresetPrompt,
+  getOfficialProviderPresetById,
+  getPresetModelsForEndpoint,
   resolveEffectiveAiCredentials,
   testAiConnection,
 } from '../utils/aiClient';
+import {
+  analyzeAiError,
+  createErrorDiagnosticReport,
+  maskSecretValue,
+  sanitizeUrlForDiagnostics,
+} from '../utils/errorDiagnostics';
 import { getUiText } from '../utils/i18n';
 import { CharacterAvatar } from './LocalMedia';
+
+interface InlineStatusState {
+  ok: boolean;
+  text: string;
+  report?: ErrorDiagnosticReport;
+}
 
 interface CharacterAiModalProps {
   lang: UiLanguage;
@@ -26,8 +44,10 @@ interface CharacterAiModalProps {
   isOnline?: boolean;
   initialConfig: AiCharacterConfig;
   globalConfig: AiGlobalConfig;
+  recentActions?: string[];
   onClose: () => void;
   onUsageRecord?: (record: AiUsageRecord) => void;
+  onInspectErrorReport?: (report: ErrorDiagnosticReport) => void;
   onSave: (characterId: string, config: AiCharacterConfig) => void;
 }
 
@@ -38,8 +58,10 @@ export function CharacterAiModal({
   isOnline = true,
   initialConfig,
   globalConfig,
+  recentActions = [],
   onClose,
   onUsageRecord,
+  onInspectErrorReport,
   onSave,
 }: CharacterAiModalProps) {
   const t = getUiText(lang);
@@ -52,9 +74,9 @@ export function CharacterAiModal({
   const [showKey, setShowKey] = useState(false);
   const [fetchedModels, setFetchedModels] = useState<string[]>([]);
   const [fetchingModels, setFetchingModels] = useState(false);
-  const [fetchStatus, setFetchStatus] = useState<string | null>(null);
+  const [fetchStatus, setFetchStatus] = useState<InlineStatusState | null>(null);
   const [testingConn, setTestingConn] = useState(false);
-  const [connStatus, setConnStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [connStatus, setConnStatus] = useState<InlineStatusState | null>(null);
 
   useEffect(() => {
     if (!open) {
@@ -90,10 +112,152 @@ export function CharacterAiModal({
     setFetchStatus(null);
   };
 
+  const handleProviderPresetChange = (presetId: string) => {
+    const preset = getOfficialProviderPresetById(presetId);
+    if (!preset) {
+      return;
+    }
+    setProtocol(preset.protocol);
+    setBaseUrl(preset.baseUrl);
+    setModel(preset.defaultModel);
+    setFetchedModels([]);
+    setFetchStatus(null);
+  };
+
+  const buildCharReport = (params: {
+    operationName: string;
+    usedProtocol: AiProtocol;
+    usedUrl: string;
+    usedKey: string;
+    usedModel?: string;
+    rawMessage: string;
+    httpStatus?: number;
+    statusText?: string;
+    method?: string;
+    contentType?: string;
+    responseHeaders?: Record<string, string>;
+    requestSummary?: string;
+    providerCode?: string;
+    providerType?: string;
+    rawBody?: string;
+    endpointUrl?: string;
+    latencyMs?: number;
+  }): { summaryText: string; report: ErrorDiagnosticReport } => {
+    const analysis = analyzeAiError({
+      rawMessage: params.rawMessage,
+      httpStatus: params.httpStatus,
+      providerCode: params.providerCode,
+      providerType: params.providerType,
+      protocol: params.usedProtocol,
+      model: params.usedModel,
+      lang,
+    });
+    const keySource = apiKey.trim()
+      ? lang === 'zh' ? '角色独立 Key' : lang === 'ja' ? '個別 Key' : 'Character Key'
+      : globalConfig.useGlobalApi && globalConfig.apiKey.trim()
+        ? lang === 'zh' ? '全局共享 Key' : lang === 'ja' ? '共通 Key' : 'Shared Global Key'
+        : lang === 'zh' ? '未配置' : lang === 'ja' ? '未設定' : 'None';
+    const maskedKey = params.usedKey.trim() ? maskSecretValue(params.usedKey.trim()) : '(empty)';
+    const endpointShown = sanitizeUrlForDiagnostics(
+      params.endpointUrl || params.usedUrl || AI_PROTOCOL_METAS[params.usedProtocol].defaultBaseUrl
+    );
+    const whatHappened =
+      lang === 'zh'
+        ? `在成员「${character.name}」的 AI 设置执行「${params.operationName}」失败。`
+        : lang === 'ja'
+          ? `メンバー「${character.name}」の AI 設定で「${params.operationName}」が失敗しました。`
+          : `Running "${params.operationName}" in "${character.name}" AI settings failed.`;
+
+    const headerLines = params.responseHeaders
+      ? Object.entries(params.responseHeaders)
+          .map(([k, v]) => `${k}: ${v}`)
+          .join('\n')
+      : '';
+    const technicalParts = [
+      params.rawMessage,
+      headerLines ? `[Response Headers]\n${headerLines}` : '',
+      params.rawBody ? `[Response Body]\n${params.rawBody}` : '',
+    ].filter(Boolean);
+
+    const report = createErrorDiagnosticReport({
+      category: analysis.category,
+      title: `${character.name} · ${params.operationName}`,
+      summary: analysis.summary,
+      detail: analysis.detail,
+      technicalMessage: technicalParts.join('\n\n'),
+      whatHappened,
+      uiLanguage: lang,
+      code: analysis.code,
+      httpStatus: analysis.httpStatus,
+      contextItems: [
+        { label: lang === 'zh' ? '目标成员' : lang === 'ja' ? '対象メンバー' : 'Member', value: character.name, group: 'state' },
+        { label: lang === 'zh' ? '操作' : lang === 'ja' ? '操作' : 'Action', value: params.operationName, group: 'state' },
+        { label: lang === 'zh' ? '协议' : lang === 'ja' ? 'プロトコル' : 'Protocol', value: params.usedProtocol, group: 'request' },
+        ...(params.method
+          ? [{ label: 'Method', value: params.method, group: 'request' as const }]
+          : []),
+        { label: lang === 'zh' ? '接口地址' : lang === 'ja' ? '接続先URL' : 'Endpoint', value: endpointShown, group: 'request' },
+        ...(params.usedModel
+          ? [{ label: lang === 'zh' ? '模型' : lang === 'ja' ? 'モデル' : 'Model', value: params.usedModel, group: 'request' as const }]
+          : []),
+        ...(params.statusText
+          ? [{ label: 'HTTP StatusText', value: params.statusText, group: 'request' as const }]
+          : []),
+        ...(params.contentType
+          ? [{ label: 'Content-Type', value: params.contentType, group: 'request' as const }]
+          : []),
+        ...(params.requestSummary
+          ? [{ label: lang === 'zh' ? '请求参数' : lang === 'ja' ? '送信条件' : 'Payload', value: params.requestSummary, group: 'request' as const }]
+          : []),
+        {
+          label: lang === 'zh' ? '密钥来源' : lang === 'ja' ? 'キー種別' : 'Key Source',
+          value: `${keySource} (${maskedKey})`,
+          group: 'request',
+        },
+        ...(typeof params.latencyMs === 'number' && params.latencyMs > 0
+          ? [{ label: lang === 'zh' ? '耗时' : lang === 'ja' ? '応答時間' : 'Latency', value: `${params.latencyMs}ms`, group: 'request' as const }]
+          : []),
+        ...(params.providerCode
+          ? [{ label: 'Provider Code', value: params.providerCode, group: 'request' as const }]
+          : []),
+        ...(params.providerType
+          ? [{ label: 'Provider Type', value: params.providerType, group: 'request' as const }]
+          : []),
+        ...(params.responseHeaders?.['cf-ray']
+          ? [{ label: 'CF-Ray', value: params.responseHeaders['cf-ray'], group: 'request' as const }]
+          : []),
+        ...(params.responseHeaders?.['x-request-id'] || params.responseHeaders?.['request-id']
+          ? [
+              {
+                label: 'Request ID',
+                value: params.responseHeaders['x-request-id'] || params.responseHeaders['request-id'],
+                group: 'request' as const,
+              },
+            ]
+          : []),
+      ],
+      recentActions,
+      suggestions: analysis.suggestions,
+    });
+    return { summaryText: analysis.summary, report };
+  };
+
   const handleFetchModels = async () => {
     const effectiveKey = apiKey.trim() || (globalConfig.useGlobalApi ? globalConfig.apiKey.trim() : '');
+    const opLabel = lang === 'zh' ? '获取模型列表' : lang === 'ja' ? 'モデル一覧の取得' : 'Fetch Models';
     if (!effectiveKey) {
-      setFetchStatus(t.aiFetchModelsFail);
+      const built = buildCharReport({
+        operationName: opLabel,
+        usedProtocol: protocol,
+        usedUrl: baseUrl,
+        usedKey: '',
+        rawMessage: 'NO_API_KEY',
+      });
+      setFetchStatus({
+        ok: false,
+        text: `${t.aiFetchModelsFail} (${built.summaryText})`,
+        report: built.report,
+      });
       return;
     }
     setFetchingModels(true);
@@ -104,9 +268,33 @@ export function CharacterAiModal({
       if (list.length > 0 && !list.includes(model)) {
         setModel(list[0]);
       }
-      setFetchStatus(t.aiFetchModelsOk(list.length));
-    } catch {
-      setFetchStatus(t.aiFetchModelsFail);
+      setFetchStatus({ ok: true, text: t.aiFetchModelsOk(list.length) });
+    } catch (err) {
+      const reqErr = err instanceof AiRequestError ? err : null;
+      const rawMsg = err instanceof Error ? err.message : String(err || 'UNKNOWN_ERROR');
+      const built = buildCharReport({
+        operationName: opLabel,
+        usedProtocol: reqErr?.protocol ?? protocol,
+        usedUrl: baseUrl,
+        usedKey: effectiveKey,
+        rawMessage: rawMsg,
+        httpStatus: reqErr?.httpStatus,
+        statusText: reqErr?.statusText,
+        method: reqErr?.method ?? 'GET',
+        contentType: reqErr?.contentType,
+        responseHeaders: reqErr?.responseHeaders,
+        requestSummary: reqErr?.requestSummary,
+        providerCode: reqErr?.providerCode,
+        providerType: reqErr?.providerType,
+        rawBody: reqErr?.rawBody,
+        endpointUrl: reqErr?.endpointUrl,
+        latencyMs: reqErr?.latencyMs,
+      });
+      setFetchStatus({
+        ok: false,
+        text: `${t.aiFetchModelsFail} · ${built.summaryText}`,
+        report: built.report,
+      });
     } finally {
       setFetchingModels(false);
     }
@@ -129,6 +317,7 @@ export function CharacterAiModal({
       : globalConfig.useGlobalApi
         ? globalConfig.model
         : model;
+    const opLabel = lang === 'zh' ? '测试连接' : lang === 'ja' ? '接続テスト' : 'Test Connection';
 
     setTestingConn(true);
     setConnStatus(null);
@@ -143,9 +332,29 @@ export function CharacterAiModal({
       if (res.ok) {
         setConnStatus({ ok: true, text: t.aiTestConnOk(res.latencyMs, res.detail) });
       } else {
+        const built = buildCharReport({
+          operationName: opLabel,
+          usedProtocol: res.errorDetails?.protocol ?? testProtocol,
+          usedUrl: testUrl,
+          usedKey: effectiveKey,
+          usedModel: res.errorDetails?.model ?? testModel,
+          rawMessage: res.detail,
+          httpStatus: res.errorDetails?.httpStatus,
+          statusText: res.errorDetails?.statusText,
+          method: res.errorDetails?.method ?? 'POST',
+          contentType: res.errorDetails?.contentType,
+          responseHeaders: res.errorDetails?.responseHeaders,
+          requestSummary: res.errorDetails?.requestSummary,
+          providerCode: res.errorDetails?.providerCode,
+          providerType: res.errorDetails?.providerType,
+          rawBody: res.errorDetails?.rawBody,
+          endpointUrl: res.errorDetails?.endpointUrl,
+          latencyMs: res.latencyMs,
+        });
         setConnStatus({
           ok: false,
-          text: t.aiTestConnFail(res.detail === 'NO_API_KEY' ? t.aiUnconfiguredBadge : res.detail),
+          text: t.aiTestConnFail(built.summaryText),
+          report: built.report,
         });
       }
     } finally {
@@ -153,8 +362,9 @@ export function CharacterAiModal({
     }
   };
 
+  const providerPresetId = detectOfficialProviderPresetId(protocol, baseUrl);
   const baseModels =
-    fetchedModels.length > 0 ? fetchedModels : AI_PROTOCOL_METAS[protocol].presetModels;
+    fetchedModels.length > 0 ? fetchedModels : getPresetModelsForEndpoint(protocol, baseUrl);
   const modelChoices = Array.from(
     new Set([...baseModels, ...(model.trim() ? [model.trim()] : [])])
   );
@@ -189,7 +399,7 @@ export function CharacterAiModal({
       <form
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="nc-modal-enter flex max-h-[90dvh] w-full max-w-[460px] flex-col overflow-hidden rounded-[12px] border border-[#6B6483] bg-[#3E365B] shadow-[0_24px_60px_rgba(0,0,0,0.68)]"
+        className="nc-modal-enter flex max-h-[calc(var(--nc-app-height,100dvh)-24px)] w-full max-w-[460px] flex-col overflow-hidden rounded-[12px] border border-[#6B6483] bg-[#3E365B] shadow-[0_24px_60px_rgba(0,0,0,0.68)]"
       >
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#29203B] bg-[#322B4A] px-4 py-3 sm:px-5 sm:py-3.5">
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -233,6 +443,25 @@ export function CharacterAiModal({
 
         <div className="nc-scroll min-h-0 flex-1 space-y-4 p-4 sm:p-5">
           <div className="space-y-1.5">
+            <label className="block text-[11.5px] font-semibold text-[#DCD7E5]">
+              {t.aiProviderPresetLabel}
+            </label>
+            <select
+              data-action="char-ai-provider-preset"
+              value={providerPresetId}
+              onChange={(e) => handleProviderPresetChange(e.target.value)}
+              className="h-[36px] w-full cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#29203B] px-2.5 text-[12.5px] text-[#EFEBF5] outline-none focus:border-[#45DDFD]"
+            >
+              {AI_OFFICIAL_PROVIDER_PRESETS.map((preset) => (
+                <option key={preset.id} value={preset.id}>
+                  {preset.label}
+                </option>
+              ))}
+              <option value="custom">{t.aiProviderPresetCustom}</option>
+            </select>
+          </div>
+
+          <div className="space-y-1.5 border-t border-[#51476A] pt-3.5">
             <label className="block text-[11.5px] font-semibold text-[#DCD7E5]">
               {t.aiProtocolLabel}
             </label>
@@ -368,14 +597,45 @@ export function CharacterAiModal({
               placeholder={t.aiCustomModelPlaceholder}
               className="h-[34px] w-full rounded-[6px] border border-[#6B6483] bg-[#29203B] px-3 text-[12px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
             />
-            {fetchStatus && <p className="text-[11px] text-[#45DDFD]">{fetchStatus}</p>}
-            {connStatus && (
-              <p
-                data-testid="char-ai-conn-status"
-                className={`text-[11px] ${connStatus.ok ? 'text-[#45DDFD]' : 'text-[#FE55A8]'}`}
+            {fetchStatus && (
+              <div
+                data-testid="char-ai-fetch-status"
+                className={`flex flex-wrap items-center gap-2 text-[11px] ${
+                  fetchStatus.ok ? 'text-[#45DDFD]' : 'text-[#FF9BC9]'
+                }`}
               >
-                {connStatus.text}
-              </p>
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{fetchStatus.text}</span>
+                {!fetchStatus.ok && fetchStatus.report && onInspectErrorReport && (
+                  <button
+                    type="button"
+                    data-action="char-ai-fetch-error-details"
+                    onClick={() => onInspectErrorReport(fetchStatus.report!)}
+                    className="shrink-0 cursor-pointer rounded border border-[#FE55A8]/60 bg-[#29203B] px-2 py-0.5 text-[10.5px] font-semibold text-[#FFD8EC] hover:border-[#FE55A8] hover:text-white"
+                  >
+                    {t.errorDetailsBtn}
+                  </button>
+                )}
+              </div>
+            )}
+            {connStatus && (
+              <div
+                data-testid="char-ai-conn-status"
+                className={`flex flex-wrap items-center gap-2 text-[11px] ${
+                  connStatus.ok ? 'text-[#45DDFD]' : 'text-[#FF9BC9]'
+                }`}
+              >
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{connStatus.text}</span>
+                {!connStatus.ok && connStatus.report && onInspectErrorReport && (
+                  <button
+                    type="button"
+                    data-action="char-ai-conn-error-details"
+                    onClick={() => onInspectErrorReport(connStatus.report!)}
+                    className="shrink-0 cursor-pointer rounded border border-[#FE55A8]/60 bg-[#29203B] px-2 py-0.5 text-[10.5px] font-semibold text-[#FFD8EC] hover:border-[#FE55A8] hover:text-white"
+                  >
+                    {t.errorDetailsBtn}
+                  </button>
+                )}
+              </div>
             )}
           </div>
 

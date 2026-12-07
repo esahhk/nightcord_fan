@@ -106,11 +106,11 @@ font-family: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, "Hiragi
 <svg width="20" height="20" viewBox="0 0 100 100" aria-hidden="true">
   <path
     fillRule="evenodd"
-    d="M 50 7 A 43 43 0 1 0 50 93 A 43 43 0 1 0 50 7 Z M 58.8 17.5 A 32.5 32.5 0 1 1 58.8 82.5 A 32.5 32.5 0 1 1 58.8 17.5 Z"
+    d="M 50 7 A 43 43 0 1 0 50 93 A 43 43 0 1 0 50 7 Z M 59.3 11.8 A 32.5 38.2 0 1 1 59.3 88.2 A 32.5 38.2 0 1 1 59.3 11.8 Z"
     fill="#FFFFFF"
   />
-  <circle cx="48.3" cy="50" r="5.6" fill="#FFFFFF" />
-  <circle cx="69.3" cy="50" r="5.6" fill="#FFFFFF" />
+  <circle cx="48.8" cy="50" r="5.4" fill="#FFFFFF" />
+  <circle cx="69.8" cy="50" r="5.4" fill="#FFFFFF" />
 </svg>
 \`\`\`
 
@@ -120,11 +120,11 @@ font-family: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, "Hiragi
   <circle cx="50" cy="50" r="50" fill="#8E4390" />
   <path
     fillRule="evenodd"
-    d="M 50 15.5 A 34.5 34.5 0 1 0 50 84.5 A 34.5 34.5 0 1 0 50 15.5 Z M 57.2 24.2 A 25.8 25.8 0 1 1 57.2 75.8 A 25.8 25.8 0 1 1 57.2 24.2 Z"
+    d="M 50 15.5 A 34.5 34.5 0 1 0 50 84.5 A 34.5 34.5 0 1 0 50 15.5 Z M 57.5 19.4 A 26 30.6 0 1 1 57.5 80.6 A 26 30.6 0 1 1 57.5 19.4 Z"
     fill="#FFFFFF"
   />
-  <circle cx="48.4" cy="50" r="4.4" fill="#FFFFFF" />
-  <circle cx="66" cy="50" r="4.4" fill="#FFFFFF" />
+  <circle cx="49" cy="50" r="4.3" fill="#FFFFFF" />
+  <circle cx="66" cy="50" r="4.3" fill="#FFFFFF" />
 </svg>
 \`\`\`
 

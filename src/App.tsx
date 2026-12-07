@@ -9,6 +9,7 @@ import { CharacterAiModal } from './components/CharacterAiModal';
 import { ChatArea } from './components/ChatArea';
 import { ClearCacheModal } from './components/ClearCacheModal';
 import { CopyAiToMainModal } from './components/CopyAiToMainModal';
+import { ErrorDiagnosticsModal } from './components/ErrorDiagnosticsModal';
 import { ImageSendModal } from './components/ImageSendModal';
 import { WorkChannelIcon } from './components/NightcordArt';
 import { OnboardingModal } from './components/OnboardingModal';
@@ -29,6 +30,8 @@ import type {
   ChatMessage,
   Conversation,
   CustomMessageTime,
+  ErrorContextItem,
+  ErrorDiagnosticReport,
   FileMediaKind,
   MemberPresenceStatus,
   MemberStatusEvent,
@@ -40,6 +43,7 @@ import type {
   VoiceMember,
 } from './types/nightcord';
 import {
+  AiRequestError,
   DEFAULT_AI_AUTO_CHAT_CONFIG,
   DEFAULT_AI_GLOBAL_CONFIG,
   appendUsageRecordToState,
@@ -47,6 +51,7 @@ import {
   createEmptyUsageState,
   editMessageText,
   enforceDetailedCharLimit,
+  enforceShortReplyLength,
   formatAiConversationTranscript,
   getAiCharacterConfig,
   getEligibleAiCharacters,
@@ -63,6 +68,13 @@ import {
   resolveEffectiveAiCredentials,
   sanitizeAiAutoChatConfig,
 } from './utils/aiClient';
+import {
+  analyzeAiError,
+  createErrorDiagnosticReport,
+  maskSecretValue,
+  sanitizeTextSecrets,
+  sanitizeUrlForDiagnostics,
+} from './utils/errorDiagnostics';
 import { getUiText } from './utils/i18n';
 import {
   base64ToBlob,
@@ -146,6 +158,22 @@ import {
 interface AppProps {
   actions?: Partial<NightcordActions>;
 }
+
+interface AppToastState {
+  id: string;
+  text: string;
+  kind: 'info' | 'error';
+  report?: ErrorDiagnosticReport;
+}
+
+const formatActionClock = (date: Date): string =>
+  `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(
+    2,
+    '0'
+  )}:${String(date.getSeconds()).padStart(2, '0')}.${String(date.getMilliseconds()).padStart(
+    3,
+    '0'
+  )}`;
 
 export default function App({ actions }: AppProps) {
   const [conversations, setConversations] = useState<Conversation[]>(
@@ -245,7 +273,11 @@ export default function App({ actions }: AppProps) {
   const [playbackCursor, setPlaybackCursor] = useState<number | null>(null);
   const [playbackBaseNow, setPlaybackBaseNow] = useState<Date | null>(null);
   const [clockNow, setClockNow] = useState<Date>(() => new Date());
-  const [toastText, setToastText] = useState<string | null>(null);
+  const [toastState, setToastState] = useState<AppToastState | null>(null);
+  const [activeErrorReport, setActiveErrorReport] = useState<ErrorDiagnosticReport | null>(null);
+  const [recentActions, setRecentActions] = useState<string[]>(() => [
+    `[${formatActionClock(new Date())}] App initialized (${activeView}/${mode})`,
+  ]);
   const [aiCharModalTargetId, setAiCharModalTargetId] = useState<string | null>(null);
   const [aiGlobalModalOpen, setAiGlobalModalOpen] = useState(false);
   const [aiUsageModalOpen, setAiUsageModalOpen] = useState(false);
@@ -281,6 +313,12 @@ export default function App({ actions }: AppProps) {
   const aiAutoChatTimerRef = useRef<number | null>(null);
   const companionCarrySecRef = useRef(0);
   const toastTimerRef = useRef<number | null>(null);
+  const toastHoverPausedRef = useRef(false);
+  const toastStateRef = useRef<AppToastState | null>(null);
+  toastStateRef.current = toastState;
+  const activeErrorReportRef = useRef<ErrorDiagnosticReport | null>(null);
+  activeErrorReportRef.current = activeErrorReport;
+  const recentActionsRef = useRef<string[]>(recentActions);
   const playbackTimerRef = useRef<number | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const videoInputRef = useRef<HTMLInputElement | null>(null);
@@ -377,6 +415,93 @@ export default function App({ actions }: AppProps) {
     ...getSuggestedCustomTime(activeConversation.messages),
   }));
 
+  const latestAppSnapshotRef = useRef({
+    activeView,
+    mode,
+    lang,
+    activeConversation,
+    mainChatsCount: conversations.length,
+    aiChatsCount: aiConversations.length,
+    activeCharacter,
+    members,
+    playbackRunning: playbackConfig !== null,
+    aiAutoChatRunning,
+    aiAutoChatMode: aiAutoChatConfig.mode,
+    aiGeneratingName,
+    formatActive,
+    customTime,
+    draftLen: inputValue.length,
+    aiGlobalConfig,
+  });
+  latestAppSnapshotRef.current = {
+    activeView,
+    mode,
+    lang,
+    activeConversation,
+    mainChatsCount: conversations.length,
+    aiChatsCount: aiConversations.length,
+    activeCharacter,
+    members,
+    playbackRunning: playbackConfig !== null,
+    aiAutoChatRunning,
+    aiAutoChatMode: aiAutoChatConfig.mode,
+    aiGeneratingName,
+    formatActive,
+    customTime,
+    draftLen: inputValue.length,
+    aiGlobalConfig,
+  };
+
+  const buildAppSnapshotContext = useCallback((): ErrorContextItem[] => {
+    const snap = latestAppSnapshotRef.current;
+    const msgs = snap.activeConversation.messages;
+    const lastMsg = msgs.length > 0 ? msgs[msgs.length - 1] : null;
+    const lastTs = lastMsg ? (lastMsg.sentAt ? formatDateTimeBadge(lastMsg.sentAt) : lastMsg.timestamp) : '(none)';
+    const onlineCount = snap.members.filter((m) => m.status === 'online').length;
+    const voiceCount = snap.members.filter((m) => m.status === 'voice').length;
+    const mutedCount = snap.members.filter((m) => m.status === 'voice' && m.muted).length;
+    const offlineCount = snap.members.filter((m) => m.status === 'offline').length;
+    const statusEvCount = snap.activeConversation.statusEvents?.length ?? 0;
+
+    return [
+      {
+        label: 'View / Mode',
+        value: `${snap.activeView} / ${snap.mode} (lang=${snap.lang})`,
+        group: 'state',
+      },
+      {
+        label: 'Active Chat',
+        value: `${snap.activeConversation.title} [${snap.activeConversation.id}] · msgs=${msgs.length} · last=${lastTs} · statusEv=${statusEvCount}`,
+        group: 'state',
+      },
+      {
+        label: 'Chats Count',
+        value: `main=${snap.mainChatsCount}, ai=${snap.aiChatsCount}`,
+        group: 'state',
+      },
+      {
+        label: 'Active Role',
+        value: `${snap.activeCharacter.name} [${snap.activeCharacter.id}]`,
+        group: 'state',
+      },
+      {
+        label: 'Members Presence',
+        value: `online=${onlineCount}, voice=${voiceCount} (muted=${mutedCount}), offline=${offlineCount}`,
+        group: 'state',
+      },
+      {
+        label: 'Runtime Flags',
+        value: `playback=${snap.playbackRunning ? 'on' : 'off'}, autoChat=${snap.aiAutoChatRunning ? `on(${snap.aiAutoChatMode})` : 'off'}, gen=${snap.aiGeneratingName || 'idle'}, bold=${snap.formatActive ? 'on' : 'off'}, customTime=${snap.customTime.enabled ? snap.customTime.time || 'on' : 'off'}, draft=${snap.draftLen}ch`,
+        group: 'state',
+      },
+      {
+        label: 'AI Config Flags',
+        value: `sharedKey=${snap.aiGlobalConfig.useGlobalApi ? 'on' : 'off'}, followUp=${snap.aiGlobalConfig.aiFollowUpEnabled ? `${snap.aiGlobalConfig.aiFollowUpProbability}%` : 'off'}, time=${snap.aiGlobalConfig.timeMode}, len=${snap.aiGlobalConfig.replyLength}, search=${snap.aiGlobalConfig.webSearchEnabled ? 'on' : 'off'}, think=${snap.aiGlobalConfig.thinkingEnabled ? 'on' : 'off'}`,
+        group: 'state',
+      },
+    ];
+  }, []);
+
   const stopPlayback = useCallback(() => {
     if (playbackTimerRef.current !== null) {
       window.clearTimeout(playbackTimerRef.current);
@@ -414,6 +539,11 @@ export default function App({ actions }: AppProps) {
 
   useEffect(() => {
     const syncViewFromLocation = () => {
+      setPlaybackModalOpen(false);
+      setPendingUpload(null);
+      setClearCacheOpen(false);
+      setServerMenuOpen(false);
+      setMobileSidebarOpen(false);
       if (isAdminSubpageLocation(window.location)) {
         setActiveView('admin');
       } else if (isTemplateSubpageLocation(window.location)) {
@@ -494,15 +624,217 @@ export default function App({ actions }: AppProps) {
     }
   }, [actions]);
 
-  const showToast = useCallback((text: string) => {
-    setToastText(text);
+  const recordAction = useCallback((action: string) => {
+    const cleaned = sanitizeTextSecrets(action.trim());
+    if (!cleaned) {
+      return;
+    }
+    const entry = `[${formatActionClock(new Date())}] ${cleaned}`;
+    const next = [...recentActionsRef.current, entry].slice(-12);
+    recentActionsRef.current = next;
+    setRecentActions(next);
+  }, []);
+
+  const scheduleToastDismiss = useCallback((durationMs: number) => {
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    if (toastHoverPausedRef.current || activeErrorReportRef.current !== null) {
+      return;
     }
     toastTimerRef.current = window.setTimeout(() => {
-      setToastText(null);
-    }, 2400);
+      toastTimerRef.current = null;
+      setToastState(null);
+    }, durationMs);
   }, []);
+
+  const dismissToast = useCallback(() => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    toastHoverPausedRef.current = false;
+    setToastState(null);
+  }, []);
+
+  const showToast = useCallback(
+    (text: string) => {
+      const next: AppToastState = {
+        id: `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        text,
+        kind: 'info',
+      };
+      toastHoverPausedRef.current = false;
+      setToastState(next);
+      scheduleToastDismiss(2600);
+    },
+    [scheduleToastDismiss]
+  );
+
+  const showErrorToast = useCallback(
+    (text: string, report: ErrorDiagnosticReport) => {
+      const safeText = sanitizeTextSecrets(text);
+      const next: AppToastState = {
+        id: report.id,
+        text: safeText,
+        kind: 'error',
+        report,
+      };
+      toastHoverPausedRef.current = false;
+      setToastState(next);
+      scheduleToastDismiss(9000);
+    },
+    [scheduleToastDismiss]
+  );
+
+  useEffect(() => {
+    if (!activeErrorReport && toastStateRef.current) {
+      scheduleToastDismiss(toastStateRef.current.kind === 'error' ? 7500 : 2400);
+    } else if (activeErrorReport && toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+  }, [activeErrorReport, scheduleToastDismiss]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    const handleWindowError = (event: ErrorEvent) => {
+      const rawMessage =
+        event.error instanceof Error
+          ? `${event.error.name}: ${event.error.message}\n${event.error.stack ?? ''}`
+          : event.message || 'Unhandled runtime error';
+      if (rawMessage.includes('ResizeObserver loop')) {
+        return;
+      }
+      const locationTag = event.filename ? `${event.filename}:${event.lineno}:${event.colno}` : 'unknown';
+      const summary =
+        lang === 'zh'
+          ? `未捕获脚本异常：${sanitizeTextSecrets(event.message || 'Runtime Error')}`
+          : lang === 'ja'
+            ? `未処理スクリプトエラー：${sanitizeTextSecrets(event.message || 'Runtime Error')}`
+            : `Uncaught runtime error: ${sanitizeTextSecrets(event.message || 'Runtime Error')}`;
+      showErrorToast(
+        summary,
+        createErrorDiagnosticReport({
+          category: 'runtime',
+          title:
+            lang === 'zh'
+              ? '运行时异常'
+              : lang === 'ja'
+                ? 'ランタイムエラー'
+                : 'Runtime Error',
+          summary,
+          detail:
+            lang === 'zh'
+              ? '页面脚本抛出了未捕获的 JavaScript 异常。'
+              : lang === 'ja'
+                ? 'スクリプト実行中に未処理の JavaScript 例外が発生しました。'
+                : 'An uncaught JavaScript exception occurred during execution.',
+          technicalMessage: `${rawMessage}\nSource: ${locationTag}`,
+          whatHappened:
+            lang === 'zh'
+              ? `在 ${activeView}（${mode}）执行过程中抛出未捕获 JS 异常。`
+              : lang === 'ja'
+                ? `${activeView}（${mode}）で未処理例外が発生しました。`
+                : `Uncaught exception while running ${activeView} (${mode}).`,
+          uiLanguage: lang,
+          code: 'UNCAUGHT_ERROR',
+          contextItems: [
+            { label: 'Source', value: locationTag, group: 'runtime' },
+            { label: 'Error Type', value: event.error instanceof Error ? event.error.name : 'ErrorEvent', group: 'runtime' },
+            ...buildAppSnapshotContext(),
+          ],
+          recentActions: recentActionsRef.current,
+          suggestions:
+            lang === 'zh'
+              ? [
+                  '截取本面板或复制诊断文本发给开发者排查。',
+                  '若界面无响应，先导出备份再刷新页面。',
+                ]
+              : lang === 'ja'
+                ? [
+                    'スクリーンショットまたは「診断テキストをコピー」で共有してください。',
+                    '操作できない場合はバックアップ書出し後に再読み込みしてください。',
+                  ]
+                : [
+                    'Screenshot this panel or copy diagnostics when sharing.',
+                    'Export a backup before reloading if controls stop responding.',
+                  ],
+        })
+      );
+    };
+
+    const handleUnhandledRejection = (event: PromiseRejectionEvent) => {
+      const reason = event.reason;
+      if (
+        (reason instanceof DOMException && reason.name === 'AbortError') ||
+        (reason instanceof Error && reason.name === 'AbortError')
+      ) {
+        return;
+      }
+      const rawMessage =
+        reason instanceof Error
+          ? `${reason.name}: ${reason.message}\n${reason.stack ?? ''}`
+          : typeof reason === 'string'
+            ? reason
+            : JSON.stringify(reason ?? 'Unhandled promise rejection');
+      const summary =
+        lang === 'zh'
+          ? `未处理异步异常：${sanitizeTextSecrets(rawMessage.split('\n')[0] || 'Promise rejected')}`
+          : lang === 'ja'
+            ? `未処理の非同期エラー：${sanitizeTextSecrets(rawMessage.split('\n')[0] || 'Promise rejected')}`
+            : `Unhandled async error: ${sanitizeTextSecrets(rawMessage.split('\n')[0] || 'Promise rejected')}`;
+      showErrorToast(
+        summary,
+        createErrorDiagnosticReport({
+          category: 'runtime',
+          title:
+            lang === 'zh'
+              ? '异步执行异常'
+              : lang === 'ja'
+                ? '非同期エラー'
+                : 'Unhandled Rejection',
+          summary,
+          detail:
+            lang === 'zh'
+              ? '异步 Promise 返回未捕获的拒绝状态。'
+              : lang === 'ja'
+                ? '非同期 Promise が未捕捉のまま reject されました。'
+                : 'An asynchronous Promise rejected without a handler.',
+          technicalMessage: rawMessage,
+          whatHappened:
+            lang === 'zh'
+              ? `在 ${activeView}（${mode}）执行异步任务时被拒绝。`
+              : lang === 'ja'
+                ? `${activeView}（${mode}）の非同期処理中に reject が発生しました。`
+                : `Unhandled promise rejection in ${activeView} (${mode}).`,
+          uiLanguage: lang,
+          code: 'UNHANDLED_REJECTION',
+          contextItems: [
+            { label: 'Reason Type', value: reason instanceof Error ? reason.name : typeof reason, group: 'runtime' },
+            ...buildAppSnapshotContext(),
+          ],
+          recentActions: recentActionsRef.current,
+          suggestions:
+            lang === 'zh'
+              ? ['截取本面板并携带技术详情排查。']
+              : lang === 'ja'
+                ? ['この画面と技術詳細を確認・共有してください。']
+                : ['Screenshot this panel with the raw details below when reporting.'],
+        })
+      );
+    };
+
+    window.addEventListener('error', handleWindowError);
+    window.addEventListener('unhandledrejection', handleUnhandledRejection);
+    return () => {
+      window.removeEventListener('error', handleWindowError);
+      window.removeEventListener('unhandledrejection', handleUnhandledRejection);
+    };
+  }, [activeView, buildAppSnapshotContext, lang, mode, showErrorToast]);
 
   const handleRecordAiUsage = useCallback((record: AiUsageRecord) => {
     setAiUsageState((prev) => appendUsageRecordToState(prev, record));
@@ -538,7 +870,47 @@ export default function App({ actions }: AppProps) {
     (rawText: string): boolean => {
       const resolved = resolveOutgoingTimestamp(activeConversation.messages, customTime);
       if (!resolved.ok) {
-        showToast(t.timeEarlierError(resolved.minTimestamp));
+        const msgText = t.timeEarlierError(resolved.minTimestamp);
+        showErrorToast(
+          msgText,
+          createErrorDiagnosticReport({
+            category: 'validation',
+            title: t.timeCustomToggle,
+            summary: msgText,
+            detail:
+              lang === 'zh'
+                ? `自定义发送时间不能早于当前会话上一条消息（${resolved.minTimestamp}）。`
+                : lang === 'ja'
+                  ? `送信時刻は直前のメッセージ（${resolved.minTimestamp}）以降である必要があります。`
+                  : `Custom send time cannot be earlier than ${resolved.minTimestamp}.`,
+            technicalMessage: `CUSTOM_TIME_EARLIER_THAN_PREV (min=${resolved.minTimestamp}, selected=${customTime.year}-${customTime.month}-${customTime.day} ${customTime.time})`,
+            whatHappened:
+              lang === 'zh'
+                ? `以「${activeCharacter.name}」发送消息时，设定时间早于上一条消息。`
+                : lang === 'ja'
+                  ? `${activeCharacter.name} として送信した時刻が直前のメッセージより前でした。`
+                  : `Blocked sending as "${activeCharacter.name}": custom time precedes previous message.`,
+            uiLanguage: lang,
+            code: 'TIME_ORDER_INVALID',
+            contextItems: [
+              { label: 'Minimum Allowed', value: resolved.minTimestamp, group: 'state' },
+              {
+                label: 'Selected Time',
+                value: `${customTime.year}-${customTime.month}-${customTime.day} ${customTime.time}`,
+                group: 'state',
+              },
+              ...buildAppSnapshotContext(),
+            ],
+            recentActions: recentActionsRef.current,
+            suggestions: [
+              lang === 'zh'
+                ? '点时间栏「同步当前时间」或调晚至上一条消息之后。'
+                : lang === 'ja'
+                  ? '「現在時刻に合わせる」か、直前のメッセージ以降に調整してください。'
+                  : 'Click "Sync Now" or pick a time at/after the previous message.',
+            ],
+          })
+        );
         return false;
       }
       const nextMsg = createOutgoingMessage(rawText, activeCharacter, new Date(), {
@@ -558,9 +930,11 @@ export default function App({ actions }: AppProps) {
       activeCharacter,
       activeConversation.messages,
       appendMessageToActive,
+      buildAppSnapshotContext,
       customTime,
       formatActive,
-      showToast,
+      lang,
+      showErrorToast,
       t,
     ]
   );
@@ -653,6 +1027,10 @@ export default function App({ actions }: AppProps) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        if (activeErrorReportRef.current) {
+          setActiveErrorReport(null);
+          return;
+        }
         setServerMenuOpen(false);
         setMobileSidebarOpen(false);
         setPlaybackModalOpen(false);
@@ -831,6 +1209,7 @@ export default function App({ actions }: AppProps) {
     setMobileSidebarOpen(false);
     setMode('immersive');
     setActiveView('ai');
+    recordAction('Enter AI Chat Mode');
     try {
       const url = new URL(window.location.href);
       if (url.searchParams.get('view') === 'template') {
@@ -846,7 +1225,7 @@ export default function App({ actions }: AppProps) {
         setShowAiOnboarding(true);
       }
     }
-  }, [stopPlayback]);
+  }, [recordAction, stopPlayback]);
 
   const stopAiAutoChat = useCallback(
     (showStoppedToast: boolean = false) => {
@@ -880,6 +1259,7 @@ export default function App({ actions }: AppProps) {
     setServerMenuOpen(false);
     setMobileSidebarOpen(false);
     setActiveView('app');
+    recordAction('Return to Main Page');
     try {
       const url = new URL(window.location.href);
       if (url.searchParams.get('view') === 'ai') {
@@ -892,7 +1272,7 @@ export default function App({ actions }: AppProps) {
       window.history.pushState(null, '', url.toString());
     } catch {
     }
-  }, [stopAiAutoChat, stopPlayback]);
+  }, [recordAction, stopAiAutoChat, stopPlayback]);
 
   useEffect(() => {
     if (activeView !== 'ai') {
@@ -912,6 +1292,7 @@ export default function App({ actions }: AppProps) {
       setPlaybackModalOpen(false);
       setAiUsageModalOpen(false);
       setAiAutoChatOpen(false);
+      recordAction('Toggle AI Global Settings');
       setAiGlobalModalOpen((prev) => !prev);
       return;
     }
@@ -921,6 +1302,7 @@ export default function App({ actions }: AppProps) {
     stopPlayback();
     setPlaybackModalOpen(false);
     setMode('studio');
+    recordAction('Switch to Studio Mode');
     invokeAction(actionsRef.current, 'onWindowMinimize');
     invokeAction(actionsRef.current, 'onModeChange', 'studio');
     showToast(t.toastStudioMode);
@@ -936,8 +1318,10 @@ export default function App({ actions }: AppProps) {
       setAiUsageModalOpen(false);
       setAiCharModalTargetId(null);
       if (aiAutoChatRunningRef.current) {
+        recordAction('Stop AI Auto Chat');
         stopAiAutoChat(true);
       } else {
+        recordAction('Open AI Auto Chat setup');
         setAiAutoChatOpen((prev) => !prev);
       }
       return;
@@ -949,6 +1333,7 @@ export default function App({ actions }: AppProps) {
     setPlaybackModalOpen(false);
     setPendingUpload(null);
     setMode('immersive');
+    recordAction('Switch to Immersive Mode');
     invokeAction(actionsRef.current, 'onWindowMaximize');
     invokeAction(actionsRef.current, 'onModeChange', 'immersive');
   };
@@ -963,6 +1348,7 @@ export default function App({ actions }: AppProps) {
     setServerMenuOpen(false);
     setMobileSidebarOpen(false);
     setPlaybackModalOpen(true);
+    recordAction('Open Auto-Playback setup');
     invokeAction(actionsRef.current, 'onWindowClose');
     invokeAction(actionsRef.current, 'onModeChange', 'immersive');
   };
@@ -981,6 +1367,7 @@ export default function App({ actions }: AppProps) {
     setPlaybackBaseNow(now);
     setPlaybackConfig(config);
     setPlaybackCursor(initialCursor);
+    recordAction(`Start Auto-Playback (${config.pacingMode})`);
   };
 
   const handleToggleServerMenu = () => {
@@ -995,6 +1382,7 @@ export default function App({ actions }: AppProps) {
     } else {
       setActiveConversationId(conversationId);
     }
+    recordAction(`Switch conversation: ${conversationId}`);
     setServerMenuOpen(false);
     setMobileSidebarOpen(false);
     invokeAction(actionsRef.current, 'onConversationSelect', conversationId);
@@ -1016,6 +1404,7 @@ export default function App({ actions }: AppProps) {
       setConversations((prev) => [...prev, created]);
       setActiveConversationId(created.id);
     }
+    recordAction(`Create conversation: ${created.title}`);
     setServerMenuOpen(false);
     setMobileSidebarOpen(false);
     invokeAction(actionsRef.current, 'onConversationCreate', created);
@@ -1160,10 +1549,13 @@ export default function App({ actions }: AppProps) {
     ): ChatMessage | null => {
       const now = new Date();
       const parsed = parseAiModelOutput(rawReply, speaker.name);
-      const boundedText =
-        replyFormat?.replyLength === 'detailed' && parsed.text
+      const boundedText = !parsed.text
+        ? ''
+        : replyFormat?.replyLength === 'detailed'
           ? enforceDetailedCharLimit(parsed.text, replyFormat.detailedMaxChars ?? 200)
-          : parsed.text;
+          : replyFormat?.replyLength === 'short'
+            ? enforceShortReplyLength(parsed.text)
+            : parsed.text;
       const effectiveFileMedia = structuredFileMedia ?? parsed.fileMedia;
       if (!boundedText && !effectiveFileMedia) {
         return null;
@@ -1213,6 +1605,201 @@ export default function App({ actions }: AppProps) {
     showToast(t.aiToastAborted);
   }, [showToast, stopAiAutoChat, t.aiToastAborted]);
 
+  const buildAiConfigErrorReport = useCallback(
+    (params: {
+      code: string;
+      toastText: string;
+      whatHappened: string;
+      targetSpeaker?: CharacterProfile;
+      extraContext?: ErrorContextItem[];
+    }): ErrorDiagnosticReport => {
+      const onlineReady = getEligibleAiCharacters(
+        characters,
+        aiCharacterConfigs,
+        aiGlobalConfig,
+        members
+      );
+      const anyReady = getEligibleAiCharacters(characters, aiCharacterConfigs, aiGlobalConfig);
+      const suggestions: string[] =
+        params.code === 'AI_ALL_OFFLINE' || params.code === 'AI_CHAR_OFFLINE'
+          ? lang === 'zh'
+            ? [
+                '长按（或右键）左侧成员，设为「在线」或「语音聊天」。',
+                '自由互动时可关闭「随机切换上下线」。',
+              ]
+            : lang === 'ja'
+              ? [
+                  '左側のメンバーを長押し（右クリック）して「オンライン」または「ボイスチャット」にしてください。',
+                ]
+              : ['Long-press or right-click a sidebar member to set Online or Voice Chat.']
+          : params.code === 'AI_BUSY'
+            ? lang === 'zh'
+              ? ['等待当前回复完成，或点输入框旁的「停止」中断请求。']
+              : lang === 'ja'
+                ? ['現在の返信を待つか、「停止」ボタンで中断してください。']
+                : ['Wait for the active reply or click Stop.']
+            : analyzeAiError({
+                rawMessage: 'NO_API_KEY',
+                lang,
+              }).suggestions;
+
+      return createErrorDiagnosticReport({
+        category: params.code === 'AI_BUSY' ? 'validation' : 'config',
+        title: params.targetSpeaker
+          ? `${params.targetSpeaker.name} · AI`
+          : t.aiModeBtn,
+        summary: params.toastText,
+        detail:
+          params.code === 'AI_ALL_OFFLINE'
+            ? lang === 'zh'
+              ? `${anyReady.length} 位成员已配 API Key，但全部处于离线状态。`
+              : lang === 'ja'
+                ? `${anyReady.length} 人に API Key がありますが、全員オフラインです。`
+                : `${anyReady.length} member(s) have API Keys, but all are Offline.`
+            : params.toastText,
+        technicalMessage: `${params.code}: ${params.toastText}`,
+        whatHappened: params.whatHappened,
+        uiLanguage: lang,
+        code: params.code,
+        contextItems: [
+          ...(params.targetSpeaker
+            ? [{ label: 'Target Member', value: params.targetSpeaker.name, group: 'state' as const }]
+            : []),
+          { label: 'Online & Ready', value: `${onlineReady.length} / ${characters.length}`, group: 'state' },
+          { label: 'Configured Keys', value: `${anyReady.length} / ${characters.length}`, group: 'state' },
+          {
+            label: 'Global Shared Key',
+            value: aiGlobalConfig.useGlobalApi
+              ? aiGlobalConfig.apiKey.trim()
+                ? maskSecretValue(aiGlobalConfig.apiKey)
+                : '(enabled but empty)'
+              : 'Disabled',
+            group: 'request',
+          },
+          ...(params.extraContext ?? []),
+          ...buildAppSnapshotContext(),
+        ],
+        recentActions: recentActionsRef.current,
+        suggestions,
+      });
+    },
+    [aiCharacterConfigs, aiGlobalConfig, buildAppSnapshotContext, characters, lang, members, t.aiModeBtn]
+  );
+
+  const buildAiRequestFailureReport = useCallback(
+    (params: {
+      err: unknown;
+      speaker: CharacterProfile;
+      stageLabel: string;
+      charConfigs: Record<string, AiCharacterConfig>;
+      globalCfg: AiGlobalConfig;
+      convTitle: string;
+    }): { toastMessage: string; report: ErrorDiagnosticReport } => {
+      const { err, speaker, stageLabel, charConfigs, globalCfg, convTitle } = params;
+      const charCfg = getAiCharacterConfig(charConfigs, speaker.id);
+      const cred = resolveEffectiveAiCredentials(charCfg, globalCfg);
+      const aiErr = err instanceof AiRequestError ? err : null;
+      const headerBlock = aiErr?.responseHeaders
+        ? `[Response Headers]\n${Object.entries(aiErr.responseHeaders)
+            .map(([k, v]) => `${k}: ${v}`)
+            .join('\n')}`
+        : '';
+      const rawMessage =
+        err instanceof Error
+          ? [
+              err.message,
+              headerBlock,
+              aiErr?.rawBody ? `[Response Body]\n${aiErr.rawBody}` : '',
+              err.stack ? `[Stack]\n${err.stack}` : '',
+            ]
+              .filter(Boolean)
+              .join('\n\n')
+          : String(err);
+      const shortMessage = err instanceof Error ? err.message : String(err || 'Unknown Error');
+      const analysis = analyzeAiError({
+        rawMessage: shortMessage,
+        httpStatus: aiErr?.httpStatus,
+        providerCode: aiErr?.providerCode,
+        providerType: aiErr?.providerType,
+        protocol: aiErr?.protocol ?? cred.protocol,
+        model: aiErr?.model ?? cred.model,
+        lang,
+      });
+
+      const toastMessage = t.aiToastRequestFailed(speaker.name, analysis.summary);
+      const report = createErrorDiagnosticReport({
+        category: analysis.category,
+        title: `${speaker.name} · ${stageLabel}`,
+        summary: analysis.summary,
+        detail: analysis.detail,
+        technicalMessage: rawMessage,
+        whatHappened:
+          lang === 'zh'
+            ? `会话「${convTitle}」执行「${stageLabel}」时，向 ${speaker.name} 的模型接口请求失败。`
+            : lang === 'ja'
+              ? `会話「${convTitle}」で「${stageLabel}」を実行中、${speaker.name} の API リクエストが失敗しました。`
+              : `"${stageLabel}" failed for ${speaker.name} in "${convTitle}".`,
+        uiLanguage: lang,
+        code: analysis.code,
+        httpStatus: analysis.httpStatus,
+        contextItems: [
+          { label: 'Member', value: speaker.name, group: 'request' },
+          { label: 'Stage', value: aiErr?.stage ?? stageLabel, group: 'request' },
+          { label: 'Protocol', value: aiErr?.protocol ?? cred.protocol, group: 'request' },
+          ...(aiErr?.method ? [{ label: 'Method', value: aiErr.method, group: 'request' as const }] : []),
+          { label: 'Model', value: (aiErr?.model ?? cred.model) || '(empty)', group: 'request' },
+          { label: 'Endpoint', value: aiErr?.endpointUrl || sanitizeUrlForDiagnostics(cred.baseUrl), group: 'request' },
+          ...(aiErr?.statusText ? [{ label: 'StatusText', value: aiErr.statusText, group: 'request' as const }] : []),
+          ...(aiErr?.contentType ? [{ label: 'Content-Type', value: aiErr.contentType, group: 'request' as const }] : []),
+          ...(typeof aiErr?.latencyMs === 'number' && aiErr.latencyMs > 0
+            ? [{ label: 'Latency', value: `${aiErr.latencyMs}ms`, group: 'request' as const }]
+            : []),
+          ...(aiErr?.requestSummary
+            ? [{ label: 'Payload', value: aiErr.requestSummary, group: 'request' as const }]
+            : []),
+          ...(aiErr?.providerCode
+            ? [{ label: 'Provider Code', value: aiErr.providerCode, group: 'request' as const }]
+            : []),
+          ...(aiErr?.providerType
+            ? [{ label: 'Provider Type', value: aiErr.providerType, group: 'request' as const }]
+            : []),
+          ...(aiErr?.responseHeaders?.['cf-ray']
+            ? [{ label: 'CF-Ray', value: aiErr.responseHeaders['cf-ray'], group: 'request' as const }]
+            : []),
+          ...(aiErr?.responseHeaders?.['x-request-id'] || aiErr?.responseHeaders?.['request-id']
+            ? [
+                {
+                  label: 'Request ID',
+                  value: aiErr.responseHeaders['x-request-id'] || aiErr.responseHeaders['request-id'],
+                  group: 'request' as const,
+                },
+              ]
+            : []),
+          {
+            label: 'Key Source',
+            value: cred.ready
+              ? cred.usingGlobalKey
+                ? 'Shared Global Key'
+                : 'Member Key'
+              : 'None',
+            group: 'request',
+          },
+          {
+            label: 'API Key',
+            value: cred.apiKey ? maskSecretValue(cred.apiKey) : '(empty)',
+            group: 'request',
+          },
+          ...buildAppSnapshotContext(),
+        ],
+        recentActions: recentActionsRef.current,
+        suggestions: analysis.suggestions,
+      });
+
+      return { toastMessage, report };
+    },
+    [buildAppSnapshotContext, lang, t]
+  );
+
   const runAiReplyTurn = useCallback(
     async (convId: string, historyBeforeReply: ChatMessage[], triggerText: string) => {
       const resolution = resolveAiResponders(
@@ -1226,13 +1813,67 @@ export default function App({ actions }: AppProps) {
 
       if (resolution.responders.length === 0) {
         if (resolution.offlineMentioned.length > 0) {
-          showToast(t.aiToastCharOffline(resolution.offlineMentioned[0].name));
+          const target = resolution.offlineMentioned[0];
+          const msgText = t.aiToastCharOffline(target.name);
+          showErrorToast(
+            msgText,
+            buildAiConfigErrorReport({
+              code: 'AI_CHAR_OFFLINE',
+              toastText: msgText,
+              targetSpeaker: target,
+              whatHappened:
+                lang === 'zh'
+                  ? `发送消息时 @ 了成员 ${target.name}，但该成员当前状态为离线，因此未触发回复。`
+                  : lang === 'ja'
+                    ? `${target.name} をメンションして送信しましたが、オフラインのため返信できませんでした。`
+                    : `Mentioned ${target.name}, but that member is currently set to Offline.`,
+            })
+          );
         } else if (resolution.missingKeyMentioned.length > 0) {
-          showToast(t.aiToastTargetMissingKey(resolution.missingKeyMentioned[0].name));
+          const target = resolution.missingKeyMentioned[0];
+          const msgText = t.aiToastTargetMissingKey(target.name);
+          showErrorToast(
+            msgText,
+            buildAiConfigErrorReport({
+              code: 'NO_API_KEY',
+              toastText: msgText,
+              targetSpeaker: target,
+              whatHappened:
+                lang === 'zh'
+                  ? `发送消息时 @ 了成员 ${target.name}，但该成员未配置独立 Key 且未启用可用的全局共享 Key。`
+                  : lang === 'ja'
+                    ? `${target.name} をメンションして送信しましたが、有効な API Key が未設定です。`
+                    : `Mentioned ${target.name}, but no character or shared API Key is configured.`,
+            })
+          );
         } else if (resolution.fallbackReason === 'none_online') {
-          showToast(t.aiToastAllOffline);
+          showErrorToast(
+            t.aiToastAllOffline,
+            buildAiConfigErrorReport({
+              code: 'AI_ALL_OFFLINE',
+              toastText: t.aiToastAllOffline,
+              whatHappened:
+                lang === 'zh'
+                  ? '发送消息尝试触发 AI 回复，但所有已填写 API Key 的成员当前都被设为离线状态。'
+                  : lang === 'ja'
+                    ? '返信先を探しましたが、API Key 設定済みのメンバーが全員オフラインでした。'
+                    : 'No reply was generated because every member with an API Key is currently Offline.',
+            })
+          );
         } else {
-          showToast(t.aiToastNoConfiguredChar);
+          showErrorToast(
+            t.aiToastNoConfiguredChar,
+            buildAiConfigErrorReport({
+              code: 'NO_API_KEY',
+              toastText: t.aiToastNoConfiguredChar,
+              whatHappened:
+                lang === 'zh'
+                  ? '发送消息后尝试分配在线 AI 成员回复，但没有任何成员具备可用的 API Key。'
+                  : lang === 'ja'
+                    ? 'メッセージ送信後に返信可能なメンバーを探しましたが、API Key が未設定でした。'
+                    : 'Attempted to pick an online AI responder, but no member has an API Key configured.',
+            })
+          );
         }
         return;
       }
@@ -1297,8 +1938,15 @@ export default function App({ actions }: AppProps) {
             if (isAbortErr(err) || controller.signal.aborted) {
               break;
             }
-            const reason = err instanceof Error ? err.message : 'Error';
-            showToast(t.aiToastRequestFailed(speaker.name, reason));
+            const { toastMessage, report } = buildAiRequestFailureReport({
+              err,
+              speaker,
+              stageLabel: t.aiUsagePurposeChat,
+              charConfigs: aiCharacterConfigs,
+              globalCfg: aiGlobalConfig,
+              convTitle: activeConversation.title,
+            });
+            showErrorToast(toastMessage, report);
           }
         }
 
@@ -1343,8 +1991,15 @@ export default function App({ actions }: AppProps) {
               }
             } catch (err) {
               if (!isAbortErr(err) && !controller.signal.aborted) {
-                const reason = err instanceof Error ? err.message : 'Error';
-                showToast(t.aiToastRequestFailed(secondSpeaker.name, reason));
+                const { toastMessage, report } = buildAiRequestFailureReport({
+                  err,
+                  speaker: secondSpeaker,
+                  stageLabel: t.aiUsagePurposeFollowUp,
+                  charConfigs: aiCharacterConfigs,
+                  globalCfg: aiGlobalConfig,
+                  convTitle: activeConversation.title,
+                });
+                showErrorToast(toastMessage, report);
               }
             }
           }
@@ -1358,12 +2013,17 @@ export default function App({ actions }: AppProps) {
       }
     },
     [
+      activeConversation.title,
       aiCharacterConfigs,
       aiGlobalConfig,
       appendAiCharacterReply,
+      buildAiConfigErrorReport,
+      buildAiRequestFailureReport,
       characters,
       handleRecordAiUsage,
+      lang,
       members,
+      showErrorToast,
       showToast,
       t,
     ]
@@ -1419,8 +2079,20 @@ export default function App({ actions }: AppProps) {
         activeMembers
       );
       if (!picked.character) {
-        showToast(
-          picked.reason === 'none_online' ? ctx.t.aiToastAllOffline : ctx.t.aiToastNoConfiguredChar
+        const msgText =
+          picked.reason === 'none_online' ? ctx.t.aiToastAllOffline : ctx.t.aiToastNoConfiguredChar;
+        showErrorToast(
+          msgText,
+          buildAiConfigErrorReport({
+            code: picked.reason === 'none_online' ? 'AI_ALL_OFFLINE' : 'NO_API_KEY',
+            toastText: msgText,
+            whatHappened:
+              lang === 'zh'
+                ? '在自由互动模式下轮询下一位发言成员时，未找到同时满足在线且有可用 API Key 的成员，互动已自动暂停。'
+                : lang === 'ja'
+                  ? '自動会話の次の発言者を選出できませんでした（オンラインかつ API Key 設定済みのメンバー不在）。'
+                  : 'Auto Chat stopped because no online member with an API Key was available.',
+          })
         );
         stopAiAutoChat(false);
         return;
@@ -1478,8 +2150,15 @@ export default function App({ actions }: AppProps) {
         if (isAbortErr(err) || controller.signal.aborted || !aiAutoChatRunningRef.current) {
           return;
         }
-        const reason = err instanceof Error ? err.message : 'Error';
-        showToast(ctx.t.aiToastRequestFailed(speaker.name, reason));
+        const { toastMessage, report } = buildAiRequestFailureReport({
+          err,
+          speaker,
+          stageLabel: ctx.t.aiUsagePurposeAutoChat,
+          charConfigs: ctx.aiCharacterConfigs,
+          globalCfg: ctx.aiGlobalConfig,
+          convTitle: ctx.aiActiveConversation.title,
+        });
+        showErrorToast(toastMessage, report);
       } finally {
         if (aiAbortControllerRef.current === controller) {
           aiAbortControllerRef.current = null;
@@ -1498,7 +2177,15 @@ export default function App({ actions }: AppProps) {
         void runAutonomousCycle(nextSpeakerAnchor, undefined, delayMs);
       }, delayMs);
     },
-    [appendAiCharacterReply, handleRecordAiUsage, showToast, stopAiAutoChat]
+    [
+      appendAiCharacterReply,
+      buildAiConfigErrorReport,
+      buildAiRequestFailureReport,
+      handleRecordAiUsage,
+      lang,
+      showErrorToast,
+      stopAiAutoChat,
+    ]
   );
 
   const handleStartAiAutoChat = useCallback(
@@ -1513,11 +2200,36 @@ export default function App({ actions }: AppProps) {
       );
       if (onlineEligible.length === 0) {
         const configuredAny = getEligibleAiCharacters(characters, aiCharacterConfigs, aiGlobalConfig);
-        showToast(configuredAny.length > 0 ? t.aiToastAllOffline : t.aiToastNoConfiguredChar);
+        const msgText = configuredAny.length > 0 ? t.aiToastAllOffline : t.aiToastNoConfiguredChar;
+        showErrorToast(
+          msgText,
+          buildAiConfigErrorReport({
+            code: configuredAny.length > 0 ? 'AI_ALL_OFFLINE' : 'NO_API_KEY',
+            toastText: msgText,
+            whatHappened:
+              lang === 'zh'
+                ? '点击开始成员自由互动，但当前没有既在线又配好 API Key 的成员。'
+                : lang === 'ja'
+                  ? '自動会話を開始しようとしましたが、オンラインかつ API Key 設定済みのメンバーがいません。'
+                  : 'Tried to start Auto Chat, but no online member has an API Key configured.',
+          })
+        );
         return;
       }
       if (aiBusyRef.current) {
-        showToast(t.aiToastBusy);
+        showErrorToast(
+          t.aiToastBusy,
+          buildAiConfigErrorReport({
+            code: 'AI_BUSY',
+            toastText: t.aiToastBusy,
+            whatHappened:
+              lang === 'zh'
+                ? '尝试启动自由互动时，上一轮 AI 生成请求尚未结束。'
+                : lang === 'ja'
+                  ? '自動会話の開始時に別の AI 生成が進行中でした。'
+                  : 'Tried to start Auto Chat while another AI generation was still running.',
+          })
+        );
         return;
       }
       setAiAutoChatOpen(false);
@@ -1528,15 +2240,20 @@ export default function App({ actions }: AppProps) {
       companionCarrySecRef.current = 0;
       aiAutoChatRunningRef.current = true;
       setAiAutoChatRunning(true);
+      recordAction(`Start AI Auto Chat (${safeCfg.mode})`);
       showToast(t.aiAutoChatToastStarted);
       void runAutonomousCycle(undefined, safeCfg, 0);
     },
     [
       aiCharacterConfigs,
       aiGlobalConfig,
+      buildAiConfigErrorReport,
       characters,
+      lang,
       members,
+      recordAction,
       runAutonomousCycle,
+      showErrorToast,
       showToast,
       t.aiAutoChatToastStarted,
       t.aiToastAllOffline,
@@ -1551,7 +2268,19 @@ export default function App({ actions }: AppProps) {
         return;
       }
       if (aiBusyRef.current || aiAutoChatRunningRef.current) {
-        showToast(t.aiToastBusy);
+        showErrorToast(
+          t.aiToastBusy,
+          buildAiConfigErrorReport({
+            code: 'AI_BUSY',
+            toastText: t.aiToastBusy,
+            whatHappened:
+              lang === 'zh'
+                ? '尝试重新生成消息时，已有 AI 请求正在运行中。'
+                : lang === 'ja'
+                  ? 'メッセージの再生成を試みましたが、別の AI リクエストが実行中でした。'
+                  : 'Tried to regenerate a message while another AI request was running.',
+          })
+        );
         return;
       }
       const conv = activeConversation;
@@ -1562,7 +2291,21 @@ export default function App({ actions }: AppProps) {
       if (target.mode === 'replace_ai' && target.targetCharacter) {
         const speaker = target.targetCharacter;
         if (!isMemberOnlineForAi(speaker.id, members)) {
-          showToast(t.aiToastCharOffline(speaker.name));
+          const msgText = t.aiToastCharOffline(speaker.name);
+          showErrorToast(
+            msgText,
+            buildAiConfigErrorReport({
+              code: 'AI_CHAR_OFFLINE',
+              toastText: msgText,
+              targetSpeaker: speaker,
+              whatHappened:
+                lang === 'zh'
+                  ? `尝试重新生成成员 ${speaker.name} 的消息，但该成员当前状态为离线。`
+                  : lang === 'ja'
+                    ? `${speaker.name} のメッセージを再生成しようとしましたが、現在オフラインです。`
+                    : `Tried to regenerate ${speaker.name}'s message while they are Offline.`,
+            })
+          );
           return;
         }
         const cred = resolveEffectiveAiCredentials(
@@ -1570,9 +2313,24 @@ export default function App({ actions }: AppProps) {
           aiGlobalConfig
         );
         if (!cred.ready) {
-          showToast(t.aiToastTargetMissingKey(speaker.name));
+          const msgText = t.aiToastTargetMissingKey(speaker.name);
+          showErrorToast(
+            msgText,
+            buildAiConfigErrorReport({
+              code: 'NO_API_KEY',
+              toastText: msgText,
+              targetSpeaker: speaker,
+              whatHappened:
+                lang === 'zh'
+                  ? `尝试重新生成成员 ${speaker.name} 的消息，但缺少可用 API Key。`
+                  : lang === 'ja'
+                    ? `${speaker.name} のメッセージを再生成しようとしましたが、API Key が未設定です。`
+                    : `Tried to regenerate ${speaker.name}'s message without an API Key.`,
+            })
+          );
           return;
         }
+        recordAction(`Regenerate message (${speaker.name})`);
         const controller = new AbortController();
         aiAbortControllerRef.current = controller;
         aiBusyRef.current = true;
@@ -1594,13 +2352,22 @@ export default function App({ actions }: AppProps) {
           }
           const now = new Date();
           const parsed = parseAiModelOutput(completion.rawText, speaker.name);
-          const boundedText =
-            aiGlobalConfig.replyLength === 'detailed' && parsed.text
+          const boundedText = !parsed.text
+            ? ''
+            : aiGlobalConfig.replyLength === 'detailed'
               ? enforceDetailedCharLimit(parsed.text, aiGlobalConfig.detailedMaxChars)
-              : parsed.text;
+              : aiGlobalConfig.replyLength === 'short'
+                ? enforceShortReplyLength(parsed.text)
+                : parsed.text;
           const effectiveFileMedia = completion.structuredFileMedia ?? parsed.fileMedia;
           if (!boundedText && !effectiveFileMedia) {
-            throw new Error('EMPTY_RESPONSE');
+            throw new AiRequestError('EMPTY_RESPONSE', {
+              code: 'EMPTY_RESPONSE',
+              protocol: cred.protocol,
+              model: cred.model,
+              endpointUrl: cred.baseUrl,
+              stage: 'regenerate',
+            });
           }
           const preferredDt =
             aiGlobalConfig.timeMode === 'ai_inferred' ? completion.toolSentAt : null;
@@ -1636,8 +2403,15 @@ export default function App({ actions }: AppProps) {
           showToast(t.toastMessageUpdated);
         } catch (err) {
           if (!isAbortErr(err) && !controller.signal.aborted) {
-            const reason = err instanceof Error ? err.message : 'Error';
-            showToast(t.aiToastRequestFailed(speaker.name, reason));
+            const { toastMessage, report } = buildAiRequestFailureReport({
+              err,
+              speaker,
+              stageLabel: t.aiUsagePurposeRegenerate,
+              charConfigs: aiCharacterConfigs,
+              globalCfg: aiGlobalConfig,
+              convTitle: conv.title,
+            });
+            showErrorToast(toastMessage, report);
           }
         } finally {
           if (aiAbortControllerRef.current === controller) {
@@ -1654,23 +2428,30 @@ export default function App({ actions }: AppProps) {
           item.id === conv.id ? { ...item, messages: target.historyBeforeTarget } : item
         )
       );
+      recordAction('Regenerate from user prompt');
       await runAiReplyTurn(conv.id, target.historyBeforeTarget, target.triggerText);
     },
     [
       activeConversation,
       aiCharacterConfigs,
       aiGlobalConfig,
+      buildAiConfigErrorReport,
+      buildAiRequestFailureReport,
       characters,
       handleRecordAiUsage,
       isAiMode,
+      lang,
       members,
+      recordAction,
       runAiReplyTurn,
+      showErrorToast,
       showToast,
       t,
     ]
   );
 
   const handleExportData = async () => {
+    recordAction('Export JSON backup');
     try {
       const mediaIds = collectReferencedMediaIds(
         [...conversations, ...aiConversations],
@@ -1724,8 +2505,50 @@ export default function App({ actions }: AppProps) {
       URL.revokeObjectURL(url);
       setServerMenuOpen(false);
       showToast(t.toastExportSuccess);
-    } catch {
-      showToast(t.toastImportInvalid);
+    } catch (err) {
+      const rawMessage = err instanceof Error ? `${err.name}: ${err.message}\n${err.stack ?? ''}` : String(err);
+      const summary =
+        lang === 'zh'
+          ? `导出备份失败：${err instanceof Error ? err.message : '未知错误'}`
+          : lang === 'ja'
+            ? `バックアップ書き出しに失敗しました：${err instanceof Error ? err.message : '不明なエラー'}`
+            : `Backup export failed: ${err instanceof Error ? err.message : 'Unknown error'}`;
+      showErrorToast(
+        summary,
+        createErrorDiagnosticReport({
+          category: 'storage',
+          title: t.exportDataBtn,
+          summary,
+          detail:
+            lang === 'zh'
+              ? '序列化对话数据或从 IndexedDB 读取本地媒体时出错。'
+              : lang === 'ja'
+                ? '会話データの収集または IndexedDB メディア読込中にエラーが発生しました。'
+                : 'Failed collecting chat records or reading media blobs from IndexedDB.',
+          technicalMessage: rawMessage,
+          whatHappened:
+            lang === 'zh'
+              ? `导出 JSON 备份失败（普通对话 ${conversations.length} / AI 对话 ${aiConversations.length}）。`
+              : lang === 'ja'
+                ? `JSON バックアップ書出し中に失敗（通常 ${conversations.length} / AI ${aiConversations.length}）。`
+                : `Exporting JSON backup failed (${conversations.length} main, ${aiConversations.length} AI chats).`,
+          uiLanguage: lang,
+          code: 'EXPORT_FAILED',
+          contextItems: [
+            { label: 'Main Chats', value: String(conversations.length), group: 'storage' },
+            { label: 'AI Chats', value: String(aiConversations.length), group: 'storage' },
+            { label: 'Characters', value: String(characters.length), group: 'storage' },
+            ...buildAppSnapshotContext(),
+          ],
+          recentActions: recentActionsRef.current,
+          suggestions:
+            lang === 'zh'
+              ? ['若内嵌音视频过大导致内存不足，删减大附件后再试。']
+              : lang === 'ja'
+                ? ['大容量メディアが含まれる場合は減らしてからお試しください。']
+                : ['Remove oversized media attachments and retry if memory limit was hit.'],
+        })
+      );
     }
   };
 
@@ -1750,11 +2573,98 @@ export default function App({ actions }: AppProps) {
     if (!file) {
       return;
     }
+    recordAction(`Import backup file (${file.name})`);
     try {
       const text = await file.text();
+      let syntaxErr: string | null = null;
+      try {
+        JSON.parse(text);
+      } catch (jsonErr) {
+        syntaxErr = jsonErr instanceof Error ? jsonErr.message : 'Invalid JSON syntax';
+      }
+      if (syntaxErr) {
+        const msgText =
+          lang === 'zh'
+            ? `导入失败：不是合法的 JSON 文件（${syntaxErr}）`
+            : lang === 'ja'
+              ? `読み込み失敗：JSON 形式が不正です（${syntaxErr}）`
+              : `Import failed: invalid JSON (${syntaxErr})`;
+        showErrorToast(
+          msgText,
+          createErrorDiagnosticReport({
+            category: 'validation',
+            title: t.importDataBtn,
+            summary: msgText,
+            detail:
+              lang === 'zh'
+                ? '所选文件不是合法的 JSON（可能选错文件或下载不完整）。'
+                : lang === 'ja'
+                  ? '選択ファイルを JSON として解析できませんでした。'
+                  : 'The selected file is not valid JSON or is truncated.',
+            technicalMessage: `JSON_PARSE_ERROR: ${syntaxErr}`,
+            whatHappened:
+              lang === 'zh'
+                ? `读取备份文件「${file.name}」时 JSON 解析失败。`
+                : lang === 'ja'
+                  ? `ファイル「${file.name}」の JSON 解析に失敗しました。`
+                  : `Failed parsing JSON in "${file.name}".`,
+            uiLanguage: lang,
+            code: 'IMPORT_JSON_SYNTAX',
+            contextItems: [
+              { label: 'File Name', value: file.name, group: 'storage' },
+              { label: 'File Size', value: `${file.size} bytes`, group: 'storage' },
+              { label: 'MIME Type', value: file.type || '(unknown)', group: 'storage' },
+              ...buildAppSnapshotContext(),
+            ],
+            recentActions: recentActionsRef.current,
+            suggestions:
+              lang === 'zh'
+                ? ['确认选择的是「导出」生成的 nightcord-backup-*.json 文件。']
+                : lang === 'ja'
+                  ? ['「書出し」で生成した nightcord-backup-*.json を選択してください。']
+                  : ['Select a nightcord-backup-*.json file exported from this app.'],
+          })
+        );
+        return;
+      }
+
       const parsed = parseNightcordBackup(text);
       if (!parsed) {
-        showToast(t.toastImportInvalid);
+        showErrorToast(
+          t.toastImportInvalid,
+          createErrorDiagnosticReport({
+            category: 'validation',
+            title: t.importDataBtn,
+            summary: t.toastImportInvalid,
+            detail:
+              lang === 'zh'
+                ? '文件缺少 Nightcord 备份必需字段（version: 1、conversations、characters）。'
+                : lang === 'ja'
+                  ? 'Nightcord バックアップの必須フィールド（version: 1 / conversations / characters）が不足しています。'
+                  : 'Required Nightcord backup fields (version: 1, conversations, characters) are missing or malformed.',
+            technicalMessage: 'BACKUP_SCHEMA_INVALID: Missing required NightcordBackupPayload fields',
+            whatHappened:
+              lang === 'zh'
+                ? `校验备份「${file.name}」结构失败，原有数据未改动。`
+                : lang === 'ja'
+                  ? `「${file.name}」の形式チェックに失敗し、読み込みを中止しました。`
+                  : `Schema validation failed for "${file.name}".`,
+            uiLanguage: lang,
+            code: 'IMPORT_SCHEMA_INVALID',
+            contextItems: [
+              { label: 'File Name', value: file.name, group: 'storage' },
+              { label: 'File Size', value: `${file.size} bytes`, group: 'storage' },
+              ...buildAppSnapshotContext(),
+            ],
+            recentActions: recentActionsRef.current,
+            suggestions:
+              lang === 'zh'
+                ? ['确认这是 Nightcord 导出备份，而非其他工具的 JSON 文件。']
+                : lang === 'ja'
+                  ? ['Nightcord のバックアップ JSON かご確認ください。']
+                  : ['Verify the file was exported from Nightcord rather than another app.'],
+          })
+        );
         return;
       }
       for (const [mediaId, entry] of Object.entries(parsed.media)) {
@@ -1805,43 +2715,126 @@ export default function App({ actions }: AppProps) {
       });
       const nextUiText = getUiText(parsed.lang ?? lang);
       showToast(nextUiText.toastImportSuccess(parsed.conversations.length, importedAiCount));
-    } catch {
-      showToast(t.toastImportInvalid);
+    } catch (err) {
+      const rawMessage = err instanceof Error ? `${err.name}: ${err.message}\n${err.stack ?? ''}` : String(err);
+      const summary =
+        lang === 'zh'
+          ? `导入过程中存储写入失败：${err instanceof Error ? err.message : '未知错误'}`
+          : lang === 'ja'
+            ? `読み込み中のデータ保存に失敗しました：${err instanceof Error ? err.message : '不明なエラー'}`
+            : `Failed writing imported backup to storage: ${err instanceof Error ? err.message : 'Unknown error'}`;
+      showErrorToast(
+        summary,
+        createErrorDiagnosticReport({
+          category: 'storage',
+          title: t.importDataBtn,
+          summary,
+          detail:
+            lang === 'zh'
+              ? '解码内嵌媒体或写入 IndexedDB 失败（配额不足或受限浏览模式）。'
+              : lang === 'ja'
+                ? '添付メディアの復元または IndexedDB への保存に失敗しました。'
+                : 'Failed decoding media or writing blobs to IndexedDB.',
+          technicalMessage: rawMessage,
+          whatHappened:
+            lang === 'zh'
+              ? `导入「${file.name}」写入 IndexedDB 媒体库失败。`
+              : lang === 'ja'
+                ? `「${file.name}」のメディア復元中にエラーが発生しました。`
+                : `Failed restoring local media from "${file.name}".`,
+          uiLanguage: lang,
+          code: 'IMPORT_STORAGE_ERROR',
+          contextItems: [
+            { label: 'File Name', value: file.name, group: 'storage' },
+            { label: 'File Size', value: `${file.size} bytes`, group: 'storage' },
+            ...buildAppSnapshotContext(),
+          ],
+          recentActions: recentActionsRef.current,
+          suggestions:
+            lang === 'zh'
+              ? ['检查剩余磁盘空间，并在非无痕模式下重试。']
+              : lang === 'ja'
+                ? ['空き容量を確認し、通常ブラウザでお試しください。']
+                : ['Check available storage and retry outside Private/Incognito mode.'],
+        })
+      );
     }
   };
 
   const handleConfirmClearCache = async () => {
-    stopAiAutoChat(false);
-    stopPlayback();
-    await clearLocalCacheData();
-    const initialConvs = createInitialConversations();
-    const initialAiConvs = createInitialAiConversations();
-    setConversations(initialConvs);
-    setActiveConversationId(TEMPLATE_CONVERSATION_ID);
-    setAiConversations(initialAiConvs);
-    setActiveAiConversationId(AI_TEMPLATE_CONVERSATION_ID);
-    setAiCharacterConfigs({});
-    setAiGlobalConfig({ ...DEFAULT_AI_GLOBAL_CONFIG });
-    setAiUsageState(createEmptyUsageState());
-    setAiUsageModalOpen(false);
-    setAiAutoChatConfig({ ...DEFAULT_AI_AUTO_CHAT_CONFIG });
-    setAiAutoChatOpen(false);
-    setPendingCopyAiToMain(null);
-    setCharacters(INITIAL_CHARACTERS);
-    setActiveCharacterId(INITIAL_CHARACTERS[0].id);
-    setMembers(INITIAL_VOICE_MEMBERS);
-    setVoiceExpanded(true);
-    setOfflineExpanded(false);
-    setFormatActive(false);
-    setInputValue('');
-    setClearCacheOpen(false);
-    setServerMenuOpen(false);
-    setMobileSidebarOpen(false);
-    setCustomTime({
-      enabled: false,
-      ...getSuggestedCustomTime(initialConvs[0].messages),
-    });
-    showToast(t.toastCacheCleared);
+    recordAction('Clear local cache');
+    try {
+      stopAiAutoChat(false);
+      stopPlayback();
+      await clearLocalCacheData();
+      const initialConvs = createInitialConversations();
+      const initialAiConvs = createInitialAiConversations();
+      setConversations(initialConvs);
+      setActiveConversationId(TEMPLATE_CONVERSATION_ID);
+      setAiConversations(initialAiConvs);
+      setActiveAiConversationId(AI_TEMPLATE_CONVERSATION_ID);
+      setAiCharacterConfigs({});
+      setAiGlobalConfig({ ...DEFAULT_AI_GLOBAL_CONFIG });
+      setAiUsageState(createEmptyUsageState());
+      setAiUsageModalOpen(false);
+      setAiAutoChatConfig({ ...DEFAULT_AI_AUTO_CHAT_CONFIG });
+      setAiAutoChatOpen(false);
+      setPendingCopyAiToMain(null);
+      setCharacters(INITIAL_CHARACTERS);
+      setActiveCharacterId(INITIAL_CHARACTERS[0].id);
+      setMembers(INITIAL_VOICE_MEMBERS);
+      setVoiceExpanded(true);
+      setOfflineExpanded(false);
+      setFormatActive(false);
+      setInputValue('');
+      setClearCacheOpen(false);
+      setServerMenuOpen(false);
+      setMobileSidebarOpen(false);
+      setCustomTime({
+        enabled: false,
+        ...getSuggestedCustomTime(initialConvs[0].messages),
+      });
+      showToast(t.toastCacheCleared);
+    } catch (err) {
+      const rawMessage = err instanceof Error ? `${err.name}: ${err.message}\n${err.stack ?? ''}` : String(err);
+      const summary =
+        lang === 'zh'
+          ? `清空本地缓存时出错：${err instanceof Error ? err.message : '存储清理失败'}`
+          : lang === 'ja'
+            ? `キャッシュ消去中にエラーが発生しました：${err instanceof Error ? err.message : '消去失敗'}`
+            : `Failed clearing local cache: ${err instanceof Error ? err.message : 'Storage error'}`;
+      showErrorToast(
+        summary,
+        createErrorDiagnosticReport({
+          category: 'storage',
+          title: t.clearModalTitle,
+          summary,
+          detail:
+            lang === 'zh'
+              ? '清空 localStorage 或 IndexedDB 时被浏览器拒绝。'
+              : lang === 'ja'
+                ? 'localStorage または IndexedDB の初期化中にエラーが返されました。'
+                : 'Clearing localStorage or IndexedDB failed.',
+          technicalMessage: rawMessage,
+          whatHappened:
+            lang === 'zh'
+              ? '执行清空本地缓存时发生存储异常。'
+              : lang === 'ja'
+                ? 'キャッシュ消去の実行中に失敗しました。'
+                : 'Error occurred during local cache reset.',
+          uiLanguage: lang,
+          code: 'CLEAR_CACHE_FAILED',
+          contextItems: [...buildAppSnapshotContext()],
+          recentActions: recentActionsRef.current,
+          suggestions:
+            lang === 'zh'
+              ? ['通过浏览器地址栏站点设置手动清除站点数据。']
+              : lang === 'ja'
+                ? ['ブラウザのサイト設定からサイトデータを手動削除してください。']
+                : ['Clear site data manually from browser site settings.'],
+        })
+      );
+    }
   };
 
   const handleSyncCustomTimeNow = () => {
@@ -1986,7 +2979,35 @@ export default function App({ actions }: AppProps) {
   const handleRemoveCharacter = (member: VoiceMember) => {
     const res = removeCharacterAndMember(characters, members, activeCharacterId, member.id);
     if (!res.removed) {
-      showToast(t.toastCannotRemoveLastChar);
+      showErrorToast(
+        t.toastCannotRemoveLastChar,
+        createErrorDiagnosticReport({
+          category: 'validation',
+          title: t.removeCharBtn,
+          summary: t.toastCannotRemoveLastChar,
+          detail:
+            lang === 'zh'
+              ? '至少需要保留 1 名角色，不能全部删除。'
+              : lang === 'ja'
+                ? '最低 1 人のメンバーが必要なため、最後の 1 人は削除できません。'
+                : 'At least one member must remain.',
+          technicalMessage: `CANNOT_REMOVE_LAST_CHARACTER (memberId=${member.id}, count=${characters.length})`,
+          whatHappened:
+            lang === 'zh'
+              ? `尝试移除最后一位角色「${member.name}」时失败。`
+              : lang === 'ja'
+                ? `最後のメンバー「${member.name}」の削除に失敗しました。`
+                : `Prevented removing the last member "${member.name}".`,
+          uiLanguage: lang,
+          code: 'MIN_CHARACTER_REQUIRED',
+          contextItems: [
+            { label: 'Target Member', value: member.name, group: 'state' },
+            { label: 'Current Count', value: String(characters.length), group: 'state' },
+            ...buildAppSnapshotContext(),
+          ],
+          recentActions: recentActionsRef.current,
+        })
+      );
       return;
     }
     setCharacters(res.characters);
@@ -2069,10 +3090,23 @@ export default function App({ actions }: AppProps) {
     }
     if (isAiMode) {
       if (aiBusyRef.current) {
-        showToast(t.aiToastBusy);
+        showErrorToast(
+          t.aiToastBusy,
+          buildAiConfigErrorReport({
+            code: 'AI_BUSY',
+            toastText: t.aiToastBusy,
+            whatHappened:
+              lang === 'zh'
+                ? '在 AI 对话模式提交新消息时，上一条消息仍在等待或生成模型回复。'
+                : lang === 'ja'
+                  ? 'AI チャットモードで送信しようとしましたが、前の応答をまだ待機中でした。'
+                  : 'Submitted a message in AI Chat Mode while waiting on an active reply.',
+          })
+        );
         return;
       }
       const rawText = inputValue;
+      recordAction('Send message in AI Chat Mode');
       const now = new Date();
       const convId = activeConversation.id;
       const resolved = resolveClampedOutgoingTimestamp(activeConversation.messages, undefined, now);
@@ -2104,6 +3138,7 @@ export default function App({ actions }: AppProps) {
     if (mode !== 'studio') {
       return;
     }
+    recordAction(`Send message (${activeCharacter.name})`);
     if (pushMessage(inputValue)) {
       setInputValue('');
     }
@@ -2170,7 +3205,19 @@ export default function App({ actions }: AppProps) {
     displayMode: 'card' | 'image';
   }) => {
     if (isAiMode && aiBusyRef.current) {
-      showToast(t.aiToastBusy);
+      showErrorToast(
+        t.aiToastBusy,
+        buildAiConfigErrorReport({
+          code: 'AI_BUSY',
+          toastText: t.aiToastBusy,
+          whatHappened:
+            lang === 'zh'
+              ? `尝试发送文件「${options.filename}」时，上一条 AI 请求仍在执行中。`
+              : lang === 'ja'
+                ? `ファイル「${options.filename}」送信時に別の AI 応答が進行中でした。`
+                : `Tried sending "${options.filename}" while an AI response was still in flight.`,
+        })
+      );
       return;
     }
     const now = new Date();
@@ -2180,13 +3227,100 @@ export default function App({ actions }: AppProps) {
     } else {
       const checked = resolveOutgoingTimestamp(activeConversation.messages, customTime, now);
       if (!checked.ok) {
-        showToast(t.timeEarlierError(checked.minTimestamp));
+        const msgText = t.timeEarlierError(checked.minTimestamp);
+        showErrorToast(
+          msgText,
+          createErrorDiagnosticReport({
+            category: 'validation',
+            title: t.fileModalTitle,
+            summary: msgText,
+            detail:
+              lang === 'zh'
+                ? `发送文件的时间不能早于上一条消息（${checked.minTimestamp}）。`
+                : lang === 'ja'
+                  ? `ファイル送信時刻は直前のメッセージ（${checked.minTimestamp}）より前にできません。`
+                  : `File send timestamp cannot precede the previous message (${checked.minTimestamp}).`,
+            technicalMessage: `CUSTOM_TIME_EARLIER_THAN_PREV (file=${options.filename}, min=${checked.minTimestamp})`,
+            whatHappened:
+              lang === 'zh'
+                ? `确认发送文件「${options.filename}」时因自定义时间早于上一条消息而被阻止。`
+                : lang === 'ja'
+                  ? `ファイル「${options.filename}」の送信時刻が直前のメッセージより前だったため中断しました。`
+                  : `Blocked sending "${options.filename}" due to chronological timestamp validation.`,
+            uiLanguage: lang,
+            code: 'TIME_ORDER_INVALID',
+            contextItems: [
+              { label: 'File', value: options.filename, group: 'state' },
+              { label: 'Minimum Allowed', value: checked.minTimestamp, group: 'state' },
+              ...buildAppSnapshotContext(),
+            ],
+            recentActions: recentActionsRef.current,
+          })
+        );
         return;
       }
       resolvedStamp = checked;
     }
+    recordAction(`Send local ${options.kind}: ${options.filename}`);
     const mediaId = `${options.kind}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    await saveLocalMediaBlob(mediaId, options.file);
+    try {
+      await saveLocalMediaBlob(mediaId, options.file);
+    } catch (err) {
+      const rawMessage = err instanceof Error ? `${err.name}: ${err.message}\n${err.stack ?? ''}` : String(err);
+      const summary =
+        lang === 'zh'
+          ? `本地文件保存失败（${options.filename}）：${err instanceof Error ? err.message : '存储异常'}`
+          : lang === 'ja'
+            ? `ファイルの保存に失敗（${options.filename}）：${err instanceof Error ? err.message : '保存エラー'}`
+            : `Failed saving file "${options.filename}": ${err instanceof Error ? err.message : 'Storage error'}`;
+      showErrorToast(
+        summary,
+        createErrorDiagnosticReport({
+          category: 'storage',
+          title: t.fileModalTitle,
+          summary,
+          detail:
+            lang === 'zh'
+              ? '写入浏览器 IndexedDB 失败（配额已满、无痕模式或文件过大）。'
+              : lang === 'ja'
+                ? 'IndexedDB への書き込みに失敗しました（容量不足やシークレットモード制限）。'
+                : 'Unable to store the file in browser IndexedDB.',
+          technicalMessage: rawMessage,
+          whatHappened:
+            lang === 'zh'
+              ? `发送本地媒体「${options.filename}」（${options.file.size} bytes）写入 IndexedDB 失败。`
+              : lang === 'ja'
+                ? `「${options.filename}」(${options.file.size} bytes) の IndexedDB 保存に失敗しました。`
+                : `Failed writing "${options.filename}" (${options.file.size} bytes) to IndexedDB.`,
+          uiLanguage: lang,
+          code: 'MEDIA_SAVE_FAILED',
+          contextItems: [
+            { label: 'File Name', value: options.filename, group: 'storage' },
+            { label: 'Media Kind', value: options.kind, group: 'storage' },
+            { label: 'File Size', value: `${options.file.size} bytes`, group: 'storage' },
+            { label: 'MIME Type', value: options.file.type || '(unknown)', group: 'storage' },
+            ...buildAppSnapshotContext(),
+          ],
+          recentActions: recentActionsRef.current,
+          suggestions:
+            lang === 'zh'
+              ? [
+                  '检查剩余存储空间或更换较小体积的媒体文件。',
+                  '无痕/隐私模式下可能禁止 IndexedDB 持久化。',
+                ]
+              : lang === 'ja'
+                ? [
+                    '空き容量を確認するか、小さいファイルでお試しください。',
+                    'シークレットモードの保存制限を確認してください。',
+                  ]
+                : [
+                    'Check free storage space or use a smaller file.',
+                    'Private/Incognito tabs may block IndexedDB writes.',
+                  ],
+        })
+      );
+      return;
+    }
     let textPreview: string | undefined;
     if (options.kind === 'text') {
       const rawText = await options.file.text().catch(() => '');
@@ -2225,7 +3359,10 @@ export default function App({ actions }: AppProps) {
         isBold: formatActive || undefined,
       }
     );
-    const updatedHistory = [...activeConversation.messages, msg];
+    const baseHistory = isAiMode
+      ? hydrateLegacyMessagesSentAt(activeConversation.messages, now)
+      : activeConversation.messages;
+    const updatedHistory = [...baseHistory, msg];
     appendMessageToActive(msg);
     setInputValue('');
     setPendingUpload(null);
@@ -2376,9 +3513,11 @@ export default function App({ actions }: AppProps) {
       {activeView === 'template' ? (
         <UiTemplateSubpage
           lang={lang}
+          recentActions={recentActions}
           onSelectLanguage={setLang}
           onBack={handleCloseTemplatePage}
           onNotify={showToast}
+          onError={showErrorToast}
         />
       ) : (
         <div className="relative flex min-h-0 flex-1">
@@ -2397,6 +3536,7 @@ export default function App({ actions }: AppProps) {
           serverMenuOpen={serverMenuOpen}
           suggestedStatusTime={suggestedStatusTime}
           activeStatusEvents={activeConversation.statusEvents ?? []}
+          recentActions={recentActions}
           onSelectLanguage={setLang}
           onCloseMobile={() => handleSetMobileSidebar(false)}
           onToggleServerMenu={handleToggleServerMenu}
@@ -2425,19 +3565,23 @@ export default function App({ actions }: AppProps) {
           onExitAiMode={handleExitAiMode}
           onCopyAiToMain={handleCopyAiToMain}
           onOpenMemberAiSettings={(member) => {
+            recordAction(`Open AI settings (${member.name})`);
             setAiCharModalTargetId(member.id);
           }}
           onOpenAiGlobalSettings={() => {
+            recordAction('Open AI global settings');
             setServerMenuOpen(false);
             setMobileSidebarOpen(false);
             setAiGlobalModalOpen(true);
           }}
           onOpenAiUsage={() => {
+            recordAction('Open API usage monitor');
             setServerMenuOpen(false);
             setMobileSidebarOpen(false);
             setAiUsageModalOpen(true);
           }}
           aiSessionRequestCount={aiUsageState.session.requestCount}
+          onInspectErrorReport={setActiveErrorReport}
         />
         <ChatArea
           lang={lang}
@@ -2452,6 +3596,7 @@ export default function App({ actions }: AppProps) {
           activeCharacter={activeCharacter}
           inputValue={inputValue}
           formatActive={formatActive}
+          recentActions={recentActions}
           onOpenSidebar={() => handleSetMobileSidebar(true)}
           onInputChange={setInputValue}
           onSubmitMessage={handleSubmitMessage}
@@ -2476,6 +3621,7 @@ export default function App({ actions }: AppProps) {
           lastMessageDateTime={lastMessageDateTime}
           onChangeCustomTime={setCustomTime}
           onSyncCustomTimeNow={handleSyncCustomTimeNow}
+          onInspectErrorReport={setActiveErrorReport}
         />
         </div>
       )}
@@ -2534,8 +3680,10 @@ export default function App({ actions }: AppProps) {
             : getAiCharacterConfig(aiCharacterConfigs, '')
         }
         globalConfig={aiGlobalConfig}
+        recentActions={recentActions}
         onClose={() => setAiCharModalTargetId(null)}
         onUsageRecord={handleRecordAiUsage}
+        onInspectErrorReport={setActiveErrorReport}
         onSave={(charId, nextCfg) => {
           setAiCharacterConfigs((prev) => ({
             ...prev,
@@ -2553,10 +3701,12 @@ export default function App({ actions }: AppProps) {
         characters={characters}
         members={members}
         characterConfigs={aiCharacterConfigs}
+        recentActions={recentActions}
         onClose={() => setAiGlobalModalOpen(false)}
         onExportAiTranscript={handleExportAiTranscript}
         onUsageRecord={handleRecordAiUsage}
         onOpenUsageModal={() => setAiUsageModalOpen(true)}
+        onInspectErrorReport={setActiveErrorReport}
         onSave={(nextGlobal, nextCharConfigs) => {
           setAiGlobalConfig(nextGlobal);
           setAiCharacterConfigs(nextCharConfigs);
@@ -2607,15 +3757,67 @@ export default function App({ actions }: AppProps) {
       />
 
       <div
-        role="status"
-        aria-live="polite"
-        className={`pointer-events-none fixed right-3.5 top-[38px] z-50 flex max-w-[calc(100vw-28px)] items-center gap-2 rounded-lg border border-[#6B6483] bg-[#29203B] px-3.5 py-2 text-[12.5px] text-[#EFEBF5] shadow-[0_8px_24px_rgba(0,0,0,0.48)] transition-all duration-200 sm:right-6 ${
-          toastText ? 'translate-y-0 opacity-100' : '-translate-y-2 opacity-0'
+        data-testid="app-toast"
+        role={toastState?.kind === 'error' ? 'alert' : 'status'}
+        aria-live={toastState?.kind === 'error' ? 'assertive' : 'polite'}
+        onMouseEnter={() => {
+          toastHoverPausedRef.current = true;
+          if (toastTimerRef.current !== null) {
+            window.clearTimeout(toastTimerRef.current);
+            toastTimerRef.current = null;
+          }
+        }}
+        onMouseLeave={() => {
+          toastHoverPausedRef.current = false;
+          if (toastStateRef.current) {
+            scheduleToastDismiss(toastStateRef.current.kind === 'error' ? 7000 : 2200);
+          }
+        }}
+        className={`fixed right-3 top-[38px] z-50 flex max-w-[calc(100vw-24px)] flex-wrap items-center gap-2 rounded-lg border px-3.5 py-2 text-[12.5px] text-[#EFEBF5] shadow-[0_8px_24px_rgba(0,0,0,0.48)] transition-all duration-200 sm:right-6 sm:max-w-[540px] ${
+          toastState?.kind === 'error'
+            ? 'border-[#FE55A8] bg-[#29203B]'
+            : 'border-[#6B6483] bg-[#29203B]'
+        } ${
+          toastState
+            ? 'pointer-events-auto translate-y-0 opacity-100'
+            : 'pointer-events-none -translate-y-2 opacity-0'
         }`}
       >
-        <WorkChannelIcon size={15} />
-        <span className="truncate">{toastText ?? ''}</span>
+        {toastState?.kind === 'error' ? (
+          <span className="h-2 w-2 shrink-0 rounded-full bg-[#FE55A8]" aria-hidden="true" />
+        ) : (
+          <WorkChannelIcon size={15} />
+        )}
+        <span className="min-w-0 flex-1 leading-[1.45] [overflow-wrap:anywhere] text-[#EFEBF5]">
+          {toastState?.text ?? ''}
+        </span>
+        {toastState?.kind === 'error' && toastState.report && (
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              data-action="toast-error-details"
+              onClick={() => setActiveErrorReport(toastState.report ?? null)}
+              className="cursor-pointer rounded-[5px] border border-[#FE55A8]/70 bg-[#51476A] px-2.5 py-1 text-[11px] font-semibold text-[#FF9BC9] transition-colors hover:bg-[#6B6483] hover:text-white"
+            >
+              {t.errorDetailsBtn}
+            </button>
+            <button
+              type="button"
+              data-action="toast-close"
+              onClick={dismissToast}
+              className="cursor-pointer rounded-[5px] border border-[#6B6483] bg-[#3E365B] px-2 py-1 text-[11px] font-medium text-[#C5BED4] transition-colors hover:bg-[#51476A] hover:text-white"
+            >
+              {t.closeModal}
+            </button>
+          </div>
+        )}
       </div>
+
+      <ErrorDiagnosticsModal
+        report={activeErrorReport}
+        lang={lang}
+        onClose={() => setActiveErrorReport(null)}
+      />
     </div>
   );
 }

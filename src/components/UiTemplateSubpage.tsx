@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import type { UiLanguage } from '../types/nightcord';
+import type { ErrorDiagnosticReport, UiLanguage } from '../types/nightcord';
+import { createErrorDiagnosticReport } from '../utils/errorDiagnostics';
 import { getUiText } from '../utils/i18n';
 import { INITIAL_MESSAGES, INITIAL_VOICE_MEMBERS } from '../utils/nightcordState';
 import {
@@ -12,16 +13,20 @@ import { NightcordAvatar, WorkChannelIcon } from './NightcordArt';
 
 interface UiTemplateSubpageProps {
   lang: UiLanguage;
+  recentActions?: string[];
   onSelectLanguage: (lang: UiLanguage) => void;
   onBack: () => void;
   onNotify: (text: string) => void;
+  onError?: (text: string, report: ErrorDiagnosticReport) => void;
 }
 
 export function UiTemplateSubpage({
   lang,
+  recentActions = [],
   onSelectLanguage,
   onBack,
   onNotify,
+  onError,
 }: UiTemplateSubpageProps) {
   const t = getUiText(lang);
   const [previewWidth, setPreviewWidth] = useState<'desktop' | 'mobile'>('desktop');
@@ -78,6 +83,64 @@ export function UiTemplateSubpage({
     }
   };
 
+  const reportCopyFailure = (targetName: string) => {
+    const summary =
+      lang === 'zh'
+        ? `剪贴板写入失败（${targetName}）`
+        : lang === 'ja'
+          ? `クリップボードへのコピーに失敗（${targetName}）`
+          : `Clipboard copy failed (${targetName})`;
+    onError?.(
+      summary,
+      createErrorDiagnosticReport({
+        category: 'runtime',
+        title:
+          lang === 'zh'
+            ? '剪贴板写入失败'
+            : lang === 'ja'
+              ? 'クリップボード書込エラー'
+              : 'Clipboard Write Error',
+        summary,
+        detail:
+          lang === 'zh'
+            ? 'navigator.clipboard.writeText 与 execCommand("copy") 均被当前浏览器环境拦截。'
+            : lang === 'ja'
+              ? 'navigator.clipboard.writeText およびフォールバックコピーが拒否されました。'
+              : 'Both Clipboard API and fallback copy were denied.',
+        technicalMessage: `CLIPBOARD_COPY_FAILED (target=${targetName}, isSecureContext=${typeof window !== 'undefined' ? String(window.isSecureContext) : 'unknown'})`,
+        whatHappened:
+          lang === 'zh'
+            ? `在「开源 UI 模板」尝试复制「${targetName}」失败。`
+            : lang === 'ja'
+              ? `UIテンプレート画面で「${targetName}」のコピーに失敗しました。`
+              : `Copying "${targetName}" in the UI Template page failed.`,
+        uiLanguage: lang,
+        code: 'CLIPBOARD_DENIED',
+        contextItems: [
+          { label: lang === 'zh' ? '目标' : lang === 'ja' ? '対象' : 'Target', value: targetName, group: 'state' },
+          { label: lang === 'zh' ? '当前标签页' : lang === 'ja' ? 'タブ' : 'Active Tab', value: codeTab, group: 'state' },
+          {
+            label: 'SecureContext',
+            value: typeof window !== 'undefined' ? String(window.isSecureContext) : 'unknown',
+            group: 'runtime',
+          },
+          {
+            label: 'navigator.clipboard',
+            value: typeof navigator !== 'undefined' && navigator.clipboard ? 'present' : 'unavailable',
+            group: 'runtime',
+          },
+        ],
+        recentActions,
+        suggestions:
+          lang === 'zh'
+            ? ['直接点「下载」保存文件，或在代码框手动全选复制。']
+            : lang === 'ja'
+              ? ['「ダウンロード」で保存するか、コード欄を手動で選択コピーしてください。']
+              : ['Use Download instead, or select text manually from the code box.'],
+      })
+    );
+  };
+
   const handleCopyCode = async () => {
     const ok = await copyText(activeSource);
     if (ok) {
@@ -86,6 +149,8 @@ export function UiTemplateSubpage({
         window.clearTimeout(copyTimerRef.current);
       }
       copyTimerRef.current = window.setTimeout(() => setCopiedCode(false), 1800);
+    } else {
+      reportCopyFailure(activeFilename);
     }
   };
 
@@ -93,6 +158,8 @@ export function UiTemplateSubpage({
     const ok = await copyText(hex);
     if (ok) {
       onNotify(t.templateCopiedColor(hex));
+    } else {
+      reportCopyFailure(hex);
     }
   };
 
