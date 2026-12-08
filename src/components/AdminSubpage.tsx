@@ -170,17 +170,17 @@ export function AdminSubpage({ lang, onSelectLanguage }: AdminSubpageProps) {
               .join('\n\n'),
             whatHappened:
               lang === 'zh'
-                ? '在 /admin 请求 GET /api/count 查询 Cloudflare Analytics Engine 访问统计失败。'
+                ? '在 /admin 请求 GET /api/count 查询 Cloudflare D1 访问统计失败。'
                 : lang === 'ja'
-                  ? '/admin で GET /api/count からアクセス統計を取得中に失敗しました。'
-                  : 'GET /api/count on /admin failed querying Cloudflare Analytics Engine.',
+                  ? '/admin で GET /api/count から D1 アクセス統計を取得中に失敗しました。'
+                  : 'GET /api/count on /admin failed querying Cloudflare D1.',
             uiLanguage: lang,
             code: analysis.code,
             httpStatus: analysis.httpStatus,
             contextItems: [
               { label: 'Method', value: 'GET', group: 'request' },
               { label: 'Endpoint', value: '/api/count', group: 'request' },
-              { label: 'Dataset', value: 'ANALYTICS -> site_hits', group: 'request' },
+              { label: 'Database Binding', value: 'DB (nightcord-db -> site_stats)', group: 'request' },
               ...(httpStatus ? [{ label: 'HTTP Status', value: String(httpStatus), group: 'request' as const }] : []),
               ...(statusText ? [{ label: 'StatusText', value: statusText, group: 'request' as const }] : []),
               ...(contentType ? [{ label: 'Content-Type', value: contentType, group: 'request' as const }] : []),
@@ -263,10 +263,10 @@ export function AdminSubpage({ lang, onSelectLanguage }: AdminSubpageProps) {
                   />
                 </span>
                 <span className="truncate font-mono text-[12px] font-medium text-[#DCD7E5]">
-                  site_hits
+                  site_stats
                 </span>
               </div>
-              <span className="font-mono text-[10.5px] text-[#B8B0C8]">AE</span>
+              <span className="font-mono text-[10.5px] text-[#B8B0C8]">D1</span>
             </div>
           </div>
 

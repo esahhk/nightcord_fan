@@ -123,7 +123,7 @@ describe('analyzeAiError', () => {
 });
 
 describe('analyzeAdminCountError', () => {
-  it('diagnoses NON_JSON, MISSING_CREDENTIALS, UPSTREAM_401, and HTTP_404 clearly', () => {
+  it('diagnoses NON_JSON, MISSING_DB_BINDING, SITE_STATS_NOT_FOUND, D1_QUERY_FAILED, and HTTP_404 clearly', () => {
     const nonJson = analyzeAdminCountError({
       code: 'NON_JSON',
       httpStatus: 200,
@@ -134,25 +134,35 @@ describe('analyzeAdminCountError', () => {
     assert.equal(nonJson.code, 'NON_JSON');
     assert.ok(nonJson.summary.includes('/api/count'));
 
-    const missingCreds = analyzeAdminCountError({
-      code: 'MISSING_CREDENTIALS',
+    const missingBinding = analyzeAdminCountError({
+      code: 'MISSING_DB_BINDING',
       httpStatus: 500,
-      rawMessage: 'MISSING_CREDENTIALS',
+      rawMessage: 'MISSING_DB_BINDING',
       lang: 'en',
     });
-    assert.equal(missingCreds.code, 'MISSING_CREDENTIALS');
-    assert.equal(missingCreds.category, 'config');
-    assert.ok(missingCreds.summary.includes('CF_ACCOUNT_ID'));
+    assert.equal(missingBinding.code, 'MISSING_DB_BINDING');
+    assert.equal(missingBinding.category, 'config');
+    assert.ok(missingBinding.summary.includes('DB'));
 
-    const upstreamAuth = analyzeAdminCountError({
-      code: 'UPSTREAM_403',
-      httpStatus: 502,
-      apiDetail: 'Authentication error',
-      rawMessage: 'UPSTREAM_403',
+    const notInitialized = analyzeAdminCountError({
+      code: 'SITE_STATS_NOT_FOUND',
+      httpStatus: 500,
+      rawMessage: 'SITE_STATS_NOT_FOUND',
       lang: 'zh',
     });
-    assert.equal(upstreamAuth.code, 'UPSTREAM_403');
-    assert.ok(upstreamAuth.summary.includes('Authentication error'));
+    assert.equal(notInitialized.code, 'SITE_STATS_NOT_FOUND');
+    assert.equal(notInitialized.category, 'config');
+    assert.ok(notInitialized.summary.includes('site_stats'));
+
+    const queryFailed = analyzeAdminCountError({
+      code: 'D1_QUERY_FAILED',
+      httpStatus: 500,
+      apiDetail: 'no such table: site_stats',
+      rawMessage: 'D1_QUERY_FAILED',
+      lang: 'zh',
+    });
+    assert.equal(queryFailed.code, 'D1_QUERY_FAILED');
+    assert.ok(queryFailed.summary.includes('no such table: site_stats'));
 
     const notFound = analyzeAdminCountError({
       code: 'HTTP_404',

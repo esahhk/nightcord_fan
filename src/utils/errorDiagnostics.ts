@@ -956,102 +956,107 @@ export function analyzeAdminCountError(params: {
     };
   }
 
-  if (cleanCode === 'MISSING_CREDENTIALS') {
+  if (cleanCode === 'MISSING_DB_BINDING') {
     return {
-      code: 'MISSING_CREDENTIALS',
+      code: 'MISSING_DB_BINDING',
       httpStatus: httpStatus ?? 500,
       category: 'config',
       summary:
         lang === 'zh'
-          ? 'Cloudflare Pages 缺环境变量 CF_ACCOUNT_ID 或 CF_API_TOKEN (HTTP 500)'
+          ? 'Cloudflare Pages 缺少 D1 绑定 DB (HTTP 500)'
           : lang === 'ja'
-            ? 'Cloudflare Pages の環境変数 CF_ACCOUNT_ID / CF_API_TOKEN が不足 (HTTP 500)'
-            : 'Missing Cloudflare Pages env vars CF_ACCOUNT_ID or CF_API_TOKEN (HTTP 500)',
+            ? 'Cloudflare Pages の D1 バインディング DB が未設定 (HTTP 500)'
+            : 'Missing Cloudflare Pages D1 binding DB (HTTP 500)',
       detail:
         lang === 'zh'
-          ? 'functions/api/count.js 读不到有效的 CF_ACCOUNT_ID 或 CF_API_TOKEN，调不了 Analytics Engine SQL 接口。'
+          ? 'functions/api/count.js 无法读取 context.env.DB，无法查询 nightcord-db 中的 site_stats。'
           : lang === 'ja'
-            ? 'functions/api/count.js が CF_ACCOUNT_ID または CF_API_TOKEN を読めないため認証できません。'
-            : 'functions/api/count.js could not read CF_ACCOUNT_ID or CF_API_TOKEN from Pages bindings.',
+            ? 'functions/api/count.js が context.env.DB を取得できないため、D1 を参照できません。'
+            : 'functions/api/count.js could not access context.env.DB from Cloudflare Pages bindings.',
       suggestions:
         lang === 'zh'
           ? [
-              '在 Cloudflare Dashboard -> Pages -> Settings -> Variables and Secrets 里同时补上生产和预览环境的 CF_ACCOUNT_ID 与 CF_API_TOKEN。',
-              'API Token 需要 Account Analytics: Read 权限，改完重新部署一次 Pages 生效。',
+              '核对 wrangler.jsonc 中 d1_databases 是否配置 binding: "DB" 与 database_name: "nightcord-db"。',
+              '在 Cloudflare Dashboard -> Pages -> Settings -> Functions -> D1 database bindings 中添加绑定名 DB -> nightcord-db 并重新部署。',
             ]
           : lang === 'ja'
             ? [
-                'Cloudflare Pages -> Settings -> Variables and Secrets で CF_ACCOUNT_ID と CF_API_TOKEN を設定して再デプロイしてください。',
-                'API Token には Account Analytics: Read 権限が必要です。',
+                'wrangler.jsonc の d1_databases で binding: "DB"（nightcord-db）が設定されているか確認してください。',
+                'Cloudflare Pages -> Settings -> Functions -> D1 database bindings に DB を追加して再デプロイしてください。',
               ]
             : [
-                'Set CF_ACCOUNT_ID and CF_API_TOKEN (Account Analytics: Read) in Cloudflare Pages -> Settings -> Variables and Secrets.',
-                'Redeploy Cloudflare Pages after updating variables.',
+                'Verify wrangler.jsonc defines d1_databases binding "DB" for "nightcord-db".',
+                'Bind DB -> nightcord-db in Cloudflare Pages -> Settings -> Functions -> D1 database bindings and redeploy.',
               ],
     };
   }
 
-  if (cleanCode.startsWith('UPSTREAM_401') || cleanCode.startsWith('UPSTREAM_403')) {
+  if (cleanCode === 'SITE_STATS_NOT_FOUND') {
     return {
-      code: cleanCode,
-      httpStatus: httpStatus ?? 502,
-      category: 'ai_api',
+      code: 'SITE_STATS_NOT_FOUND',
+      httpStatus: httpStatus ?? 500,
+      category: 'config',
       summary:
         lang === 'zh'
-          ? `Cloudflare API 凭证被拒 (${cleanCode})${safeDetail ? `：${safeDetail}` : ''}`
+          ? 'D1 数据表 site_stats 缺少 id=1 初始化记录 (HTTP 500)'
           : lang === 'ja'
-            ? `Cloudflare API 認証エラー (${cleanCode})${safeDetail ? `：${safeDetail}` : ''}`
-            : `Cloudflare Analytics API rejected credentials (${cleanCode})${safeDetail ? `: ${safeDetail}` : ''}`,
+            ? 'D1 テーブル site_stats に id=1 の初期レコードがありません (HTTP 500)'
+            : 'D1 site_stats row (id=1) not found (HTTP 500)',
       detail:
         lang === 'zh'
-          ? `Analytics Engine SQL 接口拒绝认证。${safeDetail ? `上游返回：${safeDetail}` : '检查 CF_API_TOKEN 是否有 Account Analytics Read 权限、是否过期，或 Account ID 是否匹配。'}`
+          ? '已连接 D1 数据库 nightcord-db，但 SELECT total FROM site_stats WHERE id = 1 未返回记录。'
           : lang === 'ja'
-            ? `Analytics Engine SQL API に拒否されました。${safeDetail ? `詳細：${safeDetail}` : 'Token 権限・期限・Account ID を確認してください。'}`
-            : `Cloudflare Analytics Engine SQL API denied access. ${safeDetail || 'Verify CF_API_TOKEN permissions and CF_ACCOUNT_ID.'}`,
+            ? 'nightcord-db に接続できましたが、site_stats (id = 1) の行が存在しません。'
+            : 'Connected to nightcord-db, but SELECT total FROM site_stats WHERE id = 1 returned no row.',
       suggestions:
         lang === 'zh'
           ? [
-              '确认 CF_API_TOKEN 勾选了「Account -> Account Analytics -> Read」。',
-              '核对 CF_ACCOUNT_ID 是否是当前账号的 32 位 Account ID 且前后无空格。',
+              '在 Cloudflare D1 Console 中执行仓库 migrations/0001_create_site_stats.sql 初始化表和 id=1 初始行。',
+              '若已有历史访问量，再执行 UPDATE site_stats SET total = 历史数值 WHERE id = 1;。',
             ]
           : lang === 'ja'
             ? [
-                'CF_API_TOKEN に「Account -> Account Analytics -> Read」権限があるか確認してください。',
-                'CF_ACCOUNT_ID に余計な空白がないか確認してください。',
+                'Cloudflare D1 Console で migrations/0001_create_site_stats.sql を実行してテーブルと初期行を作成してください。',
               ]
             : [
-                'Confirm CF_API_TOKEN includes Account -> Account Analytics -> Read.',
-                'Verify CF_ACCOUNT_ID matches your Cloudflare account ID cleanly.',
+                'Run migrations/0001_create_site_stats.sql in Cloudflare D1 Console to create site_stats and seed id = 1.',
               ],
     };
   }
 
-  if (cleanCode.startsWith('UPSTREAM_') || cleanCode === 'INVALID_UPSTREAM_BODY' || cleanCode === 'UPSTREAM_API_ERROR') {
+  if (cleanCode === 'D1_QUERY_FAILED' || cleanCode === 'INVALID_D1_VALUE') {
     return {
       code: cleanCode,
-      httpStatus: httpStatus ?? 502,
-      category: 'ai_api',
+      httpStatus: httpStatus ?? 500,
+      category: 'network',
       summary:
         lang === 'zh'
-          ? `Cloudflare Analytics Engine 查询异常 (${cleanCode})${safeDetail ? `：${safeDetail}` : ''}`
+          ? `Cloudflare D1 查询异常 (${cleanCode})${safeDetail ? `：${safeDetail}` : ''}`
           : lang === 'ja'
-            ? `Cloudflare Analytics Engine クエリエラー (${cleanCode})`
-            : `Cloudflare Analytics Engine query error (${cleanCode})`,
-      detail: safeDetail || rawMessage,
+            ? `Cloudflare D1 クエリエラー (${cleanCode})${safeDetail ? `：${safeDetail}` : ''}`
+            : `Cloudflare D1 query error (${cleanCode})${safeDetail ? `: ${safeDetail}` : ''}`,
+      detail: sanitizeTextSecrets(
+        safeDetail ||
+          (lang === 'zh'
+            ? 'D1 查询 site_stats 时返回异常，请检查表是否已创建及 D1 绑定是否正确。'
+            : lang === 'ja'
+              ? 'D1 の site_stats 参照に失敗しました。テーブル作成状況とバインディングを確認してください。'
+              : 'D1 query against site_stats failed. Verify schema migration and DB binding.')
+      ),
       suggestions:
         lang === 'zh'
           ? [
-              '核对 wrangler.jsonc 与 Pages 后台绑定：binding 应为 "ANALYTICS"，dataset 应为 "site_hits"。',
-              '先访问一次主页面触发 /api/hit 写入首条记录，再点刷新。',
+              '确认已在 nightcord-db 中执行 migrations/0001_create_site_stats.sql 创建 site_stats 表。',
+              '核对 wrangler.jsonc 与 Pages 后台的 D1 绑定名称均为 DB。',
             ]
           : lang === 'ja'
             ? [
-                'wrangler.jsonc と Pages 設定のバインディング (ANALYTICS -> site_hits) を確認してください。',
-                '一度メインページを開いて /api/hit を送信してから再読み込みしてください。',
+                'nightcord-db で migrations/0001_create_site_stats.sql が実行済みか確認してください。',
+                'wrangler.jsonc と Pages 設定の D1 バインディング名 DB を確認してください。',
               ]
             : [
-                'Verify binding ANALYTICS -> site_hits in wrangler.jsonc and Pages dashboard.',
-                'Open the main page once to trigger /api/hit, then refresh.',
+                'Confirm migrations/0001_create_site_stats.sql has been executed on nightcord-db.',
+                'Verify the D1 binding name DB in wrangler.jsonc and Pages dashboard.',
               ],
     };
   }

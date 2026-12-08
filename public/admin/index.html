@@ -954,9 +954,9 @@
                 <span class="dataset-avatar">
                   <span id="sidebar-status-dot" class="status-indicator"></span>
                 </span>
-                <span class="dataset-name">site_hits</span>
+                <span class="dataset-name">site_stats</span>
               </div>
-              <span class="dataset-type">AE</span>
+              <span class="dataset-type">D1</span>
             </div>
           </div>
 
@@ -1856,62 +1856,89 @@
             };
           }
 
-          if (code === 'MISSING_CREDENTIALS') {
+          if (code === 'MISSING_DB_BINDING') {
             return {
-              code: 'MISSING_CREDENTIALS',
+              code: 'MISSING_DB_BINDING',
               summary:
                 lang === 'zh'
-                  ? 'Cloudflare Pages 缺环境变量 CF_ACCOUNT_ID 或 CF_API_TOKEN (HTTP 500)'
+                  ? 'Cloudflare Pages 缺少 D1 绑定 DB (HTTP 500)'
                   : lang === 'ja'
-                    ? 'Cloudflare Pages の環境変数 CF_ACCOUNT_ID / CF_API_TOKEN が不足 (HTTP 500)'
-                    : 'Missing Cloudflare Pages env vars CF_ACCOUNT_ID or CF_API_TOKEN (HTTP 500)',
+                    ? 'Cloudflare Pages の D1 バインディング DB が未設定 (HTTP 500)'
+                    : 'Missing Cloudflare Pages D1 binding DB (HTTP 500)',
               detail:
                 lang === 'zh'
-                  ? 'functions/api/count.js 读不到 CF_ACCOUNT_ID 或 CF_API_TOKEN，调不了 Analytics Engine SQL 接口。'
+                  ? 'functions/api/count.js 读不到 context.env.DB，无法查询 nightcord-db 中的 site_stats。'
                   : lang === 'ja'
-                    ? 'functions/api/count.js が CF_ACCOUNT_ID または CF_API_TOKEN を読めないため認証できません。'
-                    : 'functions/api/count.js could not read CF_ACCOUNT_ID or CF_API_TOKEN from Pages bindings.',
+                    ? 'functions/api/count.js が context.env.DB を読めないため D1 を参照できません。'
+                    : 'functions/api/count.js could not read context.env.DB from Pages bindings.',
               suggestions:
                 lang === 'zh'
                   ? [
-                      '去 Cloudflare Dashboard -> Pages -> Settings -> Variables and Secrets 补上 CF_ACCOUNT_ID 和 CF_API_TOKEN（需 Account Analytics: Read 权限）。',
-                      '改完环境变量后重新部署一次 Pages 才能生效。',
+                      '去 Cloudflare Dashboard -> Pages -> Settings -> Functions -> D1 database bindings 添加绑定 DB -> nightcord-db，并重新部署。',
+                      '核对仓库 wrangler.jsonc 中的 d1_databases binding 名称是否为 DB。',
                     ]
                   : lang === 'ja'
                     ? [
-                        'Cloudflare Pages の Variables and Secrets に CF_ACCOUNT_ID と CF_API_TOKEN（Account Analytics: Read）を設定し、再デプロイしてください。',
+                        'Cloudflare Pages の D1 database bindings に DB（nightcord-db）を設定し、再デプロイしてください。',
                       ]
                     : [
-                        'Set CF_ACCOUNT_ID and CF_API_TOKEN (Account Analytics: Read) in Cloudflare Pages Variables and Secrets, then redeploy.',
+                        'Bind DB -> nightcord-db in Cloudflare Pages Functions D1 bindings and redeploy.',
                       ],
             };
           }
 
-          if (code.indexOf('UPSTREAM_401') === 0 || code.indexOf('UPSTREAM_403') === 0) {
+          if (code === 'SITE_STATS_NOT_FOUND') {
+            return {
+              code: 'SITE_STATS_NOT_FOUND',
+              summary:
+                lang === 'zh'
+                  ? 'D1 数据表 site_stats 缺少 id=1 初始化记录 (HTTP 500)'
+                  : lang === 'ja'
+                    ? 'D1 テーブル site_stats に id=1 の初期行がありません (HTTP 500)'
+                    : 'D1 site_stats row (id=1) not found (HTTP 500)',
+              detail:
+                lang === 'zh'
+                  ? '已连上 D1 数据库 nightcord-db，但 SELECT total FROM site_stats WHERE id = 1 没有查到记录。'
+                  : lang === 'ja'
+                    ? 'nightcord-db に接続できましたが、site_stats (id = 1) のレコードが存在しません。'
+                    : 'Connected to nightcord-db, but SELECT total FROM site_stats WHERE id = 1 returned no row.',
+              suggestions:
+                lang === 'zh'
+                  ? [
+                      '在 Cloudflare D1 Console 执行仓库 migrations/0001_create_site_stats.sql 创建表和初始行。',
+                      '如需迁移历史访问量，再执行 UPDATE site_stats SET total = 旧累计访问量 WHERE id = 1;。',
+                    ]
+                  : lang === 'ja'
+                    ? ['Cloudflare D1 Console で migrations/0001_create_site_stats.sql を実行してください。']
+                    : ['Execute migrations/0001_create_site_stats.sql in Cloudflare D1 Console.'],
+            };
+          }
+
+          if (code === 'D1_QUERY_FAILED' || code === 'INVALID_D1_VALUE') {
             return {
               code: code,
               summary:
                 lang === 'zh'
-                  ? 'Cloudflare API 凭证被拒 (' + code + ')' + (apiDetail ? '：' + apiDetail : '')
+                  ? 'Cloudflare D1 查询失败 (' + code + ')' + (apiDetail ? '：' + apiDetail : '')
                   : lang === 'ja'
-                    ? 'Cloudflare API 認証エラー (' + code + ')' + (apiDetail ? '：' + apiDetail : '')
-                    : 'Cloudflare API authentication rejected (' + code + ')' + (apiDetail ? ': ' + apiDetail : ''),
+                    ? 'Cloudflare D1 クエリエラー (' + code + ')' + (apiDetail ? '：' + apiDetail : '')
+                    : 'Cloudflare D1 query error (' + code + ')' + (apiDetail ? ': ' + apiDetail : ''),
               detail:
                 apiDetail ||
                 (lang === 'zh'
-                  ? 'CF_API_TOKEN 缺 Account Analytics: Read 权限、已过期，或和 CF_ACCOUNT_ID 对不上。'
+                  ? 'D1 查询 site_stats 时失败，请检查建表迁移与 DB 绑定。'
                   : lang === 'ja'
-                    ? 'CF_API_TOKEN の権限不足または CF_ACCOUNT_ID の不一致の可能性があります。'
-                    : 'CF_API_TOKEN may lack Account Analytics: Read permission or belong to another account.'),
+                    ? 'D1 の site_stats 参照に失敗しました。'
+                    : 'D1 query against site_stats failed.'),
               suggestions:
                 lang === 'zh'
                   ? [
-                      '检查 CF_API_TOKEN 是否勾选了 Account Analytics: Read 且未过期。',
-                      '核对 CF_ACCOUNT_ID 前后有没有多粘空格。',
+                      '确认已在 nightcord-db 执行 migrations/0001_create_site_stats.sql。',
+                      '确认 wrangler.jsonc 与 Pages 后台的 D1 绑定名称为 DB。',
                     ]
                   : lang === 'ja'
-                    ? ['CF_API_TOKEN の権限（Account Analytics: Read）と CF_ACCOUNT_ID をご確認ください。']
-                    : ['Verify CF_API_TOKEN has Account Analytics: Read and matches CF_ACCOUNT_ID.'],
+                    ? ['nightcord-db で migrations/0001_create_site_stats.sql が実行済みか確認してください。']
+                    : ['Verify migrations/0001_create_site_stats.sql was executed and DB binding is active.'],
             };
           }
 
@@ -1946,14 +1973,14 @@
             suggestions:
               lang === 'zh'
                 ? [
-                    '确认 wrangler.jsonc 与 Pages 后台绑定为 ANALYTICS -> site_hits。',
+                    '确认 wrangler.jsonc 与 Pages 后台 D1 绑定为 DB -> nightcord-db。',
                     '点右上角「刷新」重试，或截图当前面板发给开发者。',
                   ]
                 : lang === 'ja'
                   ? [
-                      'ANALYTICS -> site_hits のバインディング設定を確認するか、この画面をスクリーンショットしてください。',
+                      'DB -> nightcord-db のバインディング設定を確認するか、この画面をスクリーンショットしてください。',
                     ]
-                  : ['Verify ANALYTICS -> site_hits binding and retry, or screenshot this dialog for support.'],
+                  : ['Verify DB -> nightcord-db binding and retry, or screenshot this dialog for support.'],
           };
         }
 
@@ -1979,7 +2006,7 @@
           var ctxItems = [
             { label: 'Endpoint', value: '/api/count' },
             { label: 'HTTP Method', value: 'GET' },
-            { label: 'Dataset Binding', value: 'ANALYTICS -> site_hits' },
+            { label: 'Database Binding', value: 'DB (nightcord-db -> site_stats)' },
             {
               label: 'HTTP Status',
               value: meta.httpStatus
@@ -2013,10 +2040,10 @@
             detail: diag.detail,
             whatHappened:
               currentLang === 'zh'
-                ? '在独立管理页 /admin 请求 GET /api/count 查询 Cloudflare Analytics Engine 访问总量时失败。'
+                ? '在独立管理页 /admin 请求 GET /api/count 查询 Cloudflare D1 访问总量时失败。'
                 : currentLang === 'ja'
-                  ? '/admin ページから GET /api/count を呼び出した際に失敗しました。'
-                  : 'Requested GET /api/count from standalone /admin page and received an error.',
+                  ? '/admin ページから GET /api/count で D1 アクセス数を取得中に失敗しました。'
+                  : 'Requested GET /api/count from standalone /admin page and D1 query failed.',
             contextItems: ctxItems,
             recentActions: recentActions.slice(-12),
             suggestions: diag.suggestions,
@@ -2407,7 +2434,7 @@
           });
         }
 
-        // 从 /api/count 查询 Analytics Engine 统计总数并记录响应耗时与安全响应头
+        // 从 /api/count 查询 D1 访问统计总数并记录响应耗时与安全响应头
         function loadVisitCount() {
           statusState = 'loading';
           statusErrorCode = '';

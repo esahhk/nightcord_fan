@@ -574,16 +574,30 @@ test('Cloudflare Pages wrangler.jsonc, public/admin/index.html, and public/_redi
     main?: unknown;
     assets?: unknown;
     observability?: unknown;
-    analytics_engine_datasets?: Array<{ binding?: string; dataset?: string }>;
+    analytics_engine_datasets?: unknown;
+    d1_databases?: Array<{ binding?: string; database_name?: string; database_id?: string }>;
   };
   assert.equal(wranglerConfig.pages_build_output_dir, './dist');
   assert.equal(wranglerConfig.main, undefined);
   assert.equal(wranglerConfig.assets, undefined);
   assert.equal(wranglerConfig.observability, undefined);
-  assert.deepEqual(wranglerConfig.analytics_engine_datasets, [
-    { binding: 'ANALYTICS', dataset: 'site_hits' },
+  assert.equal(wranglerConfig.analytics_engine_datasets, undefined);
+  assert.deepEqual(wranglerConfig.d1_databases, [
+    {
+      binding: 'DB',
+      database_name: 'nightcord-db',
+      database_id: '74239489-3781-4761-af3b-4d136d6bff2f',
+    },
   ]);
   assert.equal(fs.existsSync(path.join(rootDir, 'wrangler.toml')), false);
+
+  const migrationPath = path.join(rootDir, 'migrations/0001_create_site_stats.sql');
+  assert.equal(fs.existsSync(migrationPath), true);
+  const migrationSql = fs.readFileSync(migrationPath, 'utf-8');
+  assert.ok(migrationSql.includes('CREATE TABLE site_stats'));
+  assert.ok(migrationSql.includes('CHECK (id = 1)'));
+  assert.ok(migrationSql.includes('INSERT INTO site_stats (id, total)'));
+  assert.ok(migrationSql.includes('VALUES (1, 0)'));
 
   const adminHtmlPath = path.join(rootDir, 'public/admin/index.html');
   assert.equal(fs.existsSync(adminHtmlPath), true);
@@ -832,7 +846,7 @@ test('isAdminSubpageLocation, parseAnalyticsCountResponse, and NIGHTCORD_CHANGEL
   }
 });
 
-test('Cloudflare Pages Functions hit.js and count.js log datapoints and query Analytics Engine SQL safely', async () => {
+test('Cloudflare Pages Functions hit.js and count.js increment and query D1 site_stats safely', async () => {
   const path = await import('node:path');
   const { pathToFileURL } = await import('node:url');
   const rootDir = path.resolve(import.meta.dirname, '../..');
@@ -844,98 +858,103 @@ test('Cloudflare Pages Functions hit.js and count.js log datapoints and query An
     onRequest: (ctx: unknown) => Promise<Response>;
   };
 
-  const written: unknown[] = [];
-  const hitRes = await hitModule.onRequest({
-    env: {
-      ANALYTICS: {
-        writeDataPoint(point: unknown) {
-          written.push(point);
+  // 1. 缺少 DB binding 时 hit/count 均明确返回 HTTP 500，不伪装成功或 0
+  const hitMissingDb = await hitModule.onRequest({ env: {} });
+  assert.equal(hitMissingDb.status, 500);
+  assert.equal(hitMissingDb.headers.get('Cache-Control'), 'no-store');
+  assert.deepEqual(await hitMissingDb.json(), { ok: false, error: 'MISSING_DB_BINDING' });
+
+  const countMissingDb = await countModule.onRequest({ env: {} });
+  assert.equal(countMissingDb.status, 500);
+  assert.equal(countMissingDb.headers.get('Cache-Control'), 'no-store');
+  assert.deepEqual(await countMissingDb.json(), { count: null, error: 'MISSING_DB_BINDING' });
+
+  // 2. 模拟正常 D1 原子累加与查询
+  let total = 42;
+  const hitStatements: string[] = [];
+  const countStatements: string[] = [];
+  const okDb = {
+    prepare(sql: string) {
+      return {
+        async run() {
+          hitStatements.push(sql);
+          total += 1;
+          return { success: true, meta: { changes: 1 } };
         },
-      },
+        async first() {
+          countStatements.push(sql);
+          return { total };
+        },
+      };
     },
-  });
+  };
+
+  const hitRes = await hitModule.onRequest({ env: { DB: okDb } });
   assert.equal(hitRes.status, 204);
+  assert.equal(hitRes.headers.get('Cache-Control'), 'no-store');
   assert.equal(await hitRes.text(), '');
-  assert.deepEqual(written, [{ doubles: [1] }]);
+  assert.equal(hitStatements.length, 1);
+  assert.ok(hitStatements[0].includes('UPDATE site_stats'));
+  assert.ok(hitStatements[0].includes('total = total + 1'));
 
-  const missingCredsRes = await countModule.onRequest({ env: {} });
-  assert.equal(missingCredsRes.status, 500);
+  const countRes = await countModule.onRequest({ env: { DB: okDb } });
+  assert.equal(countRes.status, 200);
+  assert.equal(countRes.headers.get('Cache-Control'), 'no-store');
+  assert.equal(countStatements.length, 1);
+  assert.ok(countStatements[0].includes('SELECT total'));
+  assert.deepEqual(await countRes.json(), { count: 43 });
 
-  const invalidAccountRes = await countModule.onRequest({
-    env: { CF_ACCOUNT_ID: '../evil', CF_API_TOKEN: 'tok' },
+  // 3. 数据行未初始化时返回 500，绝不伪装成功或返回 0
+  const emptyRowDb = {
+    prepare() {
+      return {
+        async run() {
+          return { success: true, meta: { changes: 0 } };
+        },
+        async first() {
+          return null;
+        },
+      };
+    },
+  };
+
+  const unseededHitRes = await hitModule.onRequest({ env: { DB: emptyRowDb } });
+  assert.equal(unseededHitRes.status, 500);
+  assert.deepEqual(await unseededHitRes.json(), { ok: false, error: 'SITE_STATS_NOT_INITIALIZED' });
+
+  const unseededCountRes = await countModule.onRequest({ env: { DB: emptyRowDb } });
+  assert.equal(unseededCountRes.status, 500);
+  assert.deepEqual(await unseededCountRes.json(), { count: null, error: 'SITE_STATS_NOT_FOUND' });
+
+  // 4. D1 抛出异常时返回 500 与明确错误
+  const brokenDb = {
+    prepare() {
+      return {
+        async run() {
+          throw new Error('no such table: site_stats');
+        },
+        async first() {
+          throw new Error('no such table: site_stats');
+        },
+      };
+    },
+  };
+
+  const failHitRes = await hitModule.onRequest({ env: { DB: brokenDb } });
+  assert.equal(failHitRes.status, 500);
+  assert.deepEqual(await failHitRes.json(), {
+    ok: false,
+    error: 'D1_WRITE_FAILED',
+    detail: 'no such table: site_stats',
   });
-  assert.equal(invalidAccountRes.status, 500);
 
-  const origFetch = globalThis.fetch;
-  let capturedUrl = '';
-  let capturedInit: RequestInit | undefined;
-  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
-    capturedUrl = String(input);
-    capturedInit = init;
-    return new Response(JSON.stringify({ data: [{ total: '321' }] }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  }) as typeof fetch;
-
-  try {
-    const countRes = await countModule.onRequest({
-      env: { CF_ACCOUNT_ID: 'acc_12345', CF_API_TOKEN: 'secret-token-xyz' },
-    });
-    assert.equal(countRes.status, 200);
-    assert.equal(
-      capturedUrl,
-      'https://api.cloudflare.com/client/v4/accounts/acc_12345/analytics_engine/sql'
-    );
-    assert.equal(capturedInit?.method, 'POST');
-    assert.equal(
-      (capturedInit?.headers as Record<string, string> | undefined)?.Authorization,
-      'Bearer secret-token-xyz'
-    );
-    assert.equal(
-      (capturedInit?.headers as Record<string, string> | undefined)?.['Content-Type'],
-      'text/plain'
-    );
-    assert.equal(capturedInit?.body, 'SELECT SUM(_sample_interval) AS total FROM site_hits');
-    const json = (await countRes.json()) as { count: number };
-    assert.deepEqual(json, { count: 321 });
-
-    globalThis.fetch = (async () =>
-      new Response('unknown table site_hits', { status: 400 })) as typeof fetch;
-    const emptyTableRes = await countModule.onRequest({
-      env: { CF_ACCOUNT_ID: 'acc_12345', CF_API_TOKEN: 'secret-token-xyz' },
-    });
-    assert.equal(emptyTableRes.status, 200);
-    assert.deepEqual(await emptyTableRes.json(), { count: 0 });
-
-    globalThis.fetch = (async () =>
-      new Response(JSON.stringify({ errors: [{ message: 'Authentication error' }] }), {
-        status: 403,
-        headers: { 'Content-Type': 'application/json' },
-      })) as typeof fetch;
-    const forbiddenRes = await countModule.onRequest({
-      env: { CF_ACCOUNT_ID: 'acc_12345', CF_API_TOKEN: 'bad-token' },
-    });
-    assert.equal(forbiddenRes.status, 502);
-    assert.deepEqual(await forbiddenRes.json(), {
-      count: null,
-      error: 'UPSTREAM_403',
-      detail: 'Authentication error',
-    });
-
-    globalThis.fetch = (async () =>
-      new Response('{"total":88}\n', {
-        status: 200,
-        headers: { 'Content-Type': 'text/plain' },
-      })) as typeof fetch;
-    const ndjsonRes = await countModule.onRequest({
-      env: { CF_ACCOUNT_ID: 'acc_12345', CF_API_TOKEN: 'secret-token-xyz' },
-    });
-    assert.equal(ndjsonRes.status, 200);
-    assert.deepEqual(await ndjsonRes.json(), { count: 88 });
-  } finally {
-    globalThis.fetch = origFetch;
-  }
+  const failCountRes = await countModule.onRequest({ env: { DB: brokenDb } });
+  assert.equal(failCountRes.status, 500);
+  assert.deepEqual(await failCountRes.json(), {
+    count: null,
+    error: 'D1_QUERY_FAILED',
+    detail: 'no such table: site_stats',
+  });
 });
 
 test('iOS viewport helpers reset cleanly when keyboard dismisses and private oldcolor.skill stays outside public/', async () => {

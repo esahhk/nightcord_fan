@@ -2,10 +2,11 @@
   "name": "nightcord",
   "compatibility_date": "2026-05-01",
   "pages_build_output_dir": "./dist",
-  "analytics_engine_datasets": [
+  "d1_databases": [
     {
-      "binding": "ANALYTICS",
-      "dataset": "site_hits"
+      "binding": "DB",
+      "database_name": "nightcord-db",
+      "database_id": "74239489-3781-4761-af3b-4d136d6bff2f"
     }
   ]
 }

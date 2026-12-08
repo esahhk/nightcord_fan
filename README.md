@@ -91,23 +91,21 @@
 
 ### 四、隐形访问计数、`/admin` 页面与 Cloudflare Pages 部署
 
-仓库里内置了一套对访客零感知的访问统计（主页不展示任何数字或入口链接），直接配套 **Cloudflare Pages**、**Pages Functions** 和 **Analytics Engine**：
+仓库里内置了一套对访客零感知的访问统计（主页不展示任何数字或入口链接），直接配套 **Cloudflare Pages**、**Pages Functions** 和 **Cloudflare D1**：
 
 1. **原理与相关文件**
    - `src/App.tsx`：只要当前不在管理页路由，会在挂载后静默请求一次 `fetch('/api/hit').catch(() => {})`。
-   - `functions/api/hit.js`：收到请求后调用 `context.env.ANALYTICS.writeDataPoint({ doubles: [1] })`，返回 `204` 空响应。
-   - `functions/api/count.js`：向 `https://api.cloudflare.com/client/v4/accounts/${env.CF_ACCOUNT_ID}/analytics_engine/sql` 发送 `POST` 请求（正文为 `SELECT SUM(_sample_interval) AS total FROM site_hits`），自动兼容全新数据集尚未写入数据前返回 `HTTP 400 unknown table` 的情况并兜底返回 `{"count": 0}`，正常返回结果后输出 `{"count": 整数}`。
+   - `functions/api/hit.js`：收到请求后通过 D1 绑定 `DB` 执行 `UPDATE site_stats SET total = total + 1 WHERE id = 1`，成功返回 `204` 空响应（`Cache-Control: no-store`），失败返回 `HTTP 500`。
+   - `functions/api/count.js`：通过 D1 绑定 `DB` 查询 `SELECT total FROM site_stats WHERE id = 1`，正常返回 `{"count": 整数}`，查询失败或缺少记录时返回 `{"count": null, "error": ...}` 与 `HTTP 500`。
+   - `migrations/0001_create_site_stats.sql`：创建 `site_stats` 表并写入 `id = 1, total = 0` 的初始化 SQL 文件。
    - `public/admin/index.html`：完全独立的静态页面（未挂载主站 SPA 脚本，但视觉沿用 Nightcord 风格），打开即调用 `/api/count` 填入总访问次数并展示完整的历史更新日志。
    - `public/_redirects`：配置了 `/admin  /admin/index.html  200`（以及 `/template`、`/ai` 静态重写规则且无循环跳转），确保访问 `/admin` 时直接命中独立静态页。
-   - `wrangler.jsonc`：按纯 **Cloudflare Pages** 格式配置（包含 `"pages_build_output_dir": "./dist"` 与 `analytics_engine_datasets` 绑定 `ANALYTICS -> site_hits`，不写入 Worker 专属的 `main`、`assets` 或 `observability` 字段，避免部署报「不能将变量添加到只有静态资产的 Worker」）。
+   - `wrangler.jsonc`：按纯 **Cloudflare Pages** 格式配置（包含 `"pages_build_output_dir": "./dist"` 与 `d1_databases` 绑定 `DB -> nightcord-db`，不包含 Worker 专属的 `main`、`assets` 或 `observability` 字段）。
 
 2. **Cloudflare 后台配置清单**
    - **构建命令**：`npm run build`
    - **构建输出目录**：`dist`（`package.json` 已将 `esbuild` 对齐为 `^0.28.0` 以匹配 Vite 8）
-   - **Analytics Engine 绑定**：已在 Cloudflare 后台或通过 `wrangler.jsonc` 绑定变量名 `ANALYTICS` -> 数据集 `site_hits`
-   - **环境变量 / Secret**（用于 `/api/count` 查询总量，仅服务端 Functions 可读取）：
-     - `CF_ACCOUNT_ID`：你的 Cloudflare Account ID
-     - `CF_API_TOKEN`：带有 **Account Analytics (Read)** 权限的 API Token
+   - **D1 数据库绑定**：绑定名称 `DB` -> 数据库 `nightcord-db`（部署前需先在 D1 Console 执行 `migrations/0001_create_site_stats.sql`）
 
 ---
 
@@ -125,7 +123,7 @@ npx tsx --test src/utils/nightcordState.test.ts src/utils/aiClient.test.ts
 
 主要目录说明：
 
-- `functions/api/hit.js`、`functions/api/count.js`：Cloudflare Pages Functions 打点与 SQL 汇总接口
+- `functions/api/hit.js`、`functions/api/count.js`、`migrations/0001_create_site_stats.sql`：Cloudflare Pages Functions D1 计数接口与建表迁移 SQL
 - `public/admin/index.html`、`public/_redirects`：独立统计与更新日志页、Pages 重写规则
 - `src/App.tsx`：主应用状态调度（正常创作 / 沉浸 / 播放模式 + AI 模式 + 模板子页路由）
 - `src/components/Sidebar.tsx`：服务器下拉栏、频道、成员状态列与长按状态切换菜单
@@ -176,9 +174,9 @@ npx tsx --test src/utils/nightcordState.test.ts src/utils/aiClient.test.ts
    - 左上メニュー「UI テンプレート」または `#template` から開けます。PC／スマホ幅プレビュー、クリックコピー可能なカラーコード、**`NightcordTemplate.tsx`**、単一 HTML、さらに今回追加された **Nightcord スタイル Skill（`SKILL.md`）** の閲覧・コピー・保存が可能です。
 
 5. **Cloudflare Pages 向けアクセス集計 & 独立 `/admin` ページ**
-   - 通常ページ表示時に `/api/hit` へサイレント送信（`ANALYTICS` -> `site_hits`）。メイン UI には一切表示しません。
+   - 通常ページ表示時に `/api/hit` へサイレント送信し、Cloudflare D1（`DB` -> `nightcord-db` の `site_stats` テーブル）を原子加算します。メイン UI には一切表示しません。
    - `/admin` は `public/admin/index.html` と `public/_redirects`（`/admin /admin/index.html 200`）で独立配信され、`/api/count` 経由で総アクセス数を取得し更新履歴を表示します。
-   - Pages 側環境変数に `CF_ACCOUNT_ID` と `CF_API_TOKEN`（Account Analytics Read 権限）を設定してください。
+   - デプロイ前に Cloudflare D1 Console で `migrations/0001_create_site_stats.sql` を実行し、Pages の D1 バインディングに `DB` を割り当ててください。
 
 ---
 
@@ -220,12 +218,12 @@ A non-profit **"25-ji, Nightcord de."** fan-made web workspace recreating the la
 
 ### 4. Stealth Visit Counter, `/admin` Page & Cloudflare Pages Setup
 
-- **How it works**: Main routes run a silent background `fetch('/api/hit').catch(() => {})` wired to `functions/api/hit.js` (`ANALYTICS.writeDataPoint({ doubles: [1] })`). Zero counters or admin links appear in the main app.
-- **`/admin` Route**: Served directly from static `public/admin/index.html` via `public/_redirects` (`/admin  /admin/index.html  200`), displaying total visits from `/api/count` (queries Analytics Engine SQL on `site_hits`, returning `0` on uninitialized empty datasets) alongside the full release changelog.
-- **Cloudflare Pages Configuration (`wrangler.jsonc`)**:
+- **How it works**: Main routes run a silent background `fetch('/api/hit').catch(() => {})` wired to `functions/api/hit.js`, which atomically increments `site_stats.total` (`WHERE id = 1`) in Cloudflare D1 (`DB` binding). Zero counters or admin links appear in the main app.
+- **`/admin` Route**: Served directly from static `public/admin/index.html` via `public/_redirects` (`/admin  /admin/index.html  200`), displaying total visits from `/api/count` (`SELECT total FROM site_stats WHERE id = 1`, returning `{ count: null, error }` with HTTP 500 on failures) alongside the full release changelog.
+- **Cloudflare Pages Configuration (`wrangler.jsonc` & `migrations/0001_create_site_stats.sql`)**:
   - Build command: `npm run build` -> output directory `./dist` (`esbuild@^0.28.0` aligned for Vite 8)
-  - Binding: `analytics_engine_datasets` binding `ANALYTICS` -> dataset `site_hits` (pure Pages config, no Worker-only `main`/`assets` keys)
-  - Environment Secrets on Pages: `CF_ACCOUNT_ID` and `CF_API_TOKEN` (with **Account Analytics: Read** permission).
+  - Binding: `d1_databases` binding `DB` -> `nightcord-db` (pure Pages config, no Worker-only `main`/`assets` keys)
+  - Run `migrations/0001_create_site_stats.sql` in the Cloudflare D1 Console before deployment (no Analytics Engine credentials required).
 
 ### 5. Local Development & Commands
 
