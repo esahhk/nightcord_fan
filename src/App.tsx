@@ -213,7 +213,9 @@ export default function App({ actions }: AppProps) {
     }
     return list[0].id;
   });
-  const [mode, setMode] = useState<AppMode>('immersive');
+  const [mode, setMode] = useState<AppMode>(() =>
+    typeof window !== 'undefined' && isAiSubpageLocation(window.location) ? 'immersive' : 'studio'
+  );
   const [lang, setLang] = useState<UiLanguage>(() => loadSavedLanguage());
   const [activeView, setActiveView] = useState<'app' | 'template' | 'ai' | 'admin'>(() => {
     if (typeof window !== 'undefined') {
@@ -549,9 +551,15 @@ export default function App({ actions }: AppProps) {
       } else if (isTemplateSubpageLocation(window.location)) {
         setActiveView('template');
       } else if (isAiSubpageLocation(window.location)) {
+        setMode('immersive');
         setActiveView('ai');
       } else {
-        setActiveView('app');
+        setActiveView((prev) => {
+          if (prev === 'ai') {
+            setMode('studio');
+          }
+          return 'app';
+        });
       }
     };
     window.addEventListener('popstate', syncViewFromLocation);
@@ -1258,6 +1266,7 @@ export default function App({ actions }: AppProps) {
     setAiAutoChatOpen(false);
     setServerMenuOpen(false);
     setMobileSidebarOpen(false);
+    setMode('studio');
     setActiveView('app');
     recordAction('Return to Main Page');
     try {
@@ -1344,13 +1353,11 @@ export default function App({ actions }: AppProps) {
     }
     stopPlayback();
     setPendingUpload(null);
-    setMode('immersive');
     setServerMenuOpen(false);
     setMobileSidebarOpen(false);
     setPlaybackModalOpen(true);
     recordAction('Open Auto-Playback setup');
     invokeAction(actionsRef.current, 'onWindowClose');
-    invokeAction(actionsRef.current, 'onModeChange', 'immersive');
   };
 
   const handleStartPlayback = (config: PlaybackConfig) => {
@@ -2787,6 +2794,7 @@ export default function App({ actions }: AppProps) {
       setOfflineExpanded(false);
       setFormatActive(false);
       setInputValue('');
+      setMode('studio');
       setClearCacheOpen(false);
       setServerMenuOpen(false);
       setMobileSidebarOpen(false);
@@ -3621,6 +3629,7 @@ export default function App({ actions }: AppProps) {
           lastMessageDateTime={lastMessageDateTime}
           onChangeCustomTime={setCustomTime}
           onSyncCustomTimeNow={handleSyncCustomTimeNow}
+          onSwitchImmersiveMode={handleSwitchImmersiveMode}
           onInspectErrorReport={setActiveErrorReport}
         />
         </div>
@@ -3773,7 +3782,9 @@ export default function App({ actions }: AppProps) {
             scheduleToastDismiss(toastStateRef.current.kind === 'error' ? 7000 : 2200);
           }
         }}
-        className={`fixed right-3 top-[38px] z-50 flex max-w-[calc(100vw-24px)] flex-wrap items-center gap-2 rounded-lg border px-3.5 py-2 text-[12.5px] text-[#EFEBF5] shadow-[0_8px_24px_rgba(0,0,0,0.48)] transition-all duration-200 sm:right-6 sm:max-w-[540px] ${
+        className={`fixed right-3 ${
+          mode === 'studio' && !isAiMode && playbackConfig === null ? 'top-[86px]' : 'top-[38px]'
+        } z-50 flex max-w-[calc(100vw-24px)] flex-wrap items-center gap-2 rounded-lg border px-3.5 py-2 text-[12.5px] text-[#EFEBF5] shadow-[0_8px_24px_rgba(0,0,0,0.48)] transition-all duration-200 sm:right-6 sm:max-w-[540px] ${
           toastState?.kind === 'error'
             ? 'border-[#FE55A8] bg-[#29203B]'
             : 'border-[#6B6483] bg-[#29203B]'

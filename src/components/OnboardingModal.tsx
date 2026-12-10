@@ -98,7 +98,7 @@ export function OnboardingModal({
         </div>
 
         <div className="nc-scroll px-5 py-5">
-          <div className="mb-4 flex min-h-[78px] items-center justify-center rounded-[8px] border border-[#5E547A] bg-[#51476A] px-4 py-3">
+          <div className="mb-4 flex min-h-[84px] items-center justify-center rounded-[8px] border border-[#2C2946] bg-[#29203B] px-4 py-3">
             {current.visual === 'language' && (
               <div className="grid w-full grid-cols-3 gap-2">
                 <button
@@ -106,86 +106,106 @@ export function OnboardingModal({
                   data-action="onboarding-lang-zh"
                   aria-pressed={lang === 'zh'}
                   onClick={() => onSelectLanguage('zh')}
-                  className={`flex cursor-pointer flex-col items-center justify-center rounded-[8px] border px-2 py-2.5 transition-all ${
+                  className={`flex cursor-pointer flex-col items-center justify-center rounded-[7px] border px-2 py-2.5 transition-colors ${
                     lang === 'zh'
-                      ? 'border-[#45DDFD] bg-[#6B6483] text-white ring-1 ring-[#45DDFD]/60'
-                      : 'border-[#5E547A] bg-[#3E365B] text-[#DCD7E5] hover:bg-[#322B4A] hover:text-white'
+                      ? 'border-[#45DDFD] bg-[#51476A] text-white'
+                      : 'border-[#2C2946] bg-[#3E365B] text-[#DCD7E5] hover:bg-[#51476A]/70 hover:text-white'
                   }`}
                 >
                   <span className="text-[13.5px] font-bold">中文</span>
-                  <span className="mt-0.5 text-[10.5px] text-[#D8D2E3]">简体中文</span>
+                  <span className="mt-0.5 text-[10.5px] text-[#C7BED8]">简体中文</span>
                 </button>
                 <button
                   type="button"
                   data-action="onboarding-lang-ja"
                   aria-pressed={lang === 'ja'}
                   onClick={() => onSelectLanguage('ja')}
-                  className={`flex cursor-pointer flex-col items-center justify-center rounded-[8px] border px-2 py-2.5 transition-all ${
+                  className={`flex cursor-pointer flex-col items-center justify-center rounded-[7px] border px-2 py-2.5 transition-colors ${
                     lang === 'ja'
-                      ? 'border-[#45DDFD] bg-[#6B6483] text-white ring-1 ring-[#45DDFD]/60'
-                      : 'border-[#5E547A] bg-[#3E365B] text-[#DCD7E5] hover:bg-[#322B4A] hover:text-white'
+                      ? 'border-[#45DDFD] bg-[#51476A] text-white'
+                      : 'border-[#2C2946] bg-[#3E365B] text-[#DCD7E5] hover:bg-[#51476A]/70 hover:text-white'
                   }`}
                 >
                   <span className="text-[13.5px] font-bold">日本語</span>
-                  <span className="mt-0.5 text-[10.5px] text-[#D8D2E3]">日本語</span>
+                  <span className="mt-0.5 text-[10.5px] text-[#C7BED8]">日本語</span>
                 </button>
                 <button
                   type="button"
                   data-action="onboarding-lang-en"
                   aria-pressed={lang === 'en'}
                   onClick={() => onSelectLanguage('en')}
-                  className={`flex cursor-pointer flex-col items-center justify-center rounded-[8px] border px-2 py-2.5 transition-all ${
+                  className={`flex cursor-pointer flex-col items-center justify-center rounded-[7px] border px-2 py-2.5 transition-colors ${
                     lang === 'en'
-                      ? 'border-[#45DDFD] bg-[#6B6483] text-white ring-1 ring-[#45DDFD]/60'
-                      : 'border-[#5E547A] bg-[#3E365B] text-[#DCD7E5] hover:bg-[#322B4A] hover:text-white'
+                      ? 'border-[#45DDFD] bg-[#51476A] text-white'
+                      : 'border-[#2C2946] bg-[#3E365B] text-[#DCD7E5] hover:bg-[#51476A]/70 hover:text-white'
                   }`}
                 >
                   <span className="text-[13.5px] font-bold">English</span>
-                  <span className="mt-0.5 text-[10.5px] text-[#D8D2E3]">English UI</span>
+                  <span className="mt-0.5 text-[10.5px] text-[#C7BED8]">English UI</span>
                 </button>
               </div>
             )}
             {current.visual === 'dropdown' && (
-              <div className="flex items-center gap-2 rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-3.5 py-2 text-[13px] font-bold text-[#EFEBF5]">
+              <div className="flex w-full items-center justify-between rounded-[6px] border border-[#2C2946] bg-[#3E365B] px-3.5 py-2.5 text-[13px] font-bold text-[#EFEBF5]">
                 <span>25時、ナイトコードで。</span>
                 <span className="text-[#45DDFD]">▾</span>
               </div>
             )}
             {current.visual === 'studio' && (
-              <div className="flex items-center gap-3">
-                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#45DDFD] ring-4 ring-[#45DDFD]/25" />
-                <span className="h-3.5 w-3.5 rounded-full bg-[#FFDD57]/40" />
-                <span className="h-3.5 w-3.5 rounded-full bg-[#FE55A8]/40" />
-                <span className="ml-2 text-[12px] font-semibold text-[#EFEBF5]">
-                  {t.step3Label}
-                </span>
+              <div className="flex w-full flex-col gap-2">
+                <div className="flex items-center justify-between gap-2 rounded-[6px] border border-[#2C2946] bg-[#3E365B] px-2.5 py-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <span className="rounded-[4px] border-b-2 border-[#45DDFD] bg-[#51476A] px-2 py-0.5 text-[11px] font-bold text-white">
+                      K
+                    </span>
+                    <span className="px-1.5 py-0.5 text-[11px] text-[#C5BED4]">雪</span>
+                    <span className="px-1.5 py-0.5 text-[11px] text-[#C5BED4]">えななん</span>
+                    <span className="px-1.5 py-0.5 text-[11px] text-[#C5BED4]">Amia</span>
+                  </div>
+                  <span className="text-[11px] font-semibold text-[#45DDFD]">{t.step3Label}</span>
+                </div>
+                <div className="flex items-center justify-between text-[11px] text-[#C7BED8] px-0.5">
+                  <span>{t.sendImage} · {t.sendMp4} · {t.sendMp3} · {t.timeBtnLabel}</span>
+                  <span className="rounded bg-[#45DDFD] px-2 py-0.5 text-[10.5px] font-bold text-[#29203B]">
+                    {t.send}
+                  </span>
+                </div>
               </div>
             )}
             {current.visual === 'immersive' && (
-              <div className="flex items-center gap-3">
-                <span className="h-3.5 w-3.5 rounded-full bg-[#45DDFD]/40" />
-                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#FFDD57] ring-4 ring-[#FFDD57]/25" />
-                <span className="h-3.5 w-3.5 rounded-full bg-[#FE55A8]/40" />
-                <span className="ml-2 text-[12px] font-semibold text-[#EFEBF5]">
-                  {t.step4Label}
+              <div className="flex w-full items-center justify-between gap-3 rounded-[6px] border border-[#2C2946] bg-[#3E365B] px-3 py-2">
+                <div className="flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#45DDFD]/45" />
+                  <span className="h-3 w-3 rounded-full bg-[#FFDD57]" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#FE55A8]/45" />
+                  <span className="ml-1 text-[11.5px] font-medium text-[#DCD7E5]">
+                    {t.step4Label}
+                  </span>
+                </div>
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-[5px] bg-[#FFDD57] px-2.5 py-1 text-[11px] font-bold text-[#29203B]">
+                  {t.switchImmersiveBtn}
                 </span>
               </div>
             )}
             {current.visual === 'playback' && (
-              <div className="flex items-center gap-3">
-                <span className="h-3.5 w-3.5 rounded-full bg-[#45DDFD]/40" />
-                <span className="h-3.5 w-3.5 rounded-full bg-[#FFDD57]/40" />
-                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#FE55A8] ring-4 ring-[#FE55A8]/25" />
-                <span className="ml-2 text-[12px] font-semibold text-[#FFD5E8]">
+              <div className="flex w-full items-center justify-between rounded-[6px] border border-[#2C2946] bg-[#3E365B] px-3.5 py-2.5">
+                <div className="flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#45DDFD]/45" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#FFDD57]/45" />
+                  <span className="h-3 w-3 rounded-full bg-[#FE55A8]" />
+                </div>
+                <span className="text-[12px] font-semibold text-[#FFD5E8]">
                   {t.step5Label}
                 </span>
               </div>
             )}
             {current.visual === 'aimode' && (
-              <div className="flex items-center gap-2.5 rounded-[7px] border border-[#45DDFD]/50 bg-[#3E365B] px-3.5 py-2">
-                <span className="h-2.5 w-2.5 rounded-full bg-[#45DDFD] ring-4 ring-[#45DDFD]/20" />
-                <span className="text-[12.5px] font-bold text-[#EFEBF5]">{t.step6Label}</span>
-                <span className="rounded bg-[#45DDFD]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#45DDFD]">
+              <div className="flex w-full items-center justify-between rounded-[6px] border border-[#2C2946] bg-[#3E365B] px-3.5 py-2.5">
+                <div className="flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#45DDFD]" />
+                  <span className="text-[12.5px] font-bold text-[#EFEBF5]">{t.step6Label}</span>
+                </div>
+                <span className="rounded bg-[#51476A] px-2 py-0.5 text-[11px] font-semibold text-[#45DDFD]">
                   @AI
                 </span>
               </div>

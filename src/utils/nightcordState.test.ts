@@ -1011,3 +1011,43 @@ test('iOS viewport helpers reset cleanly when keyboard dismisses and private old
   assert.ok(oldSkillContent.includes('#3F3352'));
 });
 
+test('Studio default mode fallback, i18n copy, and separated tri-lingual README files validate cleanly', async () => {
+  const { loadSavedMode } = await import('./localStorageStore');
+  assert.equal(loadSavedMode(), 'studio');
+
+  for (const lang of ['zh', 'ja', 'en'] as const) {
+    const t = getUiText(lang);
+    assert.ok(t.switchImmersiveBtn.trim().length > 0);
+    assert.ok(t.emptyConvSubStudio.trim().length > 0);
+    assert.ok(t.studioSpeakerLabel.trim().length > 0);
+    assert.ok(t.studioGestureHint.trim().length > 0);
+  }
+
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const rootDir = path.resolve(import.meta.dirname, '../..');
+
+  const zhReadme = fs.readFileSync(path.join(rootDir, 'README.md'), 'utf-8');
+  const jaReadme = fs.readFileSync(path.join(rootDir, 'README.ja.md'), 'utf-8');
+  const enReadme = fs.readFileSync(path.join(rootDir, 'README.en.md'), 'utf-8');
+
+  assert.ok(zhReadme.includes('README.ja.md'));
+  assert.ok(zhReadme.includes('README.en.md'));
+  assert.ok(zhReadme.includes('## 一、主页面功能'));
+  assert.equal(zhReadme.includes('## 日本語ガイド'), false);
+  assert.equal(zhReadme.includes('## English Guide'), false);
+
+  assert.ok(jaReadme.includes('README.md'));
+  assert.ok(jaReadme.includes('README.en.md'));
+  assert.ok(jaReadme.includes('## 1. メイン画面の機能'));
+  assert.equal(jaReadme.includes('## 一、主页面功能'), false);
+  assert.equal(jaReadme.includes('## 1. Main Workspace'), false);
+
+  assert.ok(enReadme.includes('README.md'));
+  assert.ok(enReadme.includes('README.ja.md'));
+  assert.ok(enReadme.includes('## 1. Main Workspace'));
+  assert.equal(enReadme.includes('## 一、主页面功能'), false);
+  assert.equal(enReadme.includes('## 1. メイン画面の機能'), false);
+});
+
+

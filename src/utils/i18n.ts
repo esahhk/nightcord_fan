@@ -54,6 +54,10 @@ export interface UiText {
   imageFilenamePlaceholder: string;
   emptyConvTitle: (title: string) => string;
   emptyConvSub: string;
+  emptyConvSubStudio: string;
+  switchImmersiveBtn: string;
+  studioSpeakerLabel: string;
+  studioGestureHint: string;
   studioInputPlaceholder: (name: string) => string;
   toastStudioMode: string;
   toastConvCreated: (title: string) => string;
@@ -418,18 +422,18 @@ const JA_TEXT: UiText = {
   step1Title: 'ガイドと操作UIの言語を選択',
   step1Desc: 'ガイドと編集ボタンの表示言語を選んでください。',
   step1Note:
-    '初期表示は閲覧専用の没入モードです。キャラ名・画面テキストは日本語のままです。',
+    '起動時は編集モードです。設定で切り替えても、没入画面内のキャラ名や会話は日本語のまま維持されます。',
   step2Title: '会話切替・AIモード・UIテンプレート',
   step2Desc:
     '左上の「25時、ナイトコードで。▾」から会話の切替・作成、AIチャットモード、UIテンプレート、JSONバックアップ、キャッシュ消去、このガイドの再表示ができます。',
-  step3Title: 'ロール切替モード（青い点）',
+  step3Title: '編集モード（初期表示・青い点）',
   step3Desc:
-    '右上の青い点（1番目）でキャラ切替・追加、画像（カード／原図）・MP4・MP3送信、太字「Aa」、送信時刻指定ができます。アイコン長押しで @メンション、メッセージ長押しで削除、左メンバー長押しで状態切替・時刻予約ができます。',
-  step3Label: 'ロール切替・送信可能',
-  step4Title: '没入モード（黄色い点）',
+    '下のツールバーでキャラ切替・編集、画像／MP4／MP3送信、太字「Aa」、送信時刻指定が可能です。メッセージ右端「···」で編集・削除、左メンバー「···」で状態切替と時刻予約ができます。',
+  step3Label: '編集モード・送信／編集可能',
+  step4Title: '没入モード（黄色ボタン・黄色い点）',
   step4Desc:
-    '右上の黄色い点（2番目）で編集欄を隠して閲覧専用画面に戻ります。',
-  step4Label: '没入モード・送信不可',
+    '右上の黄色い「没入モードへ」ボタンまたは2番目の黄色い点を押すと、編集欄をすべて隠して閲覧専用画面に切り替わります。',
+  step4Label: '没入モード・閲覧専用',
   step5Title: '自動再生モード（赤い点）',
   step5Desc:
     '右上の赤い点（3番目）でメッセージと予約済みの状態切替を順番に再生します。流速（実時間／等比例）または固定間隔（0.5〜60秒）、日時基準（今日固定／進行）、開始位置を選択できます。',
@@ -472,6 +476,11 @@ const JA_TEXT: UiText = {
   imageFilenamePlaceholder: '例：ラフC.jpg',
   emptyConvTitle: (title) => `${title} の会話をはじめましょう`,
   emptyConvSub: '右上の青い点（1番目）を押すとメッセージを送信できます',
+  emptyConvSubStudio:
+    '下のバーでキャラを選んで入力・メディア送信できます。右上の黄色いボタンで没入モードに切り替わります。',
+  switchImmersiveBtn: '没入モードへ',
+  studioSpeakerLabel: '発言',
+  studioGestureHint: 'メッセージ右「···」で編集/削除 · メンバー右「···」で状態切替',
   studioInputPlaceholder: (name) => `${name} としてメッセージを送信`,
   toastStudioMode: 'ロール切替モードに切り替えました',
   toastConvCreated: (title) => `会話「${title}」を作成しました`,
@@ -851,18 +860,18 @@ const ZH_TEXT: UiText = {
   step1Title: '选择引导与操作界面语言',
   step1Desc: '选择后续引导与菜单按钮的显示语言。',
   step1Note:
-    '默认以只读沉浸模式启动，角色名和聊天画面保持日文。',
+    '默认直接进入编辑模式。无论界面语言怎么切换，沉浸画面里的角色名与原版界面都保持日文。',
   step2Title: '对话管理、AI 模式与 UI 模板',
   step2Desc:
     '点左上角「25時、ナイトコードで。▾」可切换或新建对话、进入「AI 对话模式」、打开开源 UI 模板、导入导出备份（含 AI 数据与媒体）、清空缓存或重看引导。',
-  step3Title: '角色切换模式（蓝色圆点）',
+  step3Title: '编辑模式（默认启动・蓝色圆点）',
   step3Desc:
-    '点右上角蓝点发消息：切角色/改头像、发图片（卡片或原图）/MP4/MP3、开关「Aa」加粗、指定日期时间。长按头像 @，长按消息删除，长按左侧成员改状态并设定切换时间。',
-  step3Label: '角色切换・可发消息',
-  step4Title: '沉浸模式（黄色圆点）',
+    '在下方编辑栏切角色/改头像、发图片（卡片或原图）/MP4/MP3、开关「Aa」加粗与设置发送时间；点消息右侧「···」可编辑或删除，点左侧成员「···」可改状态与定时切换。',
+  step3Label: '编辑模式・可发送与编辑',
+  step4Title: '沉浸模式（右侧黄色按钮・黄色圆点）',
   step4Desc:
-    '点右上角黄点隐藏编辑栏并锁定输入，回到浏览画面。',
-  step4Label: '沉浸模式・禁止发送',
+    '点右侧显眼的黄色「切换沉浸模式」按钮（或右上角第 2 个黄点）即可隐藏全部编辑控件，得到干净的原版浏览画面。',
+  step4Label: '沉浸模式・纯净浏览',
   step5Title: '消息自动播放（红色圆点）',
   step5Desc:
     '点右上角红点回放消息和成员定时上下线：支持时间流速（实时间／等比例）或固定间隔（0.5–60 秒）、锚定今日或跨天推进，及自选起始消息。',
@@ -905,6 +914,10 @@ const ZH_TEXT: UiText = {
   imageFilenamePlaceholder: '例如：ラフC.jpg',
   emptyConvTitle: (title) => `开始「${title}」的对话吧`,
   emptyConvSub: '点击右上角第 1 个蓝色圆点即可发消息',
+  emptyConvSubStudio: '在下方选好角色就可以直接发消息或媒体；点右上黄色「切换沉浸模式」按钮可进入浏览视图。',
+  switchImmersiveBtn: '切换沉浸模式',
+  studioSpeakerLabel: '发言角色',
+  studioGestureHint: '点消息右侧「···」编辑/删除 · 点成员右侧「···」切状态',
   studioInputPlaceholder: (name) => `以 ${name} 的身份发送消息`,
   toastStudioMode: '已切换到角色切换模式',
   toastConvCreated: (title) => `已创建对话「${title}」`,
@@ -1284,18 +1297,18 @@ const EN_TEXT: UiText = {
   step1Title: 'Choose Guide & UI Language',
   step1Desc: 'Pick the language for this guide and editing controls.',
   step1Note:
-    'Starts in read-only Immersive Mode. Character names and the Immersive chat screen stay in Japanese.',
+    'Starts in Edit Mode by default. Character names and the Immersive chat screen stay in authentic Japanese.',
   step2Title: 'Chats, AI Mode & UI Template',
   step2Desc:
     'Open "25時、ナイトコードで。▾" (top-left) to switch/create chats, enter AI Chat Mode, view the open-source UI Template, export/import local JSON backups (including media & AI data), clear cache, or reopen this guide.',
-  step3Title: 'Role-Switch Mode (Cyan Dot)',
+  step3Title: 'Edit Mode (Default · Cyan Dot)',
   step3Desc:
-    'Click the 1st cyan dot (top-right) to compose: switch/add custom roles & avatars, send images (file card or raw), MP4, MP3 & files, toggle Aa bold, and set custom dates. Long-press avatars to @mention, messages to delete, or sidebar members to change status and schedule timed switches.',
-  step3Label: 'Role-Switch · Editable',
-  step4Title: 'Immersive Mode (Yellow Dot)',
+    'Use the Studio bar below to switch/add roles, attach images (card or raw), MP4, MP3 & files, toggle Aa bold, and set custom timestamps. Use ··· on any message to edit/delete, or ··· on sidebar members to set status & timed switches.',
+  step3Label: 'Edit Mode · Compose & Edit',
+  step4Title: 'Immersive Mode (Yellow Button / Dot)',
   step4Desc:
-    'Click the 2nd yellow dot (top-right) to hide editing controls and lock sending.',
-  step4Label: 'Immersive · Read-Only',
+    'Click the bright yellow "Immersive Mode" button on the right (or the 2nd yellow dot) to hide all authoring controls for a clean read-only view.',
+  step4Label: 'Immersive · Clean View',
   step5Title: 'Auto-Playback Mode (Red Dot)',
   step5Desc:
     'Click the 3rd red dot (top-right) to replay messages and scheduled sidebar status changes step by step using Timestamp Flow (Real-Time / Proportional) or Fixed Interval (0.5s – 60s), Today Anchor or dynamic midnight rollover, and any start message.',
@@ -1338,6 +1351,10 @@ const EN_TEXT: UiText = {
   imageFilenamePlaceholder: 'e.g. rough_01.jpg',
   emptyConvTitle: (title) => `Start chatting in "${title}"`,
   emptyConvSub: 'Click the top-right cyan dot to switch to Role-Switch Mode.',
+  emptyConvSubStudio: 'Pick a speaker below to compose messages or media, or click "Immersive Mode" on the right to preview.',
+  switchImmersiveBtn: 'Immersive Mode',
+  studioSpeakerLabel: 'Speaker',
+  studioGestureHint: 'Message ··· to edit/delete · Member ··· for status',
   studioInputPlaceholder: (name) => `Message as ${name}`,
   toastStudioMode: 'Switched to Role-Switch Mode',
   toastConvCreated: (title) => `Created conversation "${title}"`,

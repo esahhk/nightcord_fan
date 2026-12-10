@@ -175,9 +175,9 @@ export function saveActiveCharacterId(id: string): void {
 export function loadSavedMode(): AppMode {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.mode);
-    return raw === 'studio' ? 'studio' : 'immersive';
+    return raw === 'immersive' ? 'immersive' : 'studio';
   } catch {
-    return 'immersive';
+    return 'studio';
   }
 }
 
@@ -349,6 +349,7 @@ export async function clearLocalCacheData(): Promise<void> {
     localStorage.removeItem(STORAGE_KEYS.characters);
     localStorage.removeItem(STORAGE_KEYS.activeCharacterId);
     localStorage.removeItem(STORAGE_KEYS.members);
+    localStorage.removeItem(STORAGE_KEYS.mode);
     localStorage.removeItem(STORAGE_KEYS.onboardingDone);
     localStorage.removeItem(STORAGE_KEYS.aiOnboardingDone);
   } catch {

@@ -173,6 +173,7 @@ export function Sidebar({
     }
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        longPressTriggeredRef.current = false;
         setMemberMenuId(null);
         setCreateExpanded(false);
       }
@@ -600,6 +601,7 @@ export function Sidebar({
         <div
           aria-hidden="true"
           onClick={() => {
+            longPressTriggeredRef.current = false;
             if (serverMenuOpen) {
               onCloseServerMenu();
             }
@@ -1176,9 +1178,9 @@ export function Sidebar({
                       openMemberMenu(member.id, e.currentTarget);
                     }
                   }}
-                  className={`relative mx-1.5 flex h-[36px] touch-manipulation select-none items-center justify-between rounded-[6px] pl-4 pr-3 ${
-                    memberMenuId === member.id ? 'z-40' : ''
-                  }`}
+                  className={`group relative mx-1.5 flex h-[36px] touch-manipulation select-none items-center justify-between rounded-[6px] pl-4 pr-3 ${
+                    mode === 'studio' && !aiMode ? 'hover:bg-[#51476A]/45' : ''
+                  } ${memberMenuId === member.id ? 'z-40' : ''}`}
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-2.5 py-1">
                     <CharacterAvatar
@@ -1192,6 +1194,35 @@ export function Sidebar({
                       {member.name}
                     </span>
                   </div>
+                  {mode === 'studio' && !aiMode && (
+                    <button
+                      type="button"
+                      data-action={`member-menu-${member.id}`}
+                      aria-label={`${member.name} status`}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        longPressTriggeredRef.current = false;
+                        const rowEl = e.currentTarget.closest('[data-member-row]') as HTMLElement | null;
+                        if (memberMenuId === member.id) {
+                          setMemberMenuId(null);
+                        } else {
+                          openMemberMenu(member.id, rowEl);
+                        }
+                      }}
+                      className={`flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded text-[#B2A9C5] transition-opacity hover:bg-[#51476A] hover:text-white ${
+                        memberMenuId === member.id
+                          ? 'bg-[#51476A] text-white opacity-100'
+                          : 'opacity-55 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100'
+                      }`}
+                    >
+                      <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                        <circle cx="3.2" cy="8" r="1.25" />
+                        <circle cx="8" cy="8" r="1.25" />
+                        <circle cx="12.8" cy="8" r="1.25" />
+                      </svg>
+                    </button>
+                  )}
                   {renderStatusPopover(member)}
                 </div>
               ))}
@@ -1237,9 +1268,9 @@ export function Sidebar({
                       openMemberMenu(member.id, e.currentTarget);
                     }
                   }}
-                  className={`relative mx-1.5 flex h-[36px] touch-manipulation select-none items-center justify-between rounded-[6px] pl-4 pr-3 ${
-                    memberMenuId === member.id ? 'z-40' : ''
-                  }`}
+                  className={`group relative mx-1.5 flex h-[36px] touch-manipulation select-none items-center justify-between rounded-[6px] pl-4 pr-3 ${
+                    mode === 'studio' && !aiMode ? 'hover:bg-[#51476A]/45' : ''
+                  } ${memberMenuId === member.id ? 'z-40' : ''}`}
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-2.5 py-1">
                     <CharacterAvatar
@@ -1253,58 +1284,89 @@ export function Sidebar({
                       {member.name}
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    data-action={`mic-${member.id}`}
-                    aria-label={`${member.name}のマイク切替`}
-                    aria-pressed={member.muted}
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={() => onMicToggle(member)}
-                    className={`flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded transition-colors ${
-                      member.muted
-                        ? 'text-[#FE55A8] hover:bg-[#51476A]'
-                        : 'text-[#B2A9C5] hover:bg-[#51476A] hover:text-white'
-                    }`}
-                  >
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                      <rect x="9" y="2.5" width="6" height="11.5" rx="3" fill="currentColor" />
-                      <path
-                        d="M5.5 11.5a6.5 6.5 0 0 0 13 0"
-                        stroke="currentColor"
-                        strokeWidth="2.1"
-                        strokeLinecap="round"
-                      />
-                      <line
-                        x1="12"
-                        y1="18"
-                        x2="12"
-                        y2="21.5"
-                        stroke="currentColor"
-                        strokeWidth="2.1"
-                        strokeLinecap="round"
-                      />
-                      <line
-                        x1="8.5"
-                        y1="21.5"
-                        x2="15.5"
-                        y2="21.5"
-                        stroke="currentColor"
-                        strokeWidth="2.1"
-                        strokeLinecap="round"
-                      />
-                      {member.muted && (
-                        <line
-                          x1="4"
-                          y1="4"
-                          x2="20"
-                          y2="20"
-                          stroke="#FE55A8"
-                          strokeWidth="2.4"
+                  <div className="flex shrink-0 items-center gap-0.5">
+                    {mode === 'studio' && !aiMode && (
+                      <button
+                        type="button"
+                        data-action={`member-menu-${member.id}`}
+                        aria-label={`${member.name} status`}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          longPressTriggeredRef.current = false;
+                          const rowEl = e.currentTarget.closest('[data-member-row]') as HTMLElement | null;
+                          if (memberMenuId === member.id) {
+                            setMemberMenuId(null);
+                          } else {
+                            openMemberMenu(member.id, rowEl);
+                          }
+                        }}
+                        className={`flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded text-[#B2A9C5] transition-opacity hover:bg-[#51476A] hover:text-white ${
+                          memberMenuId === member.id
+                            ? 'bg-[#51476A] text-white opacity-100'
+                            : 'opacity-55 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100'
+                        }`}
+                      >
+                        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                          <circle cx="3.2" cy="8" r="1.25" />
+                          <circle cx="8" cy="8" r="1.25" />
+                          <circle cx="12.8" cy="8" r="1.25" />
+                        </svg>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      data-action={`mic-${member.id}`}
+                      aria-label={`${member.name}のマイク切替`}
+                      aria-pressed={member.muted}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={() => onMicToggle(member)}
+                      className={`flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded transition-colors ${
+                        member.muted
+                          ? 'text-[#FE55A8] hover:bg-[#51476A]'
+                          : 'text-[#B2A9C5] hover:bg-[#51476A] hover:text-white'
+                      }`}
+                    >
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <rect x="9" y="2.5" width="6" height="11.5" rx="3" fill="currentColor" />
+                        <path
+                          d="M5.5 11.5a6.5 6.5 0 0 0 13 0"
+                          stroke="currentColor"
+                          strokeWidth="2.1"
                           strokeLinecap="round"
                         />
-                      )}
-                    </svg>
-                  </button>
+                        <line
+                          x1="12"
+                          y1="18"
+                          x2="12"
+                          y2="21.5"
+                          stroke="currentColor"
+                          strokeWidth="2.1"
+                          strokeLinecap="round"
+                        />
+                        <line
+                          x1="8.5"
+                          y1="21.5"
+                          x2="15.5"
+                          y2="21.5"
+                          stroke="currentColor"
+                          strokeWidth="2.1"
+                          strokeLinecap="round"
+                        />
+                        {member.muted && (
+                          <line
+                            x1="4"
+                            y1="4"
+                            x2="20"
+                            y2="20"
+                            stroke="#FE55A8"
+                            strokeWidth="2.4"
+                            strokeLinecap="round"
+                          />
+                        )}
+                      </svg>
+                    </button>
+                  </div>
                   {renderStatusPopover(member)}
                 </div>
               ))}
@@ -1350,9 +1412,9 @@ export function Sidebar({
                       openMemberMenu(member.id, e.currentTarget);
                     }
                   }}
-                  className={`relative mx-1.5 flex h-[36px] touch-manipulation select-none items-center justify-between rounded-[6px] pl-4 pr-3 ${
-                    memberMenuId === member.id ? 'z-40' : ''
-                  }`}
+                  className={`group relative mx-1.5 flex h-[36px] touch-manipulation select-none items-center justify-between rounded-[6px] pl-4 pr-3 ${
+                    mode === 'studio' && !aiMode ? 'hover:bg-[#51476A]/45' : ''
+                  } ${memberMenuId === member.id ? 'z-40' : ''}`}
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-2.5 py-1">
                     <CharacterAvatar
@@ -1367,6 +1429,35 @@ export function Sidebar({
                       {member.name}
                     </span>
                   </div>
+                  {mode === 'studio' && !aiMode && (
+                    <button
+                      type="button"
+                      data-action={`member-menu-${member.id}`}
+                      aria-label={`${member.name} status`}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        longPressTriggeredRef.current = false;
+                        const rowEl = e.currentTarget.closest('[data-member-row]') as HTMLElement | null;
+                        if (memberMenuId === member.id) {
+                          setMemberMenuId(null);
+                        } else {
+                          openMemberMenu(member.id, rowEl);
+                        }
+                      }}
+                      className={`flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded text-[#B2A9C5] transition-opacity hover:bg-[#51476A] hover:text-white ${
+                        memberMenuId === member.id
+                          ? 'bg-[#51476A] text-white opacity-100'
+                          : 'opacity-55 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100'
+                      }`}
+                    >
+                      <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                        <circle cx="3.2" cy="8" r="1.25" />
+                        <circle cx="8" cy="8" r="1.25" />
+                        <circle cx="12.8" cy="8" r="1.25" />
+                      </svg>
+                    </button>
+                  )}
                   {renderStatusPopover(member)}
                 </div>
               ))}

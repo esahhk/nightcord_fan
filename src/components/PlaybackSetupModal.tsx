@@ -78,8 +78,15 @@ export function PlaybackSetupModal({
     if (open) {
       setStartIndex((prev) => (prev < messages.length ? prev : 0));
       setShowStatusList(false);
+      const onKeyDown = (event: KeyboardEvent) => {
+        if (event.key === 'Escape') {
+          onCancel();
+        }
+      };
+      window.addEventListener('keydown', onKeyDown);
+      return () => window.removeEventListener('keydown', onKeyDown);
     }
-  }, [open, messages.length]);
+  }, [open, messages.length, onCancel]);
 
   if (!open) {
     return null;

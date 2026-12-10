@@ -64,6 +64,7 @@ interface ChatAreaProps {
   onEditMessage?: (messageId: string, nextText: string) => void;
   onRegenerateMessage?: (messageId: string) => void;
   onStopAi?: () => void;
+  onSwitchImmersiveMode?: () => void;
   onInspectErrorReport?: (report: ErrorDiagnosticReport) => void;
 }
 
@@ -105,10 +106,12 @@ export function ChatArea({
   onEditMessage,
   onRegenerateMessage,
   onStopAi,
+  onSwitchImmersiveMode,
   onInspectErrorReport,
 }: ChatAreaProps) {
   const t = getUiText(lang);
   const canCompose = mode === 'studio' || aiMode;
+  const isStudioEditMode = mode === 'studio' && !aiMode && !isPlaying;
   const streamRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const prevCountRef = useRef(messages.length);
@@ -148,8 +151,22 @@ export function ChatArea({
   }, [canCompose]);
 
   useEffect(() => {
+    if (!editingMsgId) {
+      return;
+    }
+    const raf = window.requestAnimationFrame(() => {
+      const el = streamRef.current?.querySelector<HTMLElement>(
+        `[data-inline-editor="${editingMsgId}"]`
+      );
+      el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [editingMsgId]);
+
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        longPressTriggeredRef.current = false;
         setPreviewImage(null);
         setPreviewVideo(null);
         setMentionPickerOpen(false);
@@ -257,6 +274,26 @@ export function ChatArea({
             <h1 className="truncate text-[15px] font-bold text-[#EFEBF5]">{channelTitle}</h1>
           </button>
         </div>
+
+        {isStudioEditMode && onSwitchImmersiveMode && (
+          <button
+            type="button"
+            data-action="switch-immersive-cta"
+            onClick={onSwitchImmersiveMode}
+            className="inline-flex h-[30px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[6px] bg-[#FFDD57] px-2.5 text-[11.5px] font-bold text-[#29203B] shadow-[0_2px_8px_rgba(0,0,0,0.28)] transition-colors hover:bg-[#FFE67D] active:scale-[0.98] sm:h-[32px] sm:px-3 sm:text-[12px]"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M2.5 12C4.8 7.5 8.1 5.5 12 5.5C15.9 5.5 19.2 7.5 21.5 12C19.2 16.5 15.9 18.5 12 18.5C8.1 18.5 4.8 16.5 2.5 12Z"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinejoin="round"
+              />
+              <circle cx="12" cy="12" r="2.75" fill="currentColor" />
+            </svg>
+            <span>{t.switchImmersiveBtn}</span>
+          </button>
+        )}
       </header>
 
       <div
@@ -271,8 +308,12 @@ export function ChatArea({
               <div className="text-[13.5px] font-semibold text-[#EFEBF5]">
                 {aiMode ? t.aiEmptyTitle(channelTitle) : t.emptyConvTitle(channelTitle)}
               </div>
-              <div className="max-w-[380px] px-4 text-[12px] leading-[1.5]">
-                {aiMode ? t.aiEmptySub : t.emptyConvSub}
+              <div className="max-w-[400px] px-4 text-[12px] leading-[1.5]">
+                {aiMode
+                  ? t.aiEmptySub
+                  : isStudioEditMode
+                    ? t.emptyConvSubStudio
+                    : t.emptyConvSub}
               </div>
             </div>
           )
@@ -325,9 +366,11 @@ export function ChatArea({
                       setDeleteMenuMsgId(msg.id);
                     }
                   }}
-                  className={`relative flex touch-manipulation select-none items-start gap-[13px] rounded-[6px] transition-colors hover:bg-[#3E365B]/40 ${
-                    shouldAnimate ? 'nc-msg-enter' : ''
-                  }`}
+                  className={`group relative flex touch-manipulation select-none items-start gap-[13px] rounded-[6px] transition-colors ${
+                    isStudioEditMode
+                      ? 'pr-8 hover:bg-[#3E365B]/55'
+                      : 'hover:bg-[#3E365B]/40'
+                  } ${shouldAnimate ? 'nc-msg-enter' : ''}`}
                 >
                   <div className="relative shrink-0">
                     <button
@@ -393,6 +436,7 @@ export function ChatArea({
                           aria-label="閉じる"
                           onClick={(e) => {
                             e.stopPropagation();
+                            longPressTriggeredRef.current = false;
                             setAvatarMenuMsgId(null);
                           }}
                           className="fixed inset-0 z-40 cursor-default bg-transparent"
@@ -407,6 +451,7 @@ export function ChatArea({
                             data-action={`avatar-mention-${msg.id}`}
                             onClick={(e) => {
                               e.stopPropagation();
+                              longPressTriggeredRef.current = false;
                               handleMentionPick(msg.username);
                             }}
                             className="w-full cursor-pointer rounded-[6px] px-2.5 py-1.5 text-left text-[12px] font-medium text-[#EFEBF5] transition-colors hover:bg-[#51476A]"
@@ -522,6 +567,7 @@ export function ChatArea({
 
                     {editingMsgId === msg.id ? (
                       <div
+                        data-inline-editor={msg.id}
                         onClick={(e) => e.stopPropagation()}
                         onPointerDown={(e) => e.stopPropagation()}
                         className="mt-1 flex flex-col gap-1.5 rounded-[7px] border border-[#6B6483] bg-[#29203B] p-2"
@@ -560,13 +606,14 @@ export function ChatArea({
                           <button
                             type="button"
                             data-action={`edit-message-save-${msg.id}`}
+                            disabled={!editingDraft.trim() && !hasMedia}
                             onClick={() => {
                               if ((editingDraft.trim() || hasMedia) && onEditMessage) {
                                 onEditMessage(msg.id, editingDraft);
+                                setEditingMsgId(null);
                               }
-                              setEditingMsgId(null);
                             }}
-                            className="cursor-pointer rounded-[5px] border border-[#7D7694] bg-[#51476A] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#6B6483]"
+                            className="cursor-pointer rounded-[5px] bg-[#45DDFD] px-2.5 py-1 text-[11px] font-bold text-[#29203B] transition-colors hover:bg-[#6BE6FF] disabled:cursor-not-allowed disabled:opacity-45"
                           >
                             {t.saveEditBtn}
                           </button>
@@ -587,6 +634,34 @@ export function ChatArea({
                     )}
                   </div>
 
+                  {isStudioEditMode && editingMsgId !== msg.id && (
+                    <button
+                      type="button"
+                      data-action={`msg-menu-${msg.id}`}
+                      aria-label={`${msg.username} ${t.editMessageBtn} / ${t.deleteMessageBtn}`}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        longPressTriggeredRef.current = false;
+                        setAvatarMenuMsgId(null);
+                        const rowEl = e.currentTarget.closest('[data-message-id]') as HTMLElement | null;
+                        setDeleteMenuFlipUp(shouldFlipMenuUp(rowEl ?? e.currentTarget, 130));
+                        setDeleteMenuMsgId((prev) => (prev === msg.id ? null : msg.id));
+                      }}
+                      className={`absolute right-1 top-1 flex h-6 w-6 cursor-pointer items-center justify-center rounded-[5px] text-[#C5BED4] transition-opacity hover:bg-[#51476A] hover:text-white ${
+                        deleteMenuMsgId === msg.id
+                          ? 'bg-[#51476A] text-white opacity-100'
+                          : 'opacity-55 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100'
+                      }`}
+                    >
+                      <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                        <circle cx="3.2" cy="8" r="1.25" />
+                        <circle cx="8" cy="8" r="1.25" />
+                        <circle cx="12.8" cy="8" r="1.25" />
+                      </svg>
+                    </button>
+                  )}
+
                   {canCompose && deleteMenuMsgId === msg.id && (
                     <>
                       <button
@@ -594,6 +669,7 @@ export function ChatArea({
                         aria-label="閉じる"
                         onClick={(e) => {
                           e.stopPropagation();
+                          longPressTriggeredRef.current = false;
                           setDeleteMenuMsgId(null);
                         }}
                         className="fixed inset-0 z-40 cursor-default bg-transparent"
@@ -610,6 +686,7 @@ export function ChatArea({
                             data-action={`regenerate-message-${msg.id}`}
                             onClick={(e) => {
                               e.stopPropagation();
+                              longPressTriggeredRef.current = false;
                               onRegenerateMessage(msg.id);
                               setDeleteMenuMsgId(null);
                             }}
@@ -618,12 +695,13 @@ export function ChatArea({
                             {t.regenerateMessageBtn}
                           </button>
                         )}
-                        {aiMode && onEditMessage && (
+                        {onEditMessage && (
                           <button
                             type="button"
                             data-action={`edit-message-${msg.id}`}
                             onClick={(e) => {
                               e.stopPropagation();
+                              longPressTriggeredRef.current = false;
                               setEditingMsgId(msg.id);
                               setEditingDraft(msg.text ?? '');
                               setDeleteMenuMsgId(null);
@@ -638,6 +716,7 @@ export function ChatArea({
                           data-action={`delete-message-${msg.id}`}
                           onClick={(e) => {
                             e.stopPropagation();
+                            longPressTriggeredRef.current = false;
                             onDeleteMessage(msg.id);
                             setDeleteMenuMsgId(null);
                           }}
@@ -737,7 +816,9 @@ export function ChatArea({
 
         <form
           onSubmit={onSubmitMessage}
-          className="flex h-[44px] w-full items-center justify-between gap-2 rounded-[6px] border border-[#6B6483]/85 bg-[#3E365B] px-3 transition-colors focus-within:border-[#8D85A8] sm:h-[42px] sm:px-[15px]"
+          className={`flex h-[44px] w-full items-center justify-between rounded-[6px] border border-[#6B6483]/85 bg-[#3E365B] transition-colors focus-within:border-[#8D85A8] sm:h-[42px] sm:px-[15px] ${
+            isStudioEditMode ? 'gap-1.5 px-2.5' : 'gap-2 px-3'
+          }`}
         >
           <input
             ref={inputRef}
@@ -763,7 +844,11 @@ export function ChatArea({
               formatActive && canCompose ? 'font-bold' : 'font-normal'
             } ${!canCompose ? 'cursor-default select-none' : ''}`}
           />
-          <div className="flex shrink-0 select-none items-center gap-3 sm:gap-3.5">
+          <div
+            className={`flex shrink-0 select-none items-center ${
+              isStudioEditMode ? 'gap-2 sm:gap-3' : 'gap-3 sm:gap-3.5'
+            }`}
+          >
             <button
               type="button"
               data-action="input-mention"
@@ -834,6 +919,17 @@ export function ChatArea({
                 <path d="M10 1.5V5.5H14" fill="#3E365B" />
               </svg>
             </button>
+            {isStudioEditMode && (
+              <button
+                type="submit"
+                data-action="studio-send-submit"
+                disabled={!inputValue.trim()}
+                aria-label={t.send}
+                className="inline-flex h-[28px] shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-[5px] bg-[#45DDFD] px-2.5 text-[11.5px] font-bold text-[#29203B] transition-colors hover:bg-[#6FE5FF] disabled:cursor-not-allowed disabled:bg-[#51476A] disabled:text-[#A8A0B9]"
+              >
+                {t.send}
+              </button>
+            )}
           </div>
         </form>
       </div>

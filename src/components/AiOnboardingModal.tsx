@@ -98,10 +98,10 @@ export function AiOnboardingModal({
         </div>
 
         <div className="nc-scroll px-5 py-5">
-          <div className="mb-4 flex min-h-[82px] items-center justify-center rounded-[8px] border border-[#5E547A] bg-[#51476A] px-4 py-3">
+          <div className="mb-4 flex min-h-[82px] items-center justify-center rounded-[8px] border border-[#2C2946] bg-[#29203B] px-4 py-3">
             {current.visual === 'entry' && (
-              <div className="flex items-center gap-3 rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-3.5 py-2">
-                <span className="inline-flex h-4 w-4 rounded-full bg-[#45DDFD] ring-4 ring-[#45DDFD]/20" />
+              <div className="flex items-center gap-2.5 rounded-[6px] border border-[#2C2946] bg-[#3E365B] px-3.5 py-2">
+                <span className="inline-flex h-3 w-3 rounded-full bg-[#45DDFD]" />
                 <span className="text-[12.5px] font-semibold text-[#EFEBF5]">
                   {t.aiGlobalModalTitle}
                 </span>
@@ -111,7 +111,7 @@ export function AiOnboardingModal({
             )}
 
             {current.visual === 'member' && (
-              <div className="flex w-full items-center justify-between gap-2 rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-3.5 py-2.5">
+              <div className="flex w-full items-center justify-between gap-2 rounded-[6px] border border-[#2C2946] bg-[#3E365B] px-3.5 py-2.5">
                 <div className="flex items-center gap-2">
                   <span className="h-2.5 w-2.5 rounded-full bg-[#45DDFD]" />
                   <span className="text-[12px] font-semibold text-[#EFEBF5]">K / えななん</span>
@@ -121,7 +121,7 @@ export function AiOnboardingModal({
             )}
 
             {current.visual === 'timing' && (
-              <div className="flex items-center gap-2.5 rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-3.5 py-2 text-[11.5px]">
+              <div className="flex items-center gap-2.5 rounded-[6px] border border-[#2C2946] bg-[#3E365B] px-3.5 py-2 text-[11.5px]">
                 <span className="h-2 w-2 rounded-full bg-[#45DDFD]" />
                 <span className="font-medium text-[#EFEBF5]">{t.statusVoiceBtn}</span>
                 <span className="text-[#9A90AC]" aria-hidden="true">·</span>
@@ -132,8 +132,8 @@ export function AiOnboardingModal({
             )}
 
             {current.visual === 'autochat' && (
-              <div className="flex items-center gap-3 rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-3.5 py-2">
-                <span className="inline-flex h-4 w-4 rounded-full bg-[#FFDD57] ring-4 ring-[#FFDD57]/20" />
+              <div className="flex items-center gap-2.5 rounded-[6px] border border-[#2C2946] bg-[#3E365B] px-3.5 py-2">
+                <span className="inline-flex h-3 w-3 rounded-full bg-[#FFDD57]" />
                 <span className="text-[12.5px] font-semibold text-[#EFEBF5]">
                   {t.aiAutoChatModalTitle}
                 </span>
@@ -143,7 +143,7 @@ export function AiOnboardingModal({
             )}
 
             {current.visual === 'tools' && (
-              <div className="flex flex-wrap items-center justify-center gap-2 rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-3.5 py-2 text-[11.5px]">
+              <div className="flex flex-wrap items-center justify-center gap-2 rounded-[6px] border border-[#2C2946] bg-[#3E365B] px-3.5 py-2 text-[11.5px]">
                 <span className="font-medium text-[#45DDFD]">{t.aiUsageBtn}</span>
                 <span className="text-[#9A90AC]" aria-hidden="true">·</span>
                 <span className="text-[#DCD7E5]">{t.regenerateMessageBtn}</span>
