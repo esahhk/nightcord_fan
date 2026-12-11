@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import type {
   AvatarType,
   ChatFileMedia,
@@ -6,43 +6,40 @@ import type {
   ChatVoiceMedia,
   FileMediaKind,
 } from '../types/nightcord';
-import { loadLocalMediaBlob } from '../utils/localStorageStore';
+import { getCachedMediaObjectUrl, getOrLoadMediaObjectUrl } from '../utils/localStorageStore';
 import { formatDuration } from '../utils/nightcordState';
 import { NightcordAvatar } from './NightcordArt';
 
 export function useLocalMediaUrl(mediaId?: string): string | null {
-  const [url, setUrl] = useState<string | null>(null);
+  const [url, setUrl] = useState<string | null>(() => getCachedMediaObjectUrl(mediaId));
 
   useEffect(() => {
-    setUrl(null);
     if (!mediaId) {
+      setUrl(null);
+      return;
+    }
+    const cached = getCachedMediaObjectUrl(mediaId);
+    if (cached) {
+      setUrl(cached);
       return;
     }
     let active = true;
-    let createdUrl: string | null = null;
-    loadLocalMediaBlob(mediaId).then((blob) => {
+    setUrl(null);
+    getOrLoadMediaObjectUrl(mediaId).then((loadedUrl) => {
       if (!active) {
         return;
       }
-      if (!blob) {
-        setUrl(null);
-        return;
-      }
-      createdUrl = URL.createObjectURL(blob);
-      setUrl(createdUrl);
+      setUrl(loadedUrl);
     });
     return () => {
       active = false;
-      if (createdUrl) {
-        URL.revokeObjectURL(createdUrl);
-      }
     };
   }, [mediaId]);
 
   return url;
 }
 
-export function NightcordFileGlyph({
+export const NightcordFileGlyph = memo(function NightcordFileGlyph({
   kind,
   fileType,
 }: {
@@ -99,7 +96,7 @@ export function NightcordFileGlyph({
       )}
     </svg>
   );
-}
+});
 
 interface CharacterAvatarProps {
   avatarType: AvatarType;
@@ -110,7 +107,7 @@ interface CharacterAvatarProps {
   className?: string;
 }
 
-export function CharacterAvatar({
+export const CharacterAvatar = memo(function CharacterAvatar({
   avatarType,
   customAvatarMediaId,
   size,
@@ -153,14 +150,14 @@ export function CharacterAvatar({
       className={className}
     />
   );
-}
+});
 
 interface LocalImageCardProps {
   media: ChatImageMedia;
   onPreview: (url: string, filename: string) => void;
 }
 
-export function LocalImageCard({ media, onPreview }: LocalImageCardProps) {
+export const LocalImageCard = memo(function LocalImageCard({ media, onPreview }: LocalImageCardProps) {
   const url = useLocalMediaUrl(media.mediaId);
 
   if (media.displayMode === 'card') {
@@ -236,7 +233,7 @@ export function LocalImageCard({ media, onPreview }: LocalImageCardProps) {
       </button>
     </div>
   );
-}
+});
 
 interface LocalFileMediaCardProps {
   media: ChatFileMedia;
@@ -244,7 +241,7 @@ interface LocalFileMediaCardProps {
   onPreviewVideo: (url: string, filename: string) => void;
 }
 
-export function LocalFileMediaCard({
+export const LocalFileMediaCard = memo(function LocalFileMediaCard({
   media,
   onPreviewImage,
   onPreviewVideo,
@@ -362,13 +359,13 @@ export function LocalFileMediaCard({
       </div>
     </div>
   );
-}
+});
 
 interface LocalVoicePlayerProps {
   media: ChatVoiceMedia;
 }
 
-export function LocalVoicePlayer({ media }: LocalVoicePlayerProps) {
+export const LocalVoicePlayer = memo(function LocalVoicePlayer({ media }: LocalVoicePlayerProps) {
   const url = useLocalMediaUrl(media.mediaId);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -453,4 +450,5 @@ export function LocalVoicePlayer({ media }: LocalVoicePlayerProps) {
       </div>
     </div>
   );
-}
+});
+

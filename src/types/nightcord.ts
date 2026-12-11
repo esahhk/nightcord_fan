@@ -237,6 +237,11 @@ export interface Conversation {
   isTemplate?: boolean;
   messages: ChatMessage[];
   statusEvents?: MemberStatusEvent[];
+  characters?: CharacterProfile[];
+  members?: VoiceMember[];
+  activeCharacterId?: string;
+  aiCharacterConfigs?: Record<string, AiCharacterConfig>;
+  aiGlobalConfig?: AiGlobalConfig;
 }
 
 export interface NightcordActions {

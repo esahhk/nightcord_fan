@@ -12,9 +12,11 @@ import { CopyAiToMainModal } from './components/CopyAiToMainModal';
 import { ErrorDiagnosticsModal } from './components/ErrorDiagnosticsModal';
 import { ImageSendModal } from './components/ImageSendModal';
 import { WorkChannelIcon } from './components/NightcordArt';
+import { NightcordStageSubpage } from './components/NightcordStageSubpage';
 import { OnboardingModal } from './components/OnboardingModal';
 import { PlaybackSetupModal } from './components/PlaybackSetupModal';
 import { Sidebar } from './components/Sidebar';
+import { SoftwareDownloadPage } from './components/SoftwareDownloadPage';
 import { UiTemplateSubpage } from './components/UiTemplateSubpage';
 import type {
   AiAutoChatConfig,
@@ -117,7 +119,11 @@ import {
   TEMPLATE_CONVERSATION_ID,
   addMemberStatusEvent,
   appendInputToken,
+  applyCharacterGlobally,
   buildPlaybackTimeline,
+  cloneAiCharacterConfigsMap,
+  cloneCharacterProfiles,
+  cloneVoiceMembers,
   collectReferencedMediaIds,
   computeDisplayMessagesForPlayback,
   computePlaybackStepDelayMs,
@@ -140,18 +146,24 @@ import {
   isEditableFieldElement,
   parseNightcordBackup,
   removeCharacterAndMember,
+  removeCharacterGlobally,
   removeMemberStatusEvent,
   resolveClampedOutgoingTimestamp,
+  resolveConversationAiConfigs,
+  resolveConversationRoster,
   resolveOutgoingTimestamp,
   setMemberPresenceStatus,
   syncMembersWithCharacters,
   syncUpsertMemberFromCharacter,
   toggleMemberMute,
+  updateConversationRoster,
   upsertCharacter,
 } from './utils/nightcordState';
 import {
   isAdminSubpageLocation,
   isAiSubpageLocation,
+  isDownloadsSubpageLocation,
+  isStageSubpageLocation,
   isTemplateSubpageLocation,
 } from './utils/nightcordTemplateCode';
 
@@ -217,10 +229,16 @@ export default function App({ actions }: AppProps) {
     typeof window !== 'undefined' && isAiSubpageLocation(window.location) ? 'immersive' : 'studio'
   );
   const [lang, setLang] = useState<UiLanguage>(() => loadSavedLanguage());
-  const [activeView, setActiveView] = useState<'app' | 'template' | 'ai' | 'admin'>(() => {
+  const [activeView, setActiveView] = useState<'app' | 'template' | 'ai' | 'admin' | 'stage' | 'downloads'>(() => {
     if (typeof window !== 'undefined') {
       if (isAdminSubpageLocation(window.location)) {
         return 'admin';
+      }
+      if (isStageSubpageLocation(window.location)) {
+        return 'stage';
+      }
+      if (isDownloadsSubpageLocation(window.location)) {
+        return 'downloads';
       }
       if (isTemplateSubpageLocation(window.location)) {
         return 'template';
@@ -236,6 +254,8 @@ export default function App({ actions }: AppProps) {
     if (typeof window !== 'undefined') {
       if (
         isAdminSubpageLocation(window.location) ||
+        isStageSubpageLocation(window.location) ||
+        isDownloadsSubpageLocation(window.location) ||
         isTemplateSubpageLocation(window.location) ||
         isAiSubpageLocation(window.location)
       ) {
@@ -293,6 +313,9 @@ export default function App({ actions }: AppProps) {
     suggestedTitle: string;
     messages: ChatMessage[];
     statusEvents: MemberStatusEvent[];
+    characters: CharacterProfile[];
+    members: VoiceMember[];
+    activeCharacterId: string;
   } | null>(null);
   const [aiGeneratingName, setAiGeneratingName] = useState<string | null>(null);
   const [showAiOnboarding, setShowAiOnboarding] = useState<boolean>(() => {
@@ -341,28 +364,56 @@ export default function App({ actions }: AppProps) {
   const activeConversation = isAiMode ? aiActiveConversation : mainActiveConversation;
   const displayedConversations = isAiMode ? aiConversations : conversations;
 
-  const activeCharacter = useMemo(
-    () => characters.find((c) => c.id === activeCharacterId) ?? characters[0],
-    [characters, activeCharacterId]
+  const activeRoster = useMemo(
+    () =>
+      resolveConversationRoster(
+        activeConversation,
+        characters,
+        members,
+        activeCharacterId
+      ),
+    [activeConversation, characters, members, activeCharacterId]
   );
+
+  const effectiveCharacters = activeRoster.characters;
+  const effectiveMembers = activeRoster.members;
+  const effectiveActiveCharacter = useMemo(
+    () =>
+      effectiveCharacters.find((c) => c.id === activeRoster.activeCharacterId) ??
+      effectiveCharacters[0],
+    [effectiveCharacters, activeRoster.activeCharacterId]
+  );
+
+  const activeAiConfigs = useMemo(
+    () =>
+      resolveConversationAiConfigs(
+        aiActiveConversation,
+        aiCharacterConfigs,
+        aiGlobalConfig
+      ),
+    [aiActiveConversation, aiCharacterConfigs, aiGlobalConfig]
+  );
+
+  const effectiveAiCharacterConfigs = activeAiConfigs.aiCharacterConfigs;
+  const effectiveAiGlobalConfig = activeAiConfigs.aiGlobalConfig;
 
   const latestAutoChatContextRef = useRef({
     isAiMode,
     aiActiveConversation,
-    characters,
-    members,
-    aiCharacterConfigs,
-    aiGlobalConfig,
+    characters: effectiveCharacters,
+    members: effectiveMembers,
+    aiCharacterConfigs: effectiveAiCharacterConfigs,
+    aiGlobalConfig: effectiveAiGlobalConfig,
     aiAutoChatConfig,
     t,
   });
   latestAutoChatContextRef.current = {
     isAiMode,
     aiActiveConversation,
-    characters,
-    members,
-    aiCharacterConfigs,
-    aiGlobalConfig,
+    characters: effectiveCharacters,
+    members: effectiveMembers,
+    aiCharacterConfigs: effectiveAiCharacterConfigs,
+    aiGlobalConfig: effectiveAiGlobalConfig,
     aiAutoChatConfig,
     t,
   };
@@ -370,22 +421,25 @@ export default function App({ actions }: AppProps) {
   const aiReadyMemberIds = useMemo(
     () =>
       new Set(
-        getEligibleAiCharacters(characters, aiCharacterConfigs, aiGlobalConfig, members).map(
-          (c) => c.id
-        )
+        getEligibleAiCharacters(
+          effectiveCharacters,
+          effectiveAiCharacterConfigs,
+          effectiveAiGlobalConfig,
+          effectiveMembers
+        ).map((c) => c.id)
       ),
-    [characters, aiCharacterConfigs, aiGlobalConfig, members]
+    [effectiveCharacters, effectiveAiCharacterConfigs, effectiveAiGlobalConfig, effectiveMembers]
   );
 
   const aiCharModalTarget = useMemo(() => {
     if (!aiCharModalTargetId) {
       return null;
     }
-    const found = characters.find((c) => c.id === aiCharModalTargetId);
+    const found = effectiveCharacters.find((c) => c.id === aiCharModalTargetId);
     if (found) {
       return found;
     }
-    const member = members.find((m) => m.id === aiCharModalTargetId);
+    const member = effectiveMembers.find((m) => m.id === aiCharModalTargetId);
     if (!member) {
       return null;
     }
@@ -395,7 +449,7 @@ export default function App({ actions }: AppProps) {
       avatarType: member.avatar === 'k-pink' ? 'k' : member.avatar,
       customAvatarMediaId: member.customAvatarMediaId,
     } satisfies CharacterProfile;
-  }, [aiCharModalTargetId, characters, members]);
+  }, [aiCharModalTargetId, effectiveCharacters, effectiveMembers]);
 
   const lastMessageDateTime = useMemo(
     () => getLastMessageDateTime(activeConversation.messages),
@@ -424,8 +478,8 @@ export default function App({ actions }: AppProps) {
     activeConversation,
     mainChatsCount: conversations.length,
     aiChatsCount: aiConversations.length,
-    activeCharacter,
-    members,
+    activeCharacter: effectiveActiveCharacter,
+    members: effectiveMembers,
     playbackRunning: playbackConfig !== null,
     aiAutoChatRunning,
     aiAutoChatMode: aiAutoChatConfig.mode,
@@ -433,7 +487,7 @@ export default function App({ actions }: AppProps) {
     formatActive,
     customTime,
     draftLen: inputValue.length,
-    aiGlobalConfig,
+    aiGlobalConfig: effectiveAiGlobalConfig,
   });
   latestAppSnapshotRef.current = {
     activeView,
@@ -442,8 +496,8 @@ export default function App({ actions }: AppProps) {
     activeConversation,
     mainChatsCount: conversations.length,
     aiChatsCount: aiConversations.length,
-    activeCharacter,
-    members,
+    activeCharacter: effectiveActiveCharacter,
+    members: effectiveMembers,
     playbackRunning: playbackConfig !== null,
     aiAutoChatRunning,
     aiAutoChatMode: aiAutoChatConfig.mode,
@@ -451,7 +505,7 @@ export default function App({ actions }: AppProps) {
     formatActive,
     customTime,
     draftLen: inputValue.length,
-    aiGlobalConfig,
+    aiGlobalConfig: effectiveAiGlobalConfig,
   };
 
   const buildAppSnapshotContext = useCallback((): ErrorContextItem[] => {
@@ -548,6 +602,10 @@ export default function App({ actions }: AppProps) {
       setMobileSidebarOpen(false);
       if (isAdminSubpageLocation(window.location)) {
         setActiveView('admin');
+      } else if (isStageSubpageLocation(window.location)) {
+        setActiveView('stage');
+      } else if (isDownloadsSubpageLocation(window.location)) {
+        setActiveView('downloads');
       } else if (isTemplateSubpageLocation(window.location)) {
         setActiveView('template');
       } else if (isAiSubpageLocation(window.location)) {
@@ -894,10 +952,10 @@ export default function App({ actions }: AppProps) {
             technicalMessage: `CUSTOM_TIME_EARLIER_THAN_PREV (min=${resolved.minTimestamp}, selected=${customTime.year}-${customTime.month}-${customTime.day} ${customTime.time})`,
             whatHappened:
               lang === 'zh'
-                ? `以「${activeCharacter.name}」发送消息时，设定时间早于上一条消息。`
+                ? `以「${effectiveActiveCharacter.name}」发送消息时，设定时间早于上一条消息。`
                 : lang === 'ja'
-                  ? `${activeCharacter.name} として送信した時刻が直前のメッセージより前でした。`
-                  : `Blocked sending as "${activeCharacter.name}": custom time precedes previous message.`,
+                  ? `${effectiveActiveCharacter.name} として送信した時刻が直前のメッセージより前でした。`
+                  : `Blocked sending as "${effectiveActiveCharacter.name}": custom time precedes previous message.`,
             uiLanguage: lang,
             code: 'TIME_ORDER_INVALID',
             contextItems: [
@@ -921,7 +979,7 @@ export default function App({ actions }: AppProps) {
         );
         return false;
       }
-      const nextMsg = createOutgoingMessage(rawText, activeCharacter, new Date(), {
+      const nextMsg = createOutgoingMessage(rawText, effectiveActiveCharacter, new Date(), {
         timestamp: resolved.timestamp,
         sentAt: resolved.sentAt,
         dividerBefore: resolved.dividerBefore,
@@ -935,7 +993,7 @@ export default function App({ actions }: AppProps) {
       return true;
     },
     [
-      activeCharacter,
+      effectiveActiveCharacter,
       activeConversation.messages,
       appendMessageToActive,
       buildAppSnapshotContext,
@@ -1150,14 +1208,14 @@ export default function App({ actions }: AppProps) {
         playbackTimeline,
         playbackCursor,
         activeConversation.messages,
-        members,
+        effectiveMembers,
         playbackConfig.anchorToToday,
         playbackBaseNow ?? clockNow
       );
     }
     return {
       messages: computeDisplayMessagesForPlayback(activeConversation.messages, true, clockNow),
-      members,
+      members: effectiveMembers,
       hasVoiceTransition: false,
       hasOfflineTransition: false,
     };
@@ -1166,7 +1224,7 @@ export default function App({ actions }: AppProps) {
     playbackConfig,
     playbackTimeline,
     activeConversation.messages,
-    members,
+    effectiveMembers,
     playbackBaseNow,
     clockNow,
   ]);
@@ -1191,11 +1249,15 @@ export default function App({ actions }: AppProps) {
     setActiveView('app');
     try {
       const url = new URL(window.location.href);
-      if (url.searchParams.get('view') === 'template' || url.searchParams.get('view') === 'ai') {
+      if (
+        url.searchParams.get('view') === 'template' ||
+        url.searchParams.get('view') === 'ai' ||
+        url.searchParams.get('view') === 'stage'
+      ) {
         url.searchParams.delete('view');
       }
       const normPath = url.pathname.replace(/\/+$/, '').toLowerCase();
-      if (normPath === '/template' || normPath === '/ai') {
+      if (normPath === '/template' || normPath === '/ai' || normPath === '/stage') {
         url.pathname = '/';
       }
       url.hash = '';
@@ -1203,6 +1265,44 @@ export default function App({ actions }: AppProps) {
     } catch {
     }
   }, []);
+
+  const handleCloseStagePage = useCallback(() => {
+    setActiveView('app');
+    recordAction('Return from Stage Mode');
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get('view') === 'stage') {
+        url.searchParams.delete('view');
+      }
+      if (url.pathname.replace(/\/+$/, '').toLowerCase() === '/stage') {
+        url.pathname = '/';
+      }
+      url.hash = '';
+      window.history.pushState(null, '', url.toString());
+    } catch {
+    }
+  }, [recordAction]);
+
+  const handleCloseDownloadsPage = useCallback(() => {
+    setActiveView('app');
+    recordAction('Return from Software Downloads');
+    try {
+      const url = new URL(window.location.href);
+      if (
+        url.searchParams.get('view') === 'downloads' ||
+        url.searchParams.get('view') === 'download'
+      ) {
+        url.searchParams.delete('view');
+      }
+      const normPath = url.pathname.replace(/\/+$/, '').toLowerCase();
+      if (normPath === '/downloads' || normPath === '/download') {
+        url.pathname = '/';
+      }
+      url.hash = '';
+      window.history.pushState(null, '', url.toString());
+    } catch {
+    }
+  }, [recordAction]);
 
   const handleCompleteAiOnboarding = () => {
     markAiOnboardingCompleted();
@@ -1293,7 +1393,7 @@ export default function App({ actions }: AppProps) {
     }
   }, [activeView, stopAiAutoChat]);
 
-  const handleSwitchStudioMode = () => {
+  const handleSwitchStudioMode = useCallback(() => {
     setServerMenuOpen(false);
     setMobileSidebarOpen(false);
     if (isAiMode) {
@@ -1307,6 +1407,10 @@ export default function App({ actions }: AppProps) {
     }
     if (activeView === 'template') {
       handleCloseTemplatePage();
+    } else if (activeView === 'stage') {
+      handleCloseStagePage();
+    } else if (activeView === 'downloads') {
+      handleCloseDownloadsPage();
     }
     stopPlayback();
     setPlaybackModalOpen(false);
@@ -1315,9 +1419,19 @@ export default function App({ actions }: AppProps) {
     invokeAction(actionsRef.current, 'onWindowMinimize');
     invokeAction(actionsRef.current, 'onModeChange', 'studio');
     showToast(t.toastStudioMode);
-  };
+  }, [
+    activeView,
+    handleCloseDownloadsPage,
+    handleCloseStagePage,
+    handleCloseTemplatePage,
+    isAiMode,
+    recordAction,
+    showToast,
+    stopPlayback,
+    t.toastStudioMode,
+  ]);
 
-  const handleSwitchImmersiveMode = () => {
+  const handleSwitchImmersiveMode = useCallback(() => {
     setServerMenuOpen(false);
     setMobileSidebarOpen(false);
     if (isAiMode) {
@@ -1337,6 +1451,10 @@ export default function App({ actions }: AppProps) {
     }
     if (activeView === 'template') {
       handleCloseTemplatePage();
+    } else if (activeView === 'stage') {
+      handleCloseStagePage();
+    } else if (activeView === 'downloads') {
+      handleCloseDownloadsPage();
     }
     stopPlayback();
     setPlaybackModalOpen(false);
@@ -1345,11 +1463,24 @@ export default function App({ actions }: AppProps) {
     recordAction('Switch to Immersive Mode');
     invokeAction(actionsRef.current, 'onWindowMaximize');
     invokeAction(actionsRef.current, 'onModeChange', 'immersive');
-  };
+  }, [
+    activeView,
+    handleCloseDownloadsPage,
+    handleCloseStagePage,
+    handleCloseTemplatePage,
+    isAiMode,
+    recordAction,
+    stopAiAutoChat,
+    stopPlayback,
+  ]);
 
-  const handlePlaybackTrigger = () => {
+  const handlePlaybackTrigger = useCallback(() => {
     if (activeView === 'template') {
       handleCloseTemplatePage();
+    } else if (activeView === 'stage') {
+      handleCloseStagePage();
+    } else if (activeView === 'downloads') {
+      handleCloseDownloadsPage();
     }
     stopPlayback();
     setPendingUpload(null);
@@ -1358,7 +1489,14 @@ export default function App({ actions }: AppProps) {
     setPlaybackModalOpen(true);
     recordAction('Open Auto-Playback setup');
     invokeAction(actionsRef.current, 'onWindowClose');
-  };
+  }, [
+    activeView,
+    handleCloseDownloadsPage,
+    handleCloseStagePage,
+    handleCloseTemplatePage,
+    recordAction,
+    stopPlayback,
+  ]);
 
   const handleStartPlayback = (config: PlaybackConfig) => {
     const now = new Date();
@@ -1377,77 +1515,133 @@ export default function App({ actions }: AppProps) {
     recordAction(`Start Auto-Playback (${config.pacingMode})`);
   };
 
-  const handleToggleServerMenu = () => {
+  const handleToggleServerMenu = useCallback(() => {
     setServerMenuOpen((prev) => !prev);
     invokeAction(actionsRef.current, 'onServerMenuClick');
-  };
+  }, []);
 
-  const handleSelectConversation = (conversationId: string) => {
-    if (isAiMode) {
-      stopAiAutoChat(false);
-      setActiveAiConversationId(conversationId);
-    } else {
-      setActiveConversationId(conversationId);
-    }
-    recordAction(`Switch conversation: ${conversationId}`);
-    setServerMenuOpen(false);
-    setMobileSidebarOpen(false);
-    invokeAction(actionsRef.current, 'onConversationSelect', conversationId);
-  };
-
-  const handleCreateConversation = (title: string, fromTemplate: boolean) => {
-    const created = createNewConversation(title, isAiMode ? false : fromTemplate);
-    if (!created) {
-      return;
-    }
-    if (isAiMode) {
-      stopAiAutoChat(false);
-      if (fromTemplate) {
-        created.messages = activeConversation.messages.map((m) => ({ ...m }));
+  const handleSelectConversation = useCallback(
+    (conversationId: string) => {
+      if (isAiMode) {
+        stopAiAutoChat(false);
+        setAiCharModalTargetId(null);
+        setActiveAiConversationId(conversationId);
+      } else {
+        setActiveConversationId(conversationId);
       }
-      setAiConversations((prev) => [...prev, created]);
-      setActiveAiConversationId(created.id);
-    } else {
-      setConversations((prev) => [...prev, created]);
-      setActiveConversationId(created.id);
-    }
-    recordAction(`Create conversation: ${created.title}`);
-    setServerMenuOpen(false);
-    setMobileSidebarOpen(false);
-    invokeAction(actionsRef.current, 'onConversationCreate', created);
-    showToast(t.toastConvCreated(created.title));
-  };
+      recordAction(`Switch conversation: ${conversationId}`);
+      setServerMenuOpen(false);
+      setMobileSidebarOpen(false);
+      invokeAction(actionsRef.current, 'onConversationSelect', conversationId);
+    },
+    [isAiMode, recordAction, stopAiAutoChat]
+  );
 
-  const handleDeleteConversation = (conversationId: string) => {
-    if (isAiMode) {
-      if (conversationId === AI_TEMPLATE_CONVERSATION_ID) {
+  const handleCreateConversation = useCallback(
+    (title: string, fromTemplate: boolean) => {
+      if (isAiMode) {
+        stopAiAutoChat(false);
+        const created = createNewConversation(title, false, new Date(), {
+          characters: fromTemplate ? effectiveCharacters : characters,
+          members: fromTemplate ? effectiveMembers : members,
+          activeCharacterId: fromTemplate
+            ? effectiveActiveCharacter.id
+            : activeCharacterId,
+          aiCharacterConfigs: effectiveAiCharacterConfigs,
+          aiGlobalConfig: effectiveAiGlobalConfig,
+        });
+        if (!created) {
+          return;
+        }
+        if (fromTemplate) {
+          created.messages = activeConversation.messages.map((m) => ({ ...m }));
+        }
+        setAiConversations((prev) => [...prev, created]);
+        setActiveAiConversationId(created.id);
+        recordAction(`Create conversation: ${created.title}`);
+        setServerMenuOpen(false);
+        setMobileSidebarOpen(false);
+        invokeAction(actionsRef.current, 'onConversationCreate', created);
+        showToast(t.toastConvCreated(created.title));
         return;
       }
-      stopAiAutoChat(false);
-      setAiConversations((prev) => {
+
+      const created = createNewConversation(title, fromTemplate, new Date(), {
+        characters: fromTemplate ? effectiveCharacters : characters,
+        members: fromTemplate ? effectiveMembers : members,
+        activeCharacterId: fromTemplate
+          ? effectiveActiveCharacter.id
+          : activeCharacterId,
+      });
+      if (!created) {
+        return;
+      }
+      setConversations((prev) => [...prev, created]);
+      setActiveConversationId(created.id);
+      recordAction(`Create conversation: ${created.title}`);
+      setServerMenuOpen(false);
+      setMobileSidebarOpen(false);
+      invokeAction(actionsRef.current, 'onConversationCreate', created);
+      showToast(t.toastConvCreated(created.title));
+    },
+    [
+      activeCharacterId,
+      activeConversation.messages,
+      characters,
+      effectiveActiveCharacter.id,
+      effectiveAiCharacterConfigs,
+      effectiveAiGlobalConfig,
+      effectiveCharacters,
+      effectiveMembers,
+      isAiMode,
+      members,
+      recordAction,
+      showToast,
+      stopAiAutoChat,
+      t,
+    ]
+  );
+
+  const handleDeleteConversation = useCallback(
+    (conversationId: string) => {
+      if (isAiMode) {
+        if (conversationId === AI_TEMPLATE_CONVERSATION_ID) {
+          return;
+        }
+        stopAiAutoChat(false);
+        setAiCharModalTargetId(null);
+        setAiConversations((prev) => {
+          const next = prev.filter((c) => c.id !== conversationId);
+          if (activeAiConversationId === conversationId) {
+            setActiveAiConversationId(next[0]?.id ?? AI_TEMPLATE_CONVERSATION_ID);
+          }
+          return next;
+        });
+        showToast(t.toastConvDeleted);
+        return;
+      }
+      if (conversationId === TEMPLATE_CONVERSATION_ID) {
+        return;
+      }
+      setConversations((prev) => {
         const next = prev.filter((c) => c.id !== conversationId);
-        if (activeAiConversationId === conversationId) {
-          setActiveAiConversationId(next[0]?.id ?? AI_TEMPLATE_CONVERSATION_ID);
+        if (activeConversationId === conversationId) {
+          setActiveConversationId(next[0]?.id ?? TEMPLATE_CONVERSATION_ID);
         }
         return next;
       });
       showToast(t.toastConvDeleted);
-      return;
-    }
-    if (conversationId === TEMPLATE_CONVERSATION_ID) {
-      return;
-    }
-    setConversations((prev) => {
-      const next = prev.filter((c) => c.id !== conversationId);
-      if (activeConversationId === conversationId) {
-        setActiveConversationId(next[0]?.id ?? TEMPLATE_CONVERSATION_ID);
-      }
-      return next;
-    });
-    showToast(t.toastConvDeleted);
-  };
+    },
+    [activeAiConversationId, activeConversationId, isAiMode, showToast, stopAiAutoChat, t.toastConvDeleted]
+  );
 
   const handleCopyAiToMain = useCallback(() => {
+    const roster = resolveConversationRoster(
+      aiActiveConversation,
+      characters,
+      members,
+      activeCharacterId
+    );
     const snapshotMessages = aiActiveConversation.messages.map((m) => ({
       ...m,
       attachments: m.attachments ? m.attachments.map((a) => ({ ...a })) : undefined,
@@ -1466,14 +1660,21 @@ export default function App({ actions }: AppProps) {
       suggestedTitle: `${baseTitle} (AI)`,
       messages: snapshotMessages,
       statusEvents: snapshotEvents,
+      characters: cloneCharacterProfiles(roster.characters),
+      members: cloneVoiceMembers(roster.members),
+      activeCharacterId: roster.activeCharacterId,
     });
-  }, [aiActiveConversation, handleExitAiMode]);
+  }, [activeCharacterId, aiActiveConversation, characters, handleExitAiMode, members]);
 
   const handleConfirmCopyAiToMain = (rawTitle: string) => {
     if (!pendingCopyAiToMain) {
       return;
     }
-    const created = createNewConversation(rawTitle, false);
+    const created = createNewConversation(rawTitle, false, new Date(), {
+      characters: pendingCopyAiToMain.characters,
+      members: pendingCopyAiToMain.members,
+      activeCharacterId: pendingCopyAiToMain.activeCharacterId,
+    });
     if (!created) {
       return;
     }
@@ -1621,12 +1822,16 @@ export default function App({ actions }: AppProps) {
       extraContext?: ErrorContextItem[];
     }): ErrorDiagnosticReport => {
       const onlineReady = getEligibleAiCharacters(
-        characters,
-        aiCharacterConfigs,
-        aiGlobalConfig,
-        members
+        effectiveCharacters,
+        effectiveAiCharacterConfigs,
+        effectiveAiGlobalConfig,
+        effectiveMembers
       );
-      const anyReady = getEligibleAiCharacters(characters, aiCharacterConfigs, aiGlobalConfig);
+      const anyReady = getEligibleAiCharacters(
+        effectiveCharacters,
+        effectiveAiCharacterConfigs,
+        effectiveAiGlobalConfig
+      );
       const suggestions: string[] =
         params.code === 'AI_ALL_OFFLINE' || params.code === 'AI_CHAR_OFFLINE'
           ? lang === 'zh'
@@ -1672,13 +1877,21 @@ export default function App({ actions }: AppProps) {
           ...(params.targetSpeaker
             ? [{ label: 'Target Member', value: params.targetSpeaker.name, group: 'state' as const }]
             : []),
-          { label: 'Online & Ready', value: `${onlineReady.length} / ${characters.length}`, group: 'state' },
-          { label: 'Configured Keys', value: `${anyReady.length} / ${characters.length}`, group: 'state' },
+          {
+            label: 'Online & Ready',
+            value: `${onlineReady.length} / ${effectiveCharacters.length}`,
+            group: 'state',
+          },
+          {
+            label: 'Configured Keys',
+            value: `${anyReady.length} / ${effectiveCharacters.length}`,
+            group: 'state',
+          },
           {
             label: 'Global Shared Key',
-            value: aiGlobalConfig.useGlobalApi
-              ? aiGlobalConfig.apiKey.trim()
-                ? maskSecretValue(aiGlobalConfig.apiKey)
+            value: effectiveAiGlobalConfig.useGlobalApi
+              ? effectiveAiGlobalConfig.apiKey.trim()
+                ? maskSecretValue(effectiveAiGlobalConfig.apiKey)
                 : '(enabled but empty)'
               : 'Disabled',
             group: 'request',
@@ -1690,7 +1903,15 @@ export default function App({ actions }: AppProps) {
         suggestions,
       });
     },
-    [aiCharacterConfigs, aiGlobalConfig, buildAppSnapshotContext, characters, lang, members, t.aiModeBtn]
+    [
+      buildAppSnapshotContext,
+      effectiveAiCharacterConfigs,
+      effectiveAiGlobalConfig,
+      effectiveCharacters,
+      effectiveMembers,
+      lang,
+      t.aiModeBtn,
+    ]
   );
 
   const buildAiRequestFailureReport = useCallback(
@@ -1809,13 +2030,17 @@ export default function App({ actions }: AppProps) {
 
   const runAiReplyTurn = useCallback(
     async (convId: string, historyBeforeReply: ChatMessage[], triggerText: string) => {
+      const turnCharacters = effectiveCharacters;
+      const turnMembers = effectiveMembers;
+      const turnCharConfigs = effectiveAiCharacterConfigs;
+      const turnGlobalConfig = effectiveAiGlobalConfig;
       const resolution = resolveAiResponders(
         triggerText,
-        characters,
-        aiCharacterConfigs,
-        aiGlobalConfig,
+        turnCharacters,
+        turnCharConfigs,
+        turnGlobalConfig,
         Math.random,
-        members
+        turnMembers
       );
 
       if (resolution.responders.length === 0) {
@@ -1912,11 +2137,11 @@ export default function App({ actions }: AppProps) {
           try {
             const completion = await requestAiCompletion({
               targetCharacter: speaker,
-              charConfig: getAiCharacterConfig(aiCharacterConfigs, speaker.id),
-              globalConfig: aiGlobalConfig,
+              charConfig: getAiCharacterConfig(turnCharConfigs, speaker.id),
+              globalConfig: turnGlobalConfig,
               history: rollingHistory,
-              allCharacters: characters,
-              members,
+              allCharacters: turnCharacters,
+              members: turnMembers,
               signal: controller.signal,
               purpose: 'chat',
               onUsageRecord: handleRecordAiUsage,
@@ -1929,12 +2154,12 @@ export default function App({ actions }: AppProps) {
               speaker,
               completion.rawText,
               rollingHistory,
-              aiGlobalConfig.timeMode,
+              turnGlobalConfig.timeMode,
               completion.toolSentAt,
               completion.structuredFileMedia,
               {
-                replyLength: aiGlobalConfig.replyLength,
-                detailedMaxChars: aiGlobalConfig.detailedMaxChars,
+                replyLength: turnGlobalConfig.replyLength,
+                detailedMaxChars: turnGlobalConfig.detailedMaxChars,
               }
             );
             lastReplyText = nextMsg?.text ?? completion.rawText;
@@ -1949,8 +2174,8 @@ export default function App({ actions }: AppProps) {
               err,
               speaker,
               stageLabel: t.aiUsagePurposeChat,
-              charConfigs: aiCharacterConfigs,
-              globalCfg: aiGlobalConfig,
+              charConfigs: turnCharConfigs,
+              globalCfg: turnGlobalConfig,
               convTitle: activeConversation.title,
             });
             showErrorToast(toastMessage, report);
@@ -1960,11 +2185,11 @@ export default function App({ actions }: AppProps) {
         if (!controller.signal.aborted && resolution.responders.length === 1) {
           const secondSpeaker = pickAiFollowUpResponder(
             lastSpeaker.id,
-            characters,
-            aiCharacterConfigs,
-            aiGlobalConfig,
+            turnCharacters,
+            turnCharConfigs,
+            turnGlobalConfig,
             Math.random,
-            members,
+            turnMembers,
             lastReplyText
           );
           if (secondSpeaker) {
@@ -1972,11 +2197,11 @@ export default function App({ actions }: AppProps) {
             try {
               const followUp = await requestAiCompletion({
                 targetCharacter: secondSpeaker,
-                charConfig: getAiCharacterConfig(aiCharacterConfigs, secondSpeaker.id),
-                globalConfig: aiGlobalConfig,
+                charConfig: getAiCharacterConfig(turnCharConfigs, secondSpeaker.id),
+                globalConfig: turnGlobalConfig,
                 history: rollingHistory,
-                allCharacters: characters,
-                members,
+                allCharacters: turnCharacters,
+                members: turnMembers,
                 signal: controller.signal,
                 purpose: 'follow_up',
                 onUsageRecord: handleRecordAiUsage,
@@ -1987,12 +2212,12 @@ export default function App({ actions }: AppProps) {
                   secondSpeaker,
                   followUp.rawText,
                   rollingHistory,
-                  aiGlobalConfig.timeMode,
+                  turnGlobalConfig.timeMode,
                   followUp.toolSentAt,
                   followUp.structuredFileMedia,
                   {
-                    replyLength: aiGlobalConfig.replyLength,
-                    detailedMaxChars: aiGlobalConfig.detailedMaxChars,
+                    replyLength: turnGlobalConfig.replyLength,
+                    detailedMaxChars: turnGlobalConfig.detailedMaxChars,
                   }
                 );
               }
@@ -2002,8 +2227,8 @@ export default function App({ actions }: AppProps) {
                   err,
                   speaker: secondSpeaker,
                   stageLabel: t.aiUsagePurposeFollowUp,
-                  charConfigs: aiCharacterConfigs,
-                  globalCfg: aiGlobalConfig,
+                  charConfigs: turnCharConfigs,
+                  globalCfg: turnGlobalConfig,
                   convTitle: activeConversation.title,
                 });
                 showErrorToast(toastMessage, report);
@@ -2021,15 +2246,15 @@ export default function App({ actions }: AppProps) {
     },
     [
       activeConversation.title,
-      aiCharacterConfigs,
-      aiGlobalConfig,
       appendAiCharacterReply,
       buildAiConfigErrorReport,
       buildAiRequestFailureReport,
-      characters,
+      effectiveAiCharacterConfigs,
+      effectiveAiGlobalConfig,
+      effectiveCharacters,
+      effectiveMembers,
       handleRecordAiUsage,
       lang,
-      members,
       showErrorToast,
       showToast,
       t,
@@ -2067,7 +2292,20 @@ export default function App({ actions }: AppProps) {
         );
         if (transition.changedMember) {
           activeMembers = transition.members;
-          setMembers(transition.members);
+          const nextMembersSnapshot = transition.members;
+          setAiConversations((prev) =>
+            updateConversationRoster(
+              prev,
+              convId,
+              ctx.characters,
+              nextMembersSnapshot,
+              ctx.characters[0]?.id ?? 'k',
+              (base) => ({
+                ...base,
+                members: nextMembersSnapshot,
+              })
+            )
+          );
           if (transition.kind === 'status' && transition.changedMember.status === 'offline') {
             setOfflineExpanded(true);
           } else if (transition.kind === 'status' && transition.changedMember.status === 'voice') {
@@ -2200,13 +2438,17 @@ export default function App({ actions }: AppProps) {
       const safeCfg = sanitizeAiAutoChatConfig(nextCfg);
       setAiAutoChatConfig(safeCfg);
       const onlineEligible = getEligibleAiCharacters(
-        characters,
-        aiCharacterConfigs,
-        aiGlobalConfig,
-        members
+        effectiveCharacters,
+        effectiveAiCharacterConfigs,
+        effectiveAiGlobalConfig,
+        effectiveMembers
       );
       if (onlineEligible.length === 0) {
-        const configuredAny = getEligibleAiCharacters(characters, aiCharacterConfigs, aiGlobalConfig);
+        const configuredAny = getEligibleAiCharacters(
+          effectiveCharacters,
+          effectiveAiCharacterConfigs,
+          effectiveAiGlobalConfig
+        );
         const msgText = configuredAny.length > 0 ? t.aiToastAllOffline : t.aiToastNoConfiguredChar;
         showErrorToast(
           msgText,
@@ -2252,12 +2494,12 @@ export default function App({ actions }: AppProps) {
       void runAutonomousCycle(undefined, safeCfg, 0);
     },
     [
-      aiCharacterConfigs,
-      aiGlobalConfig,
       buildAiConfigErrorReport,
-      characters,
+      effectiveAiCharacterConfigs,
+      effectiveAiGlobalConfig,
+      effectiveCharacters,
+      effectiveMembers,
       lang,
-      members,
       recordAction,
       runAutonomousCycle,
       showErrorToast,
@@ -2291,13 +2533,17 @@ export default function App({ actions }: AppProps) {
         return;
       }
       const conv = activeConversation;
-      const target = prepareRegenerateTarget(conv.messages, messageId, characters, '__user__');
+      const regenCharacters = effectiveCharacters;
+      const regenMembers = effectiveMembers;
+      const regenCharConfigs = effectiveAiCharacterConfigs;
+      const regenGlobalConfig = effectiveAiGlobalConfig;
+      const target = prepareRegenerateTarget(conv.messages, messageId, regenCharacters, '__user__');
       if (!target) {
         return;
       }
       if (target.mode === 'replace_ai' && target.targetCharacter) {
         const speaker = target.targetCharacter;
-        if (!isMemberOnlineForAi(speaker.id, members)) {
+        if (!isMemberOnlineForAi(speaker.id, regenMembers)) {
           const msgText = t.aiToastCharOffline(speaker.name);
           showErrorToast(
             msgText,
@@ -2316,8 +2562,8 @@ export default function App({ actions }: AppProps) {
           return;
         }
         const cred = resolveEffectiveAiCredentials(
-          getAiCharacterConfig(aiCharacterConfigs, speaker.id),
-          aiGlobalConfig
+          getAiCharacterConfig(regenCharConfigs, speaker.id),
+          regenGlobalConfig
         );
         if (!cred.ready) {
           const msgText = t.aiToastTargetMissingKey(speaker.name);
@@ -2345,11 +2591,11 @@ export default function App({ actions }: AppProps) {
         try {
           const completion = await requestAiCompletion({
             targetCharacter: speaker,
-            charConfig: getAiCharacterConfig(aiCharacterConfigs, speaker.id),
-            globalConfig: aiGlobalConfig,
+            charConfig: getAiCharacterConfig(regenCharConfigs, speaker.id),
+            globalConfig: regenGlobalConfig,
             history: target.historyBeforeTarget,
-            allCharacters: characters,
-            members,
+            allCharacters: regenCharacters,
+            members: regenMembers,
             signal: controller.signal,
             purpose: 'regenerate',
             onUsageRecord: handleRecordAiUsage,
@@ -2361,9 +2607,9 @@ export default function App({ actions }: AppProps) {
           const parsed = parseAiModelOutput(completion.rawText, speaker.name);
           const boundedText = !parsed.text
             ? ''
-            : aiGlobalConfig.replyLength === 'detailed'
-              ? enforceDetailedCharLimit(parsed.text, aiGlobalConfig.detailedMaxChars)
-              : aiGlobalConfig.replyLength === 'short'
+            : regenGlobalConfig.replyLength === 'detailed'
+              ? enforceDetailedCharLimit(parsed.text, regenGlobalConfig.detailedMaxChars)
+              : regenGlobalConfig.replyLength === 'short'
                 ? enforceShortReplyLength(parsed.text)
                 : parsed.text;
           const effectiveFileMedia = completion.structuredFileMedia ?? parsed.fileMedia;
@@ -2377,7 +2623,7 @@ export default function App({ actions }: AppProps) {
             });
           }
           const preferredDt =
-            aiGlobalConfig.timeMode === 'ai_inferred' ? completion.toolSentAt : null;
+            regenGlobalConfig.timeMode === 'ai_inferred' ? completion.toolSentAt : null;
           const resolvedTime = preferredDt
             ? resolveClampedOutgoingTimestamp(target.historyBeforeTarget, preferredDt, now)
             : null;
@@ -2414,8 +2660,8 @@ export default function App({ actions }: AppProps) {
               err,
               speaker,
               stageLabel: t.aiUsagePurposeRegenerate,
-              charConfigs: aiCharacterConfigs,
-              globalCfg: aiGlobalConfig,
+              charConfigs: regenCharConfigs,
+              globalCfg: regenGlobalConfig,
               convTitle: conv.title,
             });
             showErrorToast(toastMessage, report);
@@ -2440,15 +2686,15 @@ export default function App({ actions }: AppProps) {
     },
     [
       activeConversation,
-      aiCharacterConfigs,
-      aiGlobalConfig,
       buildAiConfigErrorReport,
       buildAiRequestFailureReport,
-      characters,
+      effectiveAiCharacterConfigs,
+      effectiveAiGlobalConfig,
+      effectiveCharacters,
+      effectiveMembers,
       handleRecordAiUsage,
       isAiMode,
       lang,
-      members,
       recordAction,
       runAiReplyTurn,
       showErrorToast,
@@ -2464,7 +2710,7 @@ export default function App({ actions }: AppProps) {
         [...conversations, ...aiConversations],
         characters,
         members,
-        [aiGlobalConfig.userAvatarMediaId]
+        [aiGlobalConfig.userAvatarMediaId, effectiveAiGlobalConfig.userAvatarMediaId]
       );
       const media: NightcordBackupPayload['media'] = {};
       for (const mediaId of mediaIds) {
@@ -2487,7 +2733,7 @@ export default function App({ actions }: AppProps) {
         members,
         activeConversationId: mainActiveConversation.id,
         activeAiConversationId: aiActiveConversation.id,
-        activeCharacterId: activeCharacter.id,
+        activeCharacterId: effectiveActiveCharacter.id,
         aiCharacterConfigs,
         aiGlobalConfig,
         lang,
@@ -2845,133 +3091,241 @@ export default function App({ actions }: AppProps) {
     }
   };
 
-  const handleSyncCustomTimeNow = () => {
+  const handleSyncCustomTimeNow = useCallback(() => {
     setCustomTime({
       enabled: true,
       ...getSuggestedCustomTime(activeConversation.messages),
     });
-  };
+  }, [activeConversation.messages]);
 
-  const handleChannelSelect = (channelId: string) => {
+  const handleChannelSelect = useCallback((channelId: string) => {
     setMobileSidebarOpen(false);
     setServerMenuOpen(false);
     invokeAction(actionsRef.current, 'onChannelSelect', channelId);
-  };
+  }, []);
 
-  const handleSetMobileSidebar = (open: boolean) => {
+  const handleSetMobileSidebar = useCallback((open: boolean) => {
     setMobileSidebarOpen(open);
     setServerMenuOpen(false);
     invokeAction(actionsRef.current, 'onSidebarToggle', open);
-  };
+  }, []);
 
-  const handleVoiceToggle = () => {
+  const handleCloseMobileSidebar = useCallback(() => {
+    handleSetMobileSidebar(false);
+  }, [handleSetMobileSidebar]);
+
+  const handleOpenMobileSidebar = useCallback(() => {
+    handleSetMobileSidebar(true);
+  }, [handleSetMobileSidebar]);
+
+  const handleCloseServerMenu = useCallback(() => {
+    setServerMenuOpen(false);
+  }, []);
+
+  const handleTriggerImportData = useCallback(() => {
+    importInputRef.current?.click();
+  }, []);
+
+  const handleRequestClearCache = useCallback(() => {
+    setServerMenuOpen(false);
+    setClearCacheOpen(true);
+  }, []);
+
+  const handleOpenMemberAiSettings = useCallback(
+    (member: VoiceMember) => {
+      recordAction(`Open AI settings (${member.name})`);
+      setAiCharModalTargetId(member.id);
+    },
+    [recordAction]
+  );
+
+  const handleOpenAiGlobalSettings = useCallback(() => {
+    recordAction('Open AI global settings');
+    setServerMenuOpen(false);
+    setMobileSidebarOpen(false);
+    setAiGlobalModalOpen(true);
+  }, [recordAction]);
+
+  const handleOpenAiUsage = useCallback(() => {
+    recordAction('Open API usage monitor');
+    setServerMenuOpen(false);
+    setMobileSidebarOpen(false);
+    setAiUsageModalOpen(true);
+  }, [recordAction]);
+
+  const handleTriggerImageUpload = useCallback(() => {
+    imageInputRef.current?.click();
+  }, []);
+
+  const handleTriggerVideoUpload = useCallback(() => {
+    videoInputRef.current?.click();
+  }, []);
+
+  const handleTriggerAudioUpload = useCallback(() => {
+    audioInputRef.current?.click();
+  }, []);
+
+  const handleVoiceToggle = useCallback(() => {
     setVoiceExpanded((prev) => {
       const next = !prev;
       invokeAction(actionsRef.current, 'onVoiceCategoryToggle', next);
       return next;
     });
-  };
+  }, []);
 
-  const handleOfflineToggle = () => {
+  const handleOfflineToggle = useCallback(() => {
     setOfflineExpanded((prev) => {
       const next = !prev;
       invokeAction(actionsRef.current, 'onOfflineCategoryToggle', next);
       return next;
     });
-  };
+  }, []);
 
-  const handleMicToggle = (member: VoiceMember) => {
-    const result = toggleMemberMute(members, member.id);
-    setMembers(result.members);
-    if (result.updated) {
-      invokeAction(actionsRef.current, 'onMicToggle', result.updated, result.updated.muted);
-      if (mode === 'studio') {
-        showToast(
-          result.updated.muted
-            ? t.toastMuted(result.updated.name)
-            : t.toastUnmuted(result.updated.name)
-        );
-      }
-    }
-  };
-
-  const handleSetMemberStatus = (member: VoiceMember, status: MemberPresenceStatus) => {
-    const result = setMemberPresenceStatus(members, member.id, status);
-    setMembers(result.members);
-    if (status === 'offline') {
-      setOfflineExpanded(true);
-    } else if (status === 'voice') {
-      setVoiceExpanded(true);
-    }
-    if (result.updated) {
-      if (status === 'online') {
-        showToast(t.toastMemberOnline(result.updated.name));
-      } else if (status === 'voice') {
-        showToast(t.toastMemberVoice(result.updated.name));
-      } else {
-        showToast(t.toastMemberOffline(result.updated.name));
-      }
-    }
-  };
-
-  const handleScheduleMemberStatus = (
-    member: VoiceMember,
-    status: MemberPresenceStatus,
-    sentAt: MessageDateTime
-  ) => {
-    const now = new Date();
-    const updater = (prev: Conversation[]) =>
-      prev.map((conv) => {
-        if (conv.id !== activeConversation.id) {
-          return conv;
-        }
-        const hydratedMessages = hydrateLegacyMessagesSentAt(conv.messages, now);
-        const { events } = addMemberStatusEvent(
-          conv.statusEvents ?? [],
-          member.id,
-          status,
-          sentAt,
-          now
-        );
-        return {
-          ...conv,
-          messages: hydratedMessages,
-          statusEvents: events,
-        };
-      });
-    if (isAiMode) {
-      setAiConversations(updater);
-    } else {
-      setConversations(updater);
-    }
-    const statusLabel =
-      status === 'online'
-        ? t.statusOnlineBtn
-        : status === 'voice'
-          ? t.statusVoiceBtn
-          : t.statusOfflineBtn;
-    showToast(t.toastStatusEventAdded(member.name, statusLabel, formatDateTimeBadge(sentAt)));
-  };
-
-  const handleDeleteStatusEvent = (eventId: string) => {
-    const updater = (prev: Conversation[]) =>
-      prev.map((conv) =>
-        conv.id === activeConversation.id
-          ? {
-              ...conv,
-              statusEvents: removeMemberStatusEvent(conv.statusEvents ?? [], eventId),
-            }
-          : conv
+  const handleMicToggle = useCallback(
+    (member: VoiceMember) => {
+      const result = toggleMemberMute(effectiveMembers, member.id);
+      const setter = isAiMode ? setAiConversations : setConversations;
+      setter((prev) =>
+        updateConversationRoster(
+          prev,
+          activeConversation.id,
+          characters,
+          members,
+          activeCharacterId,
+          (base) => ({
+            ...base,
+            members: toggleMemberMute(base.members, member.id).members,
+          })
+        )
       );
-    if (isAiMode) {
-      setAiConversations(updater);
-    } else {
-      setConversations(updater);
-    }
-    showToast(t.toastStatusEventRemoved);
-  };
+      if (result.updated) {
+        invokeAction(actionsRef.current, 'onMicToggle', result.updated, result.updated.muted);
+        if (mode === 'studio') {
+          showToast(
+            result.updated.muted
+              ? t.toastMuted(result.updated.name)
+              : t.toastUnmuted(result.updated.name)
+          );
+        }
+      }
+    },
+    [
+      activeCharacterId,
+      activeConversation.id,
+      characters,
+      effectiveMembers,
+      isAiMode,
+      members,
+      mode,
+      showToast,
+      t,
+    ]
+  );
 
-  const handleClearStatusEvents = () => {
+  const handleSetMemberStatus = useCallback(
+    (member: VoiceMember, status: MemberPresenceStatus) => {
+      const result = setMemberPresenceStatus(effectiveMembers, member.id, status);
+      const setter = isAiMode ? setAiConversations : setConversations;
+      setter((prev) =>
+        updateConversationRoster(
+          prev,
+          activeConversation.id,
+          characters,
+          members,
+          activeCharacterId,
+          (base) => ({
+            ...base,
+            members: setMemberPresenceStatus(base.members, member.id, status).members,
+          })
+        )
+      );
+      if (status === 'offline') {
+        setOfflineExpanded(true);
+      } else if (status === 'voice') {
+        setVoiceExpanded(true);
+      }
+      if (result.updated) {
+        if (status === 'online') {
+          showToast(t.toastMemberOnline(result.updated.name));
+        } else if (status === 'voice') {
+          showToast(t.toastMemberVoice(result.updated.name));
+        } else {
+          showToast(t.toastMemberOffline(result.updated.name));
+        }
+      }
+    },
+    [
+      activeCharacterId,
+      activeConversation.id,
+      characters,
+      effectiveMembers,
+      isAiMode,
+      members,
+      showToast,
+      t,
+    ]
+  );
+
+  const handleScheduleMemberStatus = useCallback(
+    (member: VoiceMember, status: MemberPresenceStatus, sentAt: MessageDateTime) => {
+      const now = new Date();
+      const updater = (prev: Conversation[]) =>
+        prev.map((conv) => {
+          if (conv.id !== activeConversation.id) {
+            return conv;
+          }
+          const hydratedMessages = hydrateLegacyMessagesSentAt(conv.messages, now);
+          const { events } = addMemberStatusEvent(
+            conv.statusEvents ?? [],
+            member.id,
+            status,
+            sentAt,
+            now
+          );
+          return {
+            ...conv,
+            messages: hydratedMessages,
+            statusEvents: events,
+          };
+        });
+      if (isAiMode) {
+        setAiConversations(updater);
+      } else {
+        setConversations(updater);
+      }
+      const statusLabel =
+        status === 'online'
+          ? t.statusOnlineBtn
+          : status === 'voice'
+            ? t.statusVoiceBtn
+            : t.statusOfflineBtn;
+      showToast(t.toastStatusEventAdded(member.name, statusLabel, formatDateTimeBadge(sentAt)));
+    },
+    [activeConversation.id, isAiMode, showToast, t]
+  );
+
+  const handleDeleteStatusEvent = useCallback(
+    (eventId: string) => {
+      const updater = (prev: Conversation[]) =>
+        prev.map((conv) =>
+          conv.id === activeConversation.id
+            ? {
+                ...conv,
+                statusEvents: removeMemberStatusEvent(conv.statusEvents ?? [], eventId),
+              }
+            : conv
+        );
+      if (isAiMode) {
+        setAiConversations(updater);
+      } else {
+        setConversations(updater);
+      }
+      showToast(t.toastStatusEventRemoved);
+    },
+    [activeConversation.id, isAiMode, showToast, t.toastStatusEventRemoved]
+  );
+
+  const handleClearStatusEvents = useCallback(() => {
     const updater = (prev: Conversation[]) =>
       prev.map((conv) =>
         conv.id === activeConversation.id ? { ...conv, statusEvents: [] } : conv
@@ -2982,68 +3336,212 @@ export default function App({ actions }: AppProps) {
       setConversations(updater);
     }
     showToast(t.toastStatusEventsCleared);
-  };
+  }, [activeConversation.id, isAiMode, showToast, t.toastStatusEventsCleared]);
 
-  const handleRemoveCharacter = (member: VoiceMember) => {
-    const res = removeCharacterAndMember(characters, members, activeCharacterId, member.id);
-    if (!res.removed) {
-      showErrorToast(
-        t.toastCannotRemoveLastChar,
-        createErrorDiagnosticReport({
-          category: 'validation',
-          title: t.removeCharBtn,
-          summary: t.toastCannotRemoveLastChar,
-          detail:
-            lang === 'zh'
-              ? '至少需要保留 1 名角色，不能全部删除。'
-              : lang === 'ja'
-                ? '最低 1 人のメンバーが必要なため、最後の 1 人は削除できません。'
-                : 'At least one member must remain.',
-          technicalMessage: `CANNOT_REMOVE_LAST_CHARACTER (memberId=${member.id}, count=${characters.length})`,
-          whatHappened:
-            lang === 'zh'
-              ? `尝试移除最后一位角色「${member.name}」时失败。`
-              : lang === 'ja'
-                ? `最後のメンバー「${member.name}」の削除に失敗しました。`
-                : `Prevented removing the last member "${member.name}".`,
-          uiLanguage: lang,
-          code: 'MIN_CHARACTER_REQUIRED',
-          contextItems: [
-            { label: 'Target Member', value: member.name, group: 'state' },
-            { label: 'Current Count', value: String(characters.length), group: 'state' },
-            ...buildAppSnapshotContext(),
-          ],
-          recentActions: recentActionsRef.current,
+  const handleRemoveCharacter = useCallback(
+    (member: VoiceMember) => {
+      if (effectiveCharacters.length <= 1 || effectiveMembers.length <= 1) {
+        showErrorToast(
+          t.toastCannotRemoveLastChar,
+          createErrorDiagnosticReport({
+            category: 'validation',
+            title: t.removeCharBtn,
+            summary: t.toastCannotRemoveLastChar,
+            detail:
+              lang === 'zh'
+                ? '至少需要保留 1 名角色，不能全部删除。'
+                : lang === 'ja'
+                  ? '最低 1 人のメンバーが必要なため、最後の 1 人は削除できません。'
+                  : 'At least one member must remain.',
+            technicalMessage: `CANNOT_REMOVE_LAST_CHARACTER (memberId=${member.id}, count=${effectiveCharacters.length})`,
+            whatHappened:
+              lang === 'zh'
+                ? `尝试移除最后一位角色「${member.name}」时失败。`
+                : lang === 'ja'
+                  ? `最後のメンバー「${member.name}」の削除に失敗しました。`
+                  : `Prevented removing the last member "${member.name}".`,
+            uiLanguage: lang,
+            code: 'MIN_CHARACTER_REQUIRED',
+            contextItems: [
+              { label: 'Target Member', value: member.name, group: 'state' },
+              { label: 'Current Count', value: String(effectiveCharacters.length), group: 'state' },
+              ...buildAppSnapshotContext(),
+            ],
+            recentActions: recentActionsRef.current,
+          })
+        );
+        return;
+      }
+
+      const setter = isAiMode ? setAiConversations : setConversations;
+      setter((prev) =>
+        prev.map((conv) => {
+          if (conv.id !== activeConversation.id) {
+            return conv;
+          }
+          const base = resolveConversationRoster(conv, characters, members, activeCharacterId);
+          const res = removeCharacterAndMember(
+            base.characters,
+            base.members,
+            base.activeCharacterId,
+            member.id
+          );
+          if (!res.removed) {
+            return conv;
+          }
+          let nextCharConfigs = conv.aiCharacterConfigs;
+          if (nextCharConfigs && member.id in nextCharConfigs) {
+            const copy = { ...nextCharConfigs };
+            delete copy[member.id];
+            nextCharConfigs = copy;
+          }
+          return {
+            ...conv,
+            characters: res.characters,
+            members: res.members,
+            activeCharacterId: res.activeCharacterId,
+            ...(nextCharConfigs ? { aiCharacterConfigs: nextCharConfigs } : {}),
+            ...(conv.statusEvents
+              ? { statusEvents: conv.statusEvents.filter((ev) => ev.memberId !== member.id) }
+              : {}),
+          };
         })
       );
-      return;
-    }
-    setCharacters(res.characters);
-    setMembers(res.members);
-    setActiveCharacterId(res.activeCharacterId);
-    setAiCharacterConfigs((prev) => {
-      if (!(member.id in prev)) {
-        return prev;
+      if (aiCharModalTargetId === member.id) {
+        setAiCharModalTargetId(null);
       }
-      const next = { ...prev };
-      delete next[member.id];
-      return next;
-    });
-    const stripEvents = (prev: Conversation[]) =>
-      prev.map((conv) =>
-        conv.statusEvents?.some((ev) => ev.memberId === member.id)
-          ? {
-              ...conv,
-              statusEvents: conv.statusEvents.filter((ev) => ev.memberId !== member.id),
-            }
-          : conv
-      );
-    setConversations(stripEvents);
-    setAiConversations(stripEvents);
-    showToast(t.toastCharRemoved(member.name));
-  };
+      recordAction(`Remove character locally: ${member.name}`);
+      showToast(t.toastCharRemoved(member.name));
+    },
+    [
+      activeCharacterId,
+      activeConversation.id,
+      aiCharModalTargetId,
+      buildAppSnapshotContext,
+      characters,
+      effectiveCharacters.length,
+      effectiveMembers.length,
+      isAiMode,
+      lang,
+      members,
+      recordAction,
+      showErrorToast,
+      showToast,
+      t,
+    ]
+  );
 
-  const handleOpenTutorial = () => {
+  const handleRemoveCharacterGlobally = useCallback(
+    (member: VoiceMember) => {
+      let totalRemoved = 0;
+      const mainRes = removeCharacterGlobally(
+        conversations,
+        member.id,
+        characters,
+        members,
+        activeCharacterId
+      );
+      const aiRes = removeCharacterGlobally(
+        aiConversations,
+        member.id,
+        characters,
+        members,
+        activeCharacterId
+      );
+      totalRemoved = mainRes.removedCount + aiRes.removedCount;
+      if (totalRemoved === 0) {
+        showErrorToast(
+          t.toastCannotRemoveLastChar,
+          createErrorDiagnosticReport({
+            category: 'validation',
+            title: t.removeCharGlobalBtn,
+            summary: t.toastCannotRemoveLastChar,
+            detail:
+              lang === 'zh'
+                ? '每个会话至少需要保留 1 名角色。'
+                : lang === 'ja'
+                  ? '各会話に最低 1 人のメンバーを残す必要があります。'
+                  : 'At least one member must remain in each conversation.',
+            technicalMessage: `CANNOT_REMOVE_LAST_CHARACTER_GLOBAL (memberId=${member.id})`,
+            whatHappened:
+              lang === 'zh'
+                ? `尝试全局移除角色「${member.name}」时被保护拦截。`
+                : lang === 'ja'
+                  ? `メンバー「${member.name}」の全会話からの削除を中断しました。`
+                  : `Blocked global removal of "${member.name}" to keep >= 1 member.`,
+            uiLanguage: lang,
+            code: 'MIN_CHARACTER_REQUIRED',
+            contextItems: [
+              { label: 'Target Member', value: member.name, group: 'state' },
+              ...buildAppSnapshotContext(),
+            ],
+            recentActions: recentActionsRef.current,
+          })
+        );
+        return;
+      }
+
+      const stripFromConvs = (list: Conversation[]) =>
+        list.map((conv) => {
+          let nextCharConfigs = conv.aiCharacterConfigs;
+          if (nextCharConfigs && member.id in nextCharConfigs) {
+            const copy = { ...nextCharConfigs };
+            delete copy[member.id];
+            nextCharConfigs = copy;
+          }
+          const nextEvents = conv.statusEvents?.some((ev) => ev.memberId === member.id)
+            ? conv.statusEvents.filter((ev) => ev.memberId !== member.id)
+            : conv.statusEvents;
+          if (nextCharConfigs === conv.aiCharacterConfigs && nextEvents === conv.statusEvents) {
+            return conv;
+          }
+          return {
+            ...conv,
+            ...(nextCharConfigs ? { aiCharacterConfigs: nextCharConfigs } : {}),
+            ...(nextEvents ? { statusEvents: nextEvents } : {}),
+          };
+        });
+
+      setConversations(stripFromConvs(mainRes.conversations));
+      setAiConversations(stripFromConvs(aiRes.conversations));
+
+      const topRes = removeCharacterAndMember(characters, members, activeCharacterId, member.id);
+      if (topRes.removed) {
+        setCharacters(topRes.characters);
+        setMembers(topRes.members);
+        setActiveCharacterId(topRes.activeCharacterId);
+      }
+      setAiCharacterConfigs((prev) => {
+        if (!(member.id in prev)) {
+          return prev;
+        }
+        const next = { ...prev };
+        delete next[member.id];
+        return next;
+      });
+      if (aiCharModalTargetId === member.id) {
+        setAiCharModalTargetId(null);
+      }
+      recordAction(`Remove character globally: ${member.name}`);
+      showToast(t.toastCharRemovedGlobal(member.name, totalRemoved));
+    },
+    [
+      activeCharacterId,
+      aiCharModalTargetId,
+      aiConversations,
+      buildAppSnapshotContext,
+      characters,
+      conversations,
+      lang,
+      members,
+      recordAction,
+      showErrorToast,
+      showToast,
+      t,
+    ]
+  );
+
+  const handleOpenTutorial = useCallback(() => {
     setServerMenuOpen(false);
     setMobileSidebarOpen(false);
     if (isAiMode) {
@@ -3051,9 +3549,9 @@ export default function App({ actions }: AppProps) {
     } else {
       setShowOnboarding(true);
     }
-  };
+  }, [isAiMode]);
 
-  const handleOpenTemplatePage = () => {
+  const handleOpenTemplatePage = useCallback(() => {
     stopAiAutoChat(false);
     stopPlayback();
     setServerMenuOpen(false);
@@ -3065,115 +3563,266 @@ export default function App({ actions }: AppProps) {
       window.history.pushState(null, '', url.toString());
     } catch {
     }
-  };
+  }, [stopAiAutoChat, stopPlayback]);
 
-  const handleChatHeaderClick = () => {
+  const handleOpenStageMode = useCallback(() => {
+    stopAiAutoChat(false);
+    stopPlayback();
+    setPendingUpload(null);
+    setPlaybackModalOpen(false);
+    setServerMenuOpen(false);
+    setMobileSidebarOpen(false);
+    setActiveView('stage');
+    recordAction('Open Nightcord Stage View');
+    try {
+      const url = new URL(window.location.href);
+      url.hash = '#stage';
+      window.history.pushState(null, '', url.toString());
+    } catch {
+    }
+  }, [recordAction, stopAiAutoChat, stopPlayback]);
+
+  const handleOpenDownloadsPage = useCallback(() => {
+    stopAiAutoChat(false);
+    stopPlayback();
+    setPendingUpload(null);
+    setPlaybackModalOpen(false);
+    setServerMenuOpen(false);
+    setMobileSidebarOpen(false);
+    setActiveView('downloads');
+    recordAction('Open Software Downloads Page');
+    try {
+      const url = new URL(window.location.href);
+      url.pathname = '/downloads';
+      url.searchParams.delete('view');
+      url.hash = '';
+      window.history.pushState(null, '', url.toString());
+    } catch {
+    }
+  }, [recordAction, stopAiAutoChat, stopPlayback]);
+
+  const handleChatHeaderClick = useCallback(() => {
     invokeAction(actionsRef.current, 'onChatHeaderClick', activeConversation.id);
-  };
+  }, [activeConversation.id]);
 
-  const handleMessageClick = (message: ChatMessage) => {
+  const handleMessageClick = useCallback((message: ChatMessage) => {
     invokeAction(actionsRef.current, 'onMessageClick', message);
-  };
+  }, []);
 
-  const handleAvatarClick = (memberId: string, username: string) => {
-    invokeAction(actionsRef.current, 'onAvatarClick', memberId, username);
-    if (mode === 'studio') {
-      showToast(t.toastProfile(username));
-    }
-  };
-
-  const handleFileDownload = (file: ChatAttachment) => {
-    invokeAction(actionsRef.current, 'onFileDownload', file);
-    showToast(
-      mode === 'studio'
-        ? t.toastDownloading(file.filename, file.sizeLabel)
-        : `${file.filename} (${file.sizeLabel}) をダウンロード中...`
-    );
-  };
-
-  const handleSubmitMessage = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!inputValue.trim()) {
-      return;
-    }
-    if (isAiMode) {
-      if (aiBusyRef.current) {
-        showErrorToast(
-          t.aiToastBusy,
-          buildAiConfigErrorReport({
-            code: 'AI_BUSY',
-            toastText: t.aiToastBusy,
-            whatHappened:
-              lang === 'zh'
-                ? '在 AI 对话模式提交新消息时，上一条消息仍在等待或生成模型回复。'
-                : lang === 'ja'
-                  ? 'AI チャットモードで送信しようとしましたが、前の応答をまだ待機中でした。'
-                  : 'Submitted a message in AI Chat Mode while waiting on an active reply.',
-          })
-        );
-        return;
+  const handleAvatarClick = useCallback(
+    (memberId: string, username: string) => {
+      invokeAction(actionsRef.current, 'onAvatarClick', memberId, username);
+      if (mode === 'studio') {
+        showToast(t.toastProfile(username));
       }
-      const rawText = inputValue;
-      recordAction('Send message in AI Chat Mode');
-      const now = new Date();
-      const convId = activeConversation.id;
-      const resolved = resolveClampedOutgoingTimestamp(activeConversation.messages, undefined, now);
-      const userSender: CharacterProfile = {
-        id: '__user__',
-        name: aiGlobalConfig.userDisplayName.trim() || 'あなた',
-        avatarType: aiGlobalConfig.userAvatar || 'k',
-        customAvatarMediaId: aiGlobalConfig.userAvatarMediaId,
-      };
-      const userMsg = createOutgoingMessage(rawText, userSender, now, {
-        timestamp: resolved.timestamp,
-        sentAt: resolved.sentAt,
-        dividerBefore: resolved.dividerBefore,
-        isBold: formatActive || undefined,
-      });
-      if (!userMsg) {
-        return;
-      }
-      companionCarrySecRef.current = 0;
-      const hydratedHistory = hydrateLegacyMessagesSentAt(activeConversation.messages, now);
-      const updatedHistory = [...hydratedHistory, userMsg];
-      setAiConversations((prev) =>
-        prev.map((conv) => (conv.id === convId ? { ...conv, messages: updatedHistory } : conv))
+    },
+    [mode, showToast, t]
+  );
+
+  const handleFileDownload = useCallback(
+    (file: ChatAttachment) => {
+      invokeAction(actionsRef.current, 'onFileDownload', file);
+      showToast(
+        mode === 'studio'
+          ? t.toastDownloading(file.filename, file.sizeLabel)
+          : `${file.filename} (${file.sizeLabel}) をダウンロード中...`
       );
-      setInputValue('');
-      void runAiReplyTurn(convId, updatedHistory, rawText);
-      return;
-    }
-    if (mode !== 'studio') {
-      return;
-    }
-    recordAction(`Send message (${activeCharacter.name})`);
-    if (pushMessage(inputValue)) {
-      setInputValue('');
-    }
-  };
+    },
+    [mode, showToast, t]
+  );
 
-  const handleSelectCharacter = (character: CharacterProfile) => {
-    setActiveCharacterId(character.id);
-    invokeAction(actionsRef.current, 'onCharacterSelect', character);
-  };
+  const handleSubmitMessage = useCallback(
+    (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      if (!inputValue.trim()) {
+        return;
+      }
+      if (isAiMode) {
+        if (aiBusyRef.current) {
+          showErrorToast(
+            t.aiToastBusy,
+            buildAiConfigErrorReport({
+              code: 'AI_BUSY',
+              toastText: t.aiToastBusy,
+              whatHappened:
+                lang === 'zh'
+                  ? '在 AI 对话模式提交新消息时，上一条消息仍在等待或生成模型回复。'
+                  : lang === 'ja'
+                    ? 'AI チャットモードで送信しようとしましたが、前の応答をまだ待機中でした。'
+                    : 'Submitted a message in AI Chat Mode while waiting on an active reply.',
+            })
+          );
+          return;
+        }
+        const rawText = inputValue;
+        recordAction('Send message in AI Chat Mode');
+        const now = new Date();
+        const convId = activeConversation.id;
+        const resolved = resolveClampedOutgoingTimestamp(activeConversation.messages, undefined, now);
+        const userSender: CharacterProfile = {
+          id: '__user__',
+          name: effectiveAiGlobalConfig.userDisplayName.trim() || 'あなた',
+          avatarType: effectiveAiGlobalConfig.userAvatar || 'k',
+          customAvatarMediaId: effectiveAiGlobalConfig.userAvatarMediaId,
+        };
+        const userMsg = createOutgoingMessage(rawText, userSender, now, {
+          timestamp: resolved.timestamp,
+          sentAt: resolved.sentAt,
+          dividerBefore: resolved.dividerBefore,
+          isBold: formatActive || undefined,
+        });
+        if (!userMsg) {
+          return;
+        }
+        companionCarrySecRef.current = 0;
+        const hydratedHistory = hydrateLegacyMessagesSentAt(activeConversation.messages, now);
+        const updatedHistory = [...hydratedHistory, userMsg];
+        setAiConversations((prev) =>
+          prev.map((conv) => (conv.id === convId ? { ...conv, messages: updatedHistory } : conv))
+        );
+        setInputValue('');
+        void runAiReplyTurn(convId, updatedHistory, rawText);
+        return;
+      }
+      if (mode !== 'studio') {
+        return;
+      }
+      recordAction(`Send message (${effectiveActiveCharacter.name})`);
+      if (pushMessage(inputValue)) {
+        setInputValue('');
+      }
+    },
+    [
+      activeConversation.id,
+      activeConversation.messages,
+      buildAiConfigErrorReport,
+      effectiveActiveCharacter.name,
+      effectiveAiGlobalConfig.userAvatar,
+      effectiveAiGlobalConfig.userAvatarMediaId,
+      effectiveAiGlobalConfig.userDisplayName,
+      formatActive,
+      inputValue,
+      isAiMode,
+      lang,
+      mode,
+      pushMessage,
+      recordAction,
+      runAiReplyTurn,
+      showErrorToast,
+      t.aiToastBusy,
+    ]
+  );
 
-  const handleSaveCharacter = (draft: {
-    id?: string;
-    name: string;
-    avatarType: AvatarType;
-    customAvatarMediaId?: string;
-  }) => {
-    const res = upsertCharacter(characters, draft);
-    if (!res.saved) {
-      return;
-    }
-    const savedChar = res.saved;
-    setCharacters(res.characters);
-    setMembers((prev) => syncUpsertMemberFromCharacter(prev, savedChar));
-    setActiveCharacterId(savedChar.id);
-    invokeAction(actionsRef.current, 'onCharacterSave', savedChar);
-    showToast(t.toastCharSaved(savedChar.name));
-  };
+  const handleSelectCharacter = useCallback(
+    (character: CharacterProfile) => {
+      const setter = isAiMode ? setAiConversations : setConversations;
+      setter((prev) =>
+        updateConversationRoster(
+          prev,
+          activeConversation.id,
+          characters,
+          members,
+          activeCharacterId,
+          (base) => ({
+            ...base,
+            activeCharacterId: character.id,
+          })
+        )
+      );
+      invokeAction(actionsRef.current, 'onCharacterSelect', character);
+    },
+    [activeCharacterId, activeConversation.id, characters, isAiMode, members]
+  );
+
+  const handleSaveCharacter = useCallback(
+    (draft: {
+      id?: string;
+      name: string;
+      avatarType: AvatarType;
+      customAvatarMediaId?: string;
+      applyGlobally?: boolean;
+    }) => {
+      const now = new Date();
+      if (draft.applyGlobally) {
+        const mainRes = applyCharacterGlobally(
+          conversations,
+          draft,
+          characters,
+          members,
+          activeCharacterId,
+          now
+        );
+        if (!mainRes.saved) {
+          return;
+        }
+        const sharedSaved = mainRes.saved;
+        const syncedDraft = { ...draft, id: sharedSaved.id };
+        const aiRes = applyCharacterGlobally(
+          aiConversations,
+          syncedDraft,
+          characters,
+          members,
+          activeCharacterId,
+          now
+        );
+        const updateActiveId = (list: Conversation[]) =>
+          list.map((conv) =>
+            conv.id === activeConversation.id
+              ? { ...conv, activeCharacterId: sharedSaved.id }
+              : conv
+          );
+        setConversations(isAiMode ? mainRes.conversations : updateActiveId(mainRes.conversations));
+        setAiConversations(isAiMode ? updateActiveId(aiRes.conversations) : aiRes.conversations);
+        const topUpsert = upsertCharacter(characters, syncedDraft, now);
+        if (topUpsert.saved) {
+          setCharacters(topUpsert.characters);
+          setMembers((prev) => syncUpsertMemberFromCharacter(prev, topUpsert.saved!));
+        }
+        invokeAction(actionsRef.current, 'onCharacterSave', sharedSaved);
+        showToast(t.toastCharSavedGlobal(sharedSaved.name));
+        return;
+      }
+
+      let savedChar: CharacterProfile | null = null;
+      const setter = isAiMode ? setAiConversations : setConversations;
+      setter((prev) =>
+        updateConversationRoster(
+          prev,
+          activeConversation.id,
+          characters,
+          members,
+          activeCharacterId,
+          (base) => {
+            const res = upsertCharacter(base.characters, draft, now);
+            if (!res.saved) {
+              return base;
+            }
+            savedChar = res.saved;
+            return {
+              characters: res.characters,
+              members: syncUpsertMemberFromCharacter(base.members, res.saved),
+              activeCharacterId: res.saved.id,
+            };
+          }
+        )
+      );
+      if (savedChar) {
+        invokeAction(actionsRef.current, 'onCharacterSave', savedChar);
+        showToast(t.toastCharSaved((savedChar as CharacterProfile).name));
+      }
+    },
+    [
+      activeCharacterId,
+      activeConversation.id,
+      aiConversations,
+      characters,
+      conversations,
+      isAiMode,
+      members,
+      showToast,
+      t,
+    ]
+  );
 
   const openPendingUpload = (file: File | undefined, forcedKind?: FileMediaKind) => {
     if (!file || (mode !== 'studio' && !isAiMode)) {
@@ -3341,11 +3990,11 @@ export default function App({ actions }: AppProps) {
     const sender: CharacterProfile = isAiMode
       ? {
           id: '__user__',
-          name: aiGlobalConfig.userDisplayName.trim() || 'あなた',
-          avatarType: aiGlobalConfig.userAvatar || 'k',
-          customAvatarMediaId: aiGlobalConfig.userAvatarMediaId,
+          name: effectiveAiGlobalConfig.userDisplayName.trim() || 'あなた',
+          avatarType: effectiveAiGlobalConfig.userAvatar || 'k',
+          customAvatarMediaId: effectiveAiGlobalConfig.userAvatarMediaId,
         }
-      : activeCharacter;
+      : effectiveActiveCharacter;
     const caption = inputValue;
     const msg = createFileMessage(
       {
@@ -3386,15 +4035,18 @@ export default function App({ actions }: AppProps) {
     }
   };
 
-  const handleMentionCharacter = (name: string) => {
-    if (mode !== 'studio' && !isAiMode) {
-      return;
-    }
-    setInputValue((prev) => appendInputToken(prev, `@${name} `));
-    invokeAction(actionsRef.current, 'onMentionClick');
-  };
+  const handleMentionCharacter = useCallback(
+    (name: string) => {
+      if (mode !== 'studio' && !isAiMode) {
+        return;
+      }
+      setInputValue((prev) => appendInputToken(prev, `@${name} `));
+      invokeAction(actionsRef.current, 'onMentionClick');
+    },
+    [isAiMode, mode]
+  );
 
-  const handleFormatClick = () => {
+  const handleFormatClick = useCallback(() => {
     if (mode !== 'studio' && !isAiMode) {
       return;
     }
@@ -3404,26 +4056,30 @@ export default function App({ actions }: AppProps) {
       showToast(next ? t.toastBoldOn : t.toastBoldOff);
       return next;
     });
-  };
+  }, [isAiMode, mode, showToast, t.toastBoldOff, t.toastBoldOn]);
 
-  const handleEmojiClick = () => {
+  const handleEmojiClick = useCallback(() => {
     if (mode !== 'studio' && !isAiMode) {
       return;
     }
     setInputValue((prev) => appendInputToken(prev, '♪'));
     invokeAction(actionsRef.current, 'onEmojiClick');
-  };
+  }, [isAiMode, mode]);
 
-  const handleAttachClick = () => {
+  const handleAttachClick = useCallback(() => {
     if (mode !== 'studio' && !isAiMode) {
       return;
     }
     invokeAction(actionsRef.current, 'onAttachClick');
     anyFileInputRef.current?.click();
-  };
+  }, [isAiMode, mode]);
 
   if (activeView === 'admin') {
     return <AdminSubpage lang={lang} onSelectLanguage={setLang} />;
+  }
+
+  if (activeView === 'stage') {
+    return <NightcordStageSubpage lang={lang} onBack={handleCloseStagePage} />;
   }
 
   return (
@@ -3527,6 +4183,16 @@ export default function App({ actions }: AppProps) {
           onNotify={showToast}
           onError={showErrorToast}
         />
+      ) : activeView === 'downloads' ? (
+        <SoftwareDownloadPage
+          lang={lang}
+          recentActions={recentActions}
+          onSelectLanguage={setLang}
+          onBack={handleCloseDownloadsPage}
+          onNotify={showToast}
+          onError={showErrorToast}
+          onInspectErrorReport={setActiveErrorReport}
+        />
       ) : (
         <div className="relative flex min-h-0 flex-1">
         <Sidebar
@@ -3546,9 +4212,9 @@ export default function App({ actions }: AppProps) {
           activeStatusEvents={activeConversation.statusEvents ?? []}
           recentActions={recentActions}
           onSelectLanguage={setLang}
-          onCloseMobile={() => handleSetMobileSidebar(false)}
+          onCloseMobile={handleCloseMobileSidebar}
           onToggleServerMenu={handleToggleServerMenu}
-          onCloseServerMenu={() => setServerMenuOpen(false)}
+          onCloseServerMenu={handleCloseServerMenu}
           onSelectConversation={handleSelectConversation}
           onCreateConversation={handleCreateConversation}
           onDeleteConversation={handleDeleteConversation}
@@ -3559,35 +4225,22 @@ export default function App({ actions }: AppProps) {
           onSetMemberStatus={handleSetMemberStatus}
           onScheduleMemberStatus={handleScheduleMemberStatus}
           onDeleteStatusEvent={handleDeleteStatusEvent}
-          canRemoveCharacter={characters.length > 1 && members.length > 1}
+          canRemoveCharacter={effectiveCharacters.length > 1 && effectiveMembers.length > 1}
           onRemoveCharacter={handleRemoveCharacter}
+          onRemoveCharacterGlobally={handleRemoveCharacterGlobally}
           onExportData={handleExportData}
-          onTriggerImportData={() => importInputRef.current?.click()}
-          onRequestClearCache={() => {
-            setServerMenuOpen(false);
-            setClearCacheOpen(true);
-          }}
+          onTriggerImportData={handleTriggerImportData}
+          onRequestClearCache={handleRequestClearCache}
           onOpenTutorial={handleOpenTutorial}
           onOpenTemplatePage={handleOpenTemplatePage}
+          onOpenDownloadsPage={handleOpenDownloadsPage}
+          onOpenStageMode={handleOpenStageMode}
           onOpenAiMode={handleOpenAiMode}
           onExitAiMode={handleExitAiMode}
           onCopyAiToMain={handleCopyAiToMain}
-          onOpenMemberAiSettings={(member) => {
-            recordAction(`Open AI settings (${member.name})`);
-            setAiCharModalTargetId(member.id);
-          }}
-          onOpenAiGlobalSettings={() => {
-            recordAction('Open AI global settings');
-            setServerMenuOpen(false);
-            setMobileSidebarOpen(false);
-            setAiGlobalModalOpen(true);
-          }}
-          onOpenAiUsage={() => {
-            recordAction('Open API usage monitor');
-            setServerMenuOpen(false);
-            setMobileSidebarOpen(false);
-            setAiUsageModalOpen(true);
-          }}
+          onOpenMemberAiSettings={handleOpenMemberAiSettings}
+          onOpenAiGlobalSettings={handleOpenAiGlobalSettings}
+          onOpenAiUsage={handleOpenAiUsage}
           aiSessionRequestCount={aiUsageState.session.requestCount}
           onInspectErrorReport={setActiveErrorReport}
         />
@@ -3600,12 +4253,12 @@ export default function App({ actions }: AppProps) {
           messages={displayedMessages}
           isPlaying={playbackConfig !== null}
           animatedFromIndex={playbackConfig ? playbackConfig.startIndex : null}
-          characters={characters}
-          activeCharacter={activeCharacter}
+          characters={effectiveCharacters}
+          activeCharacter={effectiveActiveCharacter}
           inputValue={inputValue}
           formatActive={formatActive}
           recentActions={recentActions}
-          onOpenSidebar={() => handleSetMobileSidebar(true)}
+          onOpenSidebar={handleOpenMobileSidebar}
           onInputChange={setInputValue}
           onSubmitMessage={handleSubmitMessage}
           onChatHeaderClick={handleChatHeaderClick}
@@ -3622,9 +4275,9 @@ export default function App({ actions }: AppProps) {
           onAttachClick={handleAttachClick}
           onSelectCharacter={handleSelectCharacter}
           onSaveCharacter={handleSaveCharacter}
-          onTriggerImageUpload={() => imageInputRef.current?.click()}
-          onTriggerVideoUpload={() => videoInputRef.current?.click()}
-          onTriggerAudioUpload={() => audioInputRef.current?.click()}
+          onTriggerImageUpload={handleTriggerImageUpload}
+          onTriggerVideoUpload={handleTriggerVideoUpload}
+          onTriggerAudioUpload={handleTriggerAudioUpload}
           customTime={customTime}
           lastMessageDateTime={lastMessageDateTime}
           onChangeCustomTime={setCustomTime}
@@ -3640,7 +4293,7 @@ export default function App({ actions }: AppProps) {
         lang={lang}
         messages={activeConversation.messages}
         statusEvents={activeConversation.statusEvents ?? []}
-        members={members}
+        members={effectiveMembers}
         onDeleteStatusEvent={handleDeleteStatusEvent}
         onClearStatusEvents={handleClearStatusEvents}
         onCancel={() => setPlaybackModalOpen(false)}
@@ -3679,26 +4332,38 @@ export default function App({ actions }: AppProps) {
       <CharacterAiModal
         lang={lang}
         open={aiCharModalTarget !== null}
+        conversationTitle={aiActiveConversation.title}
         character={aiCharModalTarget}
         isOnline={
-          aiCharModalTarget ? isMemberOnlineForAi(aiCharModalTarget.id, members) : true
+          aiCharModalTarget ? isMemberOnlineForAi(aiCharModalTarget.id, effectiveMembers) : true
         }
         initialConfig={
           aiCharModalTarget
-            ? getAiCharacterConfig(aiCharacterConfigs, aiCharModalTarget.id)
-            : getAiCharacterConfig(aiCharacterConfigs, '')
+            ? getAiCharacterConfig(effectiveAiCharacterConfigs, aiCharModalTarget.id)
+            : getAiCharacterConfig(effectiveAiCharacterConfigs, '')
         }
-        globalConfig={aiGlobalConfig}
+        globalConfig={effectiveAiGlobalConfig}
         recentActions={recentActions}
         onClose={() => setAiCharModalTargetId(null)}
         onUsageRecord={handleRecordAiUsage}
         onInspectErrorReport={setActiveErrorReport}
         onSave={(charId, nextCfg) => {
-          setAiCharacterConfigs((prev) => ({
-            ...prev,
-            [charId]: nextCfg,
-          }));
-          const charName = characters.find((c) => c.id === charId)?.name ?? charId;
+          const targetConvId = aiActiveConversation.id;
+          setAiConversations((prev) =>
+            prev.map((conv) =>
+              conv.id === targetConvId
+                ? {
+                    ...conv,
+                    aiCharacterConfigs: {
+                      ...resolveConversationAiConfigs(conv, aiCharacterConfigs, aiGlobalConfig)
+                        .aiCharacterConfigs,
+                      [charId]: { ...nextCfg },
+                    },
+                  }
+                : conv
+            )
+          );
+          const charName = effectiveCharacters.find((c) => c.id === charId)?.name ?? charId;
           showToast(t.toastAiCharSaved(charName));
         }}
       />
@@ -3706,10 +4371,12 @@ export default function App({ actions }: AppProps) {
       <AiGlobalSettingsModal
         lang={lang}
         open={aiGlobalModalOpen}
-        globalConfig={aiGlobalConfig}
-        characters={characters}
-        members={members}
-        characterConfigs={aiCharacterConfigs}
+        conversationTitle={aiActiveConversation.title}
+        aiConversationsCount={aiConversations.length}
+        globalConfig={effectiveAiGlobalConfig}
+        characters={effectiveCharacters}
+        members={effectiveMembers}
+        characterConfigs={effectiveAiCharacterConfigs}
         recentActions={recentActions}
         onClose={() => setAiGlobalModalOpen(false)}
         onExportAiTranscript={handleExportAiTranscript}
@@ -3717,11 +4384,38 @@ export default function App({ actions }: AppProps) {
         onOpenUsageModal={() => setAiUsageModalOpen(true)}
         onInspectErrorReport={setActiveErrorReport}
         onSave={(nextGlobal, nextCharConfigs) => {
-          setAiGlobalConfig(nextGlobal);
-          setAiCharacterConfigs(nextCharConfigs);
+          const targetConvId = aiActiveConversation.id;
+          setAiConversations((prev) =>
+            prev.map((conv) =>
+              conv.id === targetConvId
+                ? {
+                    ...conv,
+                    aiGlobalConfig: { ...nextGlobal },
+                    aiCharacterConfigs: cloneAiCharacterConfigsMap(nextCharConfigs),
+                    messages: conv.messages.map((m) =>
+                      m.memberId === '__user__'
+                        ? {
+                            ...m,
+                            username: nextGlobal.userDisplayName || 'あなた',
+                            avatar: nextGlobal.userAvatar || 'k',
+                            customAvatarMediaId: nextGlobal.userAvatarMediaId,
+                          }
+                        : m
+                    ),
+                  }
+                : conv
+            )
+          );
+          showToast(t.toastAiGlobalSaved);
+        }}
+        onApplyConfigToAllAiChats={(nextGlobal, nextCharConfigs) => {
+          setAiGlobalConfig({ ...nextGlobal });
+          setAiCharacterConfigs(cloneAiCharacterConfigsMap(nextCharConfigs));
           setAiConversations((prev) =>
             prev.map((conv) => ({
               ...conv,
+              aiGlobalConfig: { ...nextGlobal },
+              aiCharacterConfigs: cloneAiCharacterConfigsMap(nextCharConfigs),
               messages: conv.messages.map((m) =>
                 m.memberId === '__user__'
                   ? {
@@ -3734,7 +4428,7 @@ export default function App({ actions }: AppProps) {
               ),
             }))
           );
-          showToast(t.toastAiGlobalSaved);
+          showToast(t.toastAiGlobalCopiedAll(aiConversations.length));
         }}
       />
 
@@ -3751,7 +4445,7 @@ export default function App({ actions }: AppProps) {
         lang={lang}
         initialConfig={aiAutoChatConfig}
         readyCount={aiReadyMemberIds.size}
-        totalCount={characters.length}
+        totalCount={effectiveCharacters.length}
         onClose={() => setAiAutoChatOpen(false)}
         onStart={handleStartAiAutoChat}
       />

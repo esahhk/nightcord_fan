@@ -1,0 +1,81 @@
+name: Sync Nightcord Software Releases
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+    inputs:
+      version_tag:
+        description: '可选：仅同步指定 Release Tag（例如 v2.7.6，留空则检查全部发布）'
+        required: false
+        default: ''
+        type: string
+      force_reverify:
+        description: '强制重新下载并校验安装包'
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: sync-nightcord-software-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  sync-releases:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout nightcord_fan repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Sync Release assets and manifest from esahhk/nightcord-software
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NIGHTCORD_SYNC_VERSION: ${{ inputs.version_tag || '' }}
+          NIGHTCORD_SYNC_FORCE: ${{ inputs.force_reverify || false }}
+        run: |
+          node scripts/sync-software-release.mjs
+
+      - name: Verify no update.json was added
+        run: |
+          FORBIDDEN=$(find . -name 'update.json' -not -path './node_modules/*' -not -path './.git/*')
+          if [ -n "$FORBIDDEN" ]; then
+            echo "Forbidden update.json file(s) found:"
+            echo "$FORBIDDEN"
+            exit 1
+          fi
+
+      - name: Check for synced changes and commit
+        id: git_check
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if [ -z "$(git status --porcelain -- public/app)" ]; then
+            echo "No new software release changes to commit."
+            exit 0
+          fi
+
+          git add public/app
+          LATEST_VER=$(node -e "const c=require('./public/app/releases/catalog.json'); console.log(c.latestVersion || 'unknown')")
+          git commit -m "chore(release): sync nightcord-software v${LATEST_VER}"
+
+          for attempt in 1 2 3; do
+            if git push origin HEAD:${{ github.ref_name }}; then
+              echo "Pushed synced release files cleanly."
+              exit 0
+            fi
+            echo "Push conflict on attempt ${attempt}, rebasing..."
+            git pull --rebase origin ${{ github.ref_name }}
+          done
+          echo "Failed to push after 3 attempts."
+          exit 1

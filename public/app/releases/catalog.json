@@ -1,0 +1,247 @@
+{
+  "schemaVersion": 1,
+  "sourceRepo": "esahhk/nightcord-software",
+  "syncedAt": "2026-12-11T20:08:51.476Z",
+  "latestVersion": "2.7.6",
+  "releases": [
+    {
+      "version": "2.7.6",
+      "tagName": "v2.7.6",
+      "name": "Nightcord v2.7.6",
+      "prerelease": false,
+      "publishedAt": "2026-12-11T00:07:53Z",
+      "releaseUrl": "https://github.com/esahhk/nightcord-software/releases/tag/v2.7.6",
+      "changelog": "**Full Changelog**: https://github.com/esahhk/nightcord-software/compare/2.7.2...v2.7.6",
+      "manifest": {
+        "schemaVersion": 1,
+        "updatedAt": "2026-12-11T00:07:45.348Z",
+        "platforms": {
+          "android": {
+            "latestVersion": "2.7.6",
+            "minimumVersion": "2.7.0",
+            "forceUpdate": true,
+            "changelog": "debug，封装",
+            "releaseUrl": "https://github.com/esahhk/nightcord-software/releases/tag/v2.7.6",
+            "downloadUrl": "https://github.com/esahhk/nightcord-software/releases/download/v2.7.6/Nightcord-v2.7.6-android-release.apk",
+            "sha256": "b29e161537ad3fdb8d9b8328579579926268c302251e567ae232e2709ff759f8",
+            "size": 8857092,
+            "fileName": "Nightcord-v2.7.6-android-release.apk",
+            "aabFileName": "Nightcord-v2.7.6-android-release.aab",
+            "aabSha256": "9d707b817f6e3b48383a390e9708524347348047d89fc0dedc475c30a87866bc",
+            "publishedAt": "2026-12-11T00:07:45.348Z"
+          },
+          "windows": {
+            "latestVersion": "2.7.6",
+            "minimumVersion": "2.7.0",
+            "forceUpdate": true,
+            "changelog": "debug，封装",
+            "releaseUrl": "https://github.com/esahhk/nightcord-software/releases/tag/v2.7.6",
+            "downloadUrl": "https://github.com/esahhk/nightcord-software/releases/download/v2.7.6/Nightcord-v2.7.6-windows-x64-setup.exe",
+            "sha256": "16cb6269334523a4cdca08e13164d58d165243b08511cd362eff2d091f18d949",
+            "size": 1736740,
+            "fileName": "Nightcord-v2.7.6-windows-x64-setup.exe",
+            "msiUrl": "https://github.com/esahhk/nightcord-software/releases/download/v2.7.6/Nightcord-v2.7.6-windows-x64.msi",
+            "msiSha256": "911eb9d8d7b9931a3594d9b91207b9da75bc579bf245839f7393ee095686ad23",
+            "msiSize": 2449408,
+            "publishedAt": "2026-12-11T00:07:45.348Z"
+          },
+          "ios": {
+            "latestVersion": "2.7.6",
+            "minimumVersion": "2.7.0",
+            "forceUpdate": true,
+            "changelog": "debug，封装",
+            "releaseUrl": "https://github.com/esahhk/nightcord-software/releases/tag/v2.7.6",
+            "downloadUrl": "https://github.com/esahhk/nightcord-software/releases/download/v2.7.6/Nightcord-v2.7.6-ios.ipa",
+            "appStoreUrl": "",
+            "sha256": "04b378a9a06fd988458351180aabe7574feea2f20b87776f5e7e82a5a1e9de8a",
+            "size": 651294,
+            "fileName": "Nightcord-v2.7.6-ios.ipa",
+            "publishedAt": "2026-12-11T00:07:45.348Z"
+          },
+          "linux": {
+            "latestVersion": "2.7.6",
+            "minimumVersion": "2.7.0",
+            "forceUpdate": true,
+            "changelog": "debug，封装",
+            "releaseUrl": "https://github.com/esahhk/nightcord-software/releases/tag/v2.7.6",
+            "downloadUrl": "https://github.com/esahhk/nightcord-software/releases/download/v2.7.6/Nightcord-v2.7.6-linux-x64.tar.gz",
+            "sha256": "6967f77be330ca0a4660079013b6792e6545aec49b1a8740f3f94189970a9736",
+            "size": 2251282,
+            "fileName": "Nightcord-v2.7.6-linux-x64.tar.gz",
+            "publishedAt": "2026-12-11T00:07:45.348Z"
+          }
+        }
+      },
+      "assets": [
+        {
+          "name": "Nightcord-v2.7.6-android-release.aab",
+          "path": "/app/releases/2.7.6/Nightcord-v2.7.6-android-release.aab",
+          "size": 7615207,
+          "sha256": "9d707b817f6e3b48383a390e9708524347348047d89fc0dedc475c30a87866bc",
+          "platform": "android",
+          "format": "AAB",
+          "isPrimary": false
+        },
+        {
+          "name": "Nightcord-v2.7.6-android-release.apk",
+          "path": "/app/releases/2.7.6/Nightcord-v2.7.6-android-release.apk",
+          "size": 8857092,
+          "sha256": "b29e161537ad3fdb8d9b8328579579926268c302251e567ae232e2709ff759f8",
+          "platform": "android",
+          "format": "APK",
+          "isPrimary": true
+        },
+        {
+          "name": "Nightcord-v2.7.6-ios.ipa",
+          "path": "/app/releases/2.7.6/Nightcord-v2.7.6-ios.ipa",
+          "size": 651294,
+          "sha256": "04b378a9a06fd988458351180aabe7574feea2f20b87776f5e7e82a5a1e9de8a",
+          "platform": "ios",
+          "format": "IPA",
+          "isPrimary": true
+        },
+        {
+          "name": "Nightcord-v2.7.6-linux-x64.tar.gz",
+          "path": "/app/releases/2.7.6/Nightcord-v2.7.6-linux-x64.tar.gz",
+          "size": 2251282,
+          "sha256": "6967f77be330ca0a4660079013b6792e6545aec49b1a8740f3f94189970a9736",
+          "platform": "linux",
+          "format": "TAR.GZ",
+          "isPrimary": true
+        },
+        {
+          "name": "Nightcord-v2.7.6-windows-x64-setup.exe",
+          "path": "/app/releases/2.7.6/Nightcord-v2.7.6-windows-x64-setup.exe",
+          "size": 1736740,
+          "sha256": "16cb6269334523a4cdca08e13164d58d165243b08511cd362eff2d091f18d949",
+          "platform": "windows",
+          "format": "EXE",
+          "isPrimary": true
+        },
+        {
+          "name": "Nightcord-v2.7.6-windows-x64.msi",
+          "path": "/app/releases/2.7.6/Nightcord-v2.7.6-windows-x64.msi",
+          "size": 2449408,
+          "sha256": "911eb9d8d7b9931a3594d9b91207b9da75bc579bf245839f7393ee095686ad23",
+          "platform": "windows",
+          "format": "MSI",
+          "isPrimary": false
+        }
+      ]
+    },
+    {
+      "version": "2.7.2",
+      "tagName": "v2.7.2",
+      "name": "Nightcord v2.7.2",
+      "prerelease": false,
+      "publishedAt": "2026-12-09T18:29:30Z",
+      "releaseUrl": "https://github.com/esahhk/nightcord-software/releases/tag/v2.7.2",
+      "changelog": "安卓手机下载.apk哦\r\n苹果因为我电脑坏了暂时没法测试哦qwq\r\n如果发现问题可以发给我哦\r\n没有看到的话esahhk@outlook.com也可以发",
+      "manifest": null,
+      "assets": [
+        {
+          "name": "Nightcord-v2.7.2-android-release.aab",
+          "path": "/app/releases/2.7.2/Nightcord-v2.7.2-android-release.aab",
+          "size": 3255587,
+          "sha256": "3e07c1ef54928a0299da96a494799ec5a40e3727f68583ef96f17b715117531b",
+          "platform": "android",
+          "format": "AAB",
+          "isPrimary": false
+        },
+        {
+          "name": "Nightcord-v2.7.2-android-release.apk",
+          "path": "/app/releases/2.7.2/Nightcord-v2.7.2-android-release.apk",
+          "size": 3505629,
+          "sha256": "353569d337d90115f1281c0788a12a3170b3b73aa018e5ac8c51287442fd65a6",
+          "platform": "android",
+          "format": "APK",
+          "isPrimary": true
+        },
+        {
+          "name": "Nightcord-v2.7.2-ios.ipa",
+          "path": "/app/releases/2.7.2/Nightcord-v2.7.2-ios.ipa",
+          "size": 634718,
+          "sha256": "110dde1f99689abe73f12510dfaf17f293189e4597b3e19984e2848ef965cff6",
+          "platform": "ios",
+          "format": "IPA",
+          "isPrimary": true
+        },
+        {
+          "name": "Nightcord-v2.7.2-linux-x64.tar.gz",
+          "path": "/app/releases/2.7.2/Nightcord-v2.7.2-linux-x64.tar.gz",
+          "size": 2229537,
+          "sha256": "c4721dcd93ee8bee8bce6687c785d9de2a796360fb9fe7717b5c3e862397b9c9",
+          "platform": "linux",
+          "format": "TAR.GZ",
+          "isPrimary": true
+        },
+        {
+          "name": "Nightcord-v2.7.2-windows-x64-setup.exe",
+          "path": "/app/releases/2.7.2/Nightcord-v2.7.2-windows-x64-setup.exe",
+          "size": 1717198,
+          "sha256": "5185f86357fe1fe5a1ff85ec3ba476126dde7c3ddf1b864cfc892c9c56091226",
+          "platform": "windows",
+          "format": "EXE",
+          "isPrimary": true
+        },
+        {
+          "name": "Nightcord-v2.7.2-windows-x64.msi",
+          "path": "/app/releases/2.7.2/Nightcord-v2.7.2-windows-x64.msi",
+          "size": 2428928,
+          "sha256": "f597ca7bf0f2be72bb647bc47d87a069a4c35242831b489d72825430a8a41aaf",
+          "platform": "windows",
+          "format": "MSI",
+          "isPrimary": false
+        }
+      ]
+    },
+    {
+      "version": "2.7.1",
+      "tagName": "v2.7.1",
+      "name": "Nightcord v2.7.1",
+      "prerelease": false,
+      "publishedAt": "2026-12-08T15:03:36Z",
+      "releaseUrl": "https://github.com/esahhk/nightcord-software/releases/tag/v2.7.1",
+      "changelog": "只有windows的，移动端有一些适配问题正在修复\n\n**Full Changelog**: https://github.com/esahhk/nightcord-software/commits/v2.7.1",
+      "manifest": null,
+      "assets": [
+        {
+          "name": "Nightcord-v2.7.1-android-release.aab",
+          "path": "/app/releases/2.7.1/Nightcord-v2.7.1-android-release.aab",
+          "size": 3249144,
+          "sha256": "0c4a0cdf4154873042cc3b72d9307423868ed9b9d4b5c8a80f5ea9b10fbf30bd",
+          "platform": "android",
+          "format": "AAB",
+          "isPrimary": false
+        },
+        {
+          "name": "Nightcord-v2.7.1-android-release.apk",
+          "path": "/app/releases/2.7.1/Nightcord-v2.7.1-android-release.apk",
+          "size": 3498984,
+          "sha256": "e6a7334c890db07cddb10afdcdce269aa8ee1963782e059b7bfa2225fd2a29ae",
+          "platform": "android",
+          "format": "APK",
+          "isPrimary": true
+        },
+        {
+          "name": "Nightcord-v2.7.1-windows-x64-setup.exe",
+          "path": "/app/releases/2.7.1/Nightcord-v2.7.1-windows-x64-setup.exe",
+          "size": 1710932,
+          "sha256": "7eaaa886ae9a7d6fc95f03d89ce8080d6de545a261e4631dd7408dfe8b20ac9c",
+          "platform": "windows",
+          "format": "EXE",
+          "isPrimary": true
+        },
+        {
+          "name": "Nightcord-v2.7.1-windows-x64.msi",
+          "path": "/app/releases/2.7.1/Nightcord-v2.7.1-windows-x64.msi",
+          "size": 2416640,
+          "sha256": "fd59fafd9c3c9ebce34603daf912a3634f08dbf722a6dd9782ad59e6cea4b997",
+          "platform": "windows",
+          "format": "MSI",
+          "isPrimary": false
+        }
+      ]
+    }
+  ]
+}

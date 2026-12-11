@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, memo, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type {
   AppMode,
@@ -48,6 +48,7 @@ interface ChatAreaProps {
     name: string;
     avatarType: AvatarType;
     customAvatarMediaId?: string;
+    applyGlobally?: boolean;
   }) => void;
   onTriggerImageUpload: () => void;
   onTriggerVideoUpload: () => void;
@@ -68,7 +69,7 @@ interface ChatAreaProps {
   onInspectErrorReport?: (report: ErrorDiagnosticReport) => void;
 }
 
-export function ChatArea({
+export const ChatArea = memo(function ChatArea({
   lang,
   channelTitle,
   mode,
@@ -1004,4 +1005,4 @@ export function ChatArea({
       )}
     </main>
   );
-}
+});

@@ -128,20 +128,82 @@ export function createInitialAiConversations(): Conversation[] {
   ];
 }
 
+export interface ConversationRosterSeed {
+  characters?: CharacterProfile[];
+  members?: VoiceMember[];
+  activeCharacterId?: string;
+  aiCharacterConfigs?: Record<string, AiCharacterConfig>;
+  aiGlobalConfig?: AiGlobalConfig;
+}
+
+export function cloneCharacterProfiles(list: CharacterProfile[]): CharacterProfile[] {
+  return list.map((c) => ({ ...c }));
+}
+
+export function cloneVoiceMembers(list: VoiceMember[]): VoiceMember[] {
+  return list.map((m) => ({ ...m }));
+}
+
+export function cloneAiCharacterConfigsMap(
+  configs: Record<string, AiCharacterConfig>
+): Record<string, AiCharacterConfig> {
+  const out: Record<string, AiCharacterConfig> = {};
+  for (const [k, v] of Object.entries(configs)) {
+    out[k] = { ...v };
+  }
+  return out;
+}
+
+export function cloneDefaultRoster(): {
+  characters: CharacterProfile[];
+  members: VoiceMember[];
+  activeCharacterId: string;
+} {
+  return {
+    characters: cloneCharacterProfiles(INITIAL_CHARACTERS),
+    members: cloneVoiceMembers(INITIAL_VOICE_MEMBERS),
+    activeCharacterId: INITIAL_CHARACTERS[0].id,
+  };
+}
+
 export function createNewConversation(
   rawTitle: string,
   fromTemplate: boolean = false,
-  now: Date = new Date()
+  now: Date = new Date(),
+  seed?: ConversationRosterSeed
 ): Conversation | null {
   const title = rawTitle.trim();
   if (!title) {
     return null;
   }
+  const baseRoster = cloneDefaultRoster();
+  const characters =
+    seed?.characters && seed.characters.length > 0
+      ? cloneCharacterProfiles(seed.characters)
+      : baseRoster.characters;
+  const members = syncMembersWithCharacters(
+    seed?.members && seed.members.length > 0
+      ? cloneVoiceMembers(seed.members)
+      : baseRoster.members,
+    characters
+  );
+  const activeCharacterId =
+    seed?.activeCharacterId && characters.some((c) => c.id === seed.activeCharacterId)
+      ? seed.activeCharacterId
+      : characters[0].id;
+
   return {
     id: `conv-${now.getTime()}-${Math.random().toString(36).slice(2, 6)}`,
     title,
     isTemplate: false,
     messages: fromTemplate ? INITIAL_MESSAGES.map((m) => ({ ...m })) : [],
+    characters,
+    members,
+    activeCharacterId,
+    ...(seed?.aiCharacterConfigs
+      ? { aiCharacterConfigs: cloneAiCharacterConfigsMap(seed.aiCharacterConfigs) }
+      : {}),
+    ...(seed?.aiGlobalConfig ? { aiGlobalConfig: { ...seed.aiGlobalConfig } } : {}),
   };
 }
 
@@ -875,6 +937,23 @@ export function collectReferencedMediaIds(
     }
   }
   for (const conv of conversations) {
+    if (conv.characters) {
+      for (const char of conv.characters) {
+        if (char.customAvatarMediaId) {
+          ids.add(char.customAvatarMediaId);
+        }
+      }
+    }
+    if (conv.members) {
+      for (const member of conv.members) {
+        if (member.customAvatarMediaId) {
+          ids.add(member.customAvatarMediaId);
+        }
+      }
+    }
+    if (conv.aiGlobalConfig?.userAvatarMediaId) {
+      ids.add(conv.aiGlobalConfig.userAvatarMediaId);
+    }
     for (const msg of conv.messages) {
       if (msg.customAvatarMediaId) {
         ids.add(msg.customAvatarMediaId);
@@ -932,6 +1011,130 @@ function parseStatusEventsList(rawEvents: unknown): MemberStatusEvent[] {
   return parsedEvents;
 }
 
+function parseCharactersListRaw(raw: unknown): CharacterProfile[] | undefined {
+  if (!Array.isArray(raw)) {
+    return undefined;
+  }
+  const out: CharacterProfile[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') {
+      continue;
+    }
+    const char = item as Record<string, unknown>;
+    if (
+      typeof char.id === 'string' &&
+      char.id.trim() &&
+      typeof char.name === 'string' &&
+      char.name.trim() &&
+      typeof char.avatarType === 'string'
+    ) {
+      out.push({
+        id: char.id,
+        name: char.name,
+        avatarType: char.avatarType as AvatarType,
+        customAvatarMediaId:
+          typeof char.customAvatarMediaId === 'string' ? char.customAvatarMediaId : undefined,
+      });
+    }
+  }
+  return out.length > 0 ? out : undefined;
+}
+
+function parseMembersListRaw(raw: unknown): VoiceMember[] | undefined {
+  if (!Array.isArray(raw)) {
+    return undefined;
+  }
+  const out: VoiceMember[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') {
+      continue;
+    }
+    const m = item as Record<string, unknown>;
+    if (typeof m.id === 'string' && m.id.trim() && typeof m.name === 'string' && m.name.trim()) {
+      const status: MemberPresenceStatus =
+        m.status === 'online' || m.status === 'voice' || m.status === 'offline'
+          ? m.status
+          : m.online === false
+            ? 'offline'
+            : 'voice';
+      out.push({
+        id: m.id,
+        name: m.name,
+        avatar: (typeof m.avatar === 'string' ? m.avatar : 'k') as AvatarType,
+        customAvatarMediaId:
+          typeof m.customAvatarMediaId === 'string' ? m.customAvatarMediaId : undefined,
+        muted: Boolean(m.muted),
+        online: status !== 'offline',
+        status,
+      });
+    }
+  }
+  return out.length > 0 ? out : undefined;
+}
+
+function parseConversationListRaw(rawList: unknown): Conversation[] {
+  const out: Conversation[] = [];
+  if (!Array.isArray(rawList)) {
+    return out;
+  }
+  for (const item of rawList) {
+    if (!item || typeof item !== 'object') {
+      continue;
+    }
+    const conv = item as Record<string, unknown>;
+    if (
+      typeof conv.id === 'string' &&
+      conv.id.trim() &&
+      typeof conv.title === 'string' &&
+      conv.title.trim() &&
+      Array.isArray(conv.messages)
+    ) {
+      const parsedEvents = parseStatusEventsList(conv.statusEvents);
+      const parsedChars = parseCharactersListRaw(conv.characters);
+      const parsedMembers = parseMembersListRaw(conv.members);
+      const syncedMembers =
+        parsedChars && parsedMembers
+          ? syncMembersWithCharacters(parsedMembers, parsedChars)
+          : parsedChars
+            ? syncMembersWithCharacters(INITIAL_VOICE_MEMBERS, parsedChars)
+            : parsedMembers;
+      const activeCharId =
+        typeof conv.activeCharacterId === 'string' &&
+        (!parsedChars || parsedChars.some((c) => c.id === conv.activeCharacterId))
+          ? conv.activeCharacterId
+          : parsedChars?.[0]?.id;
+      const aiCharConfigs =
+        conv.aiCharacterConfigs &&
+        typeof conv.aiCharacterConfigs === 'object' &&
+        !Array.isArray(conv.aiCharacterConfigs)
+          ? sanitizeAiCharacterConfigs(
+              conv.aiCharacterConfigs as Record<string, Partial<AiCharacterConfig>>
+            )
+          : undefined;
+      const aiGlobalCfg =
+        conv.aiGlobalConfig &&
+        typeof conv.aiGlobalConfig === 'object' &&
+        !Array.isArray(conv.aiGlobalConfig)
+          ? sanitizeAiGlobalConfig(conv.aiGlobalConfig as Partial<AiGlobalConfig>)
+          : undefined;
+
+      out.push({
+        id: conv.id,
+        title: conv.title,
+        isTemplate: Boolean(conv.isTemplate),
+        messages: conv.messages as ChatMessage[],
+        ...(parsedEvents.length > 0 ? { statusEvents: parsedEvents } : {}),
+        ...(parsedChars ? { characters: parsedChars } : {}),
+        ...(syncedMembers ? { members: syncedMembers } : {}),
+        ...(activeCharId ? { activeCharacterId: activeCharId } : {}),
+        ...(aiCharConfigs ? { aiCharacterConfigs: aiCharConfigs } : {}),
+        ...(aiGlobalCfg ? { aiGlobalConfig: aiGlobalCfg } : {}),
+      });
+    }
+  }
+  return out;
+}
+
 export function parseNightcordBackup(rawText: string): {
   conversations: Conversation[];
   aiConversations?: Conversation[];
@@ -954,30 +1157,7 @@ export function parseNightcordBackup(rawText: string): {
       return null;
     }
 
-    const validConversations: Conversation[] = [];
-    for (const item of parsed.conversations) {
-      if (!item || typeof item !== 'object') {
-        continue;
-      }
-      const conv = item as Record<string, unknown>;
-      if (
-        typeof conv.id === 'string' &&
-        conv.id.trim() &&
-        typeof conv.title === 'string' &&
-        conv.title.trim() &&
-        Array.isArray(conv.messages)
-      ) {
-        const parsedEvents = parseStatusEventsList(conv.statusEvents);
-        validConversations.push({
-          id: conv.id,
-          title: conv.title,
-          isTemplate: Boolean(conv.isTemplate),
-          messages: conv.messages as ChatMessage[],
-          statusEvents: parsedEvents.length > 0 ? parsedEvents : undefined,
-        });
-      }
-    }
-
+    const validConversations = parseConversationListRaw(parsed.conversations);
     if (validConversations.length === 0) {
       return null;
     }
@@ -987,31 +1167,8 @@ export function parseNightcordBackup(rawText: string): {
       ? validConversations
       : [...createInitialConversations(), ...validConversations];
 
-    const validCharacters: CharacterProfile[] = [];
-    if (Array.isArray(parsed.characters)) {
-      for (const item of parsed.characters) {
-        if (!item || typeof item !== 'object') {
-          continue;
-        }
-        const char = item as Record<string, unknown>;
-        if (
-          typeof char.id === 'string' &&
-          char.id.trim() &&
-          typeof char.name === 'string' &&
-          char.name.trim() &&
-          typeof char.avatarType === 'string'
-        ) {
-          validCharacters.push({
-            id: char.id,
-            name: char.name,
-            avatarType: char.avatarType as AvatarType,
-            customAvatarMediaId:
-              typeof char.customAvatarMediaId === 'string' ? char.customAvatarMediaId : undefined,
-          });
-        }
-      }
-    }
-    const characters = validCharacters.length > 0 ? validCharacters : INITIAL_CHARACTERS;
+    const parsedTopChars = parseCharactersListRaw(parsed.characters);
+    const characters = parsedTopChars ?? INITIAL_CHARACTERS;
 
     const requestedConvId =
       typeof parsed.activeConversationId === 'string' ? parsed.activeConversationId : '';
@@ -1025,35 +1182,9 @@ export function parseNightcordBackup(rawText: string): {
       ? requestedCharId
       : characters[0].id;
 
-    const validMembers: VoiceMember[] = [];
-    if (Array.isArray(parsed.members)) {
-      for (const item of parsed.members) {
-        if (!item || typeof item !== 'object') {
-          continue;
-        }
-        const m = item as Record<string, unknown>;
-        if (typeof m.id === 'string' && m.id.trim() && typeof m.name === 'string' && m.name.trim()) {
-          const status: MemberPresenceStatus =
-            m.status === 'online' || m.status === 'voice' || m.status === 'offline'
-              ? m.status
-              : m.online === false
-                ? 'offline'
-                : 'voice';
-          validMembers.push({
-            id: m.id,
-            name: m.name,
-            avatar: (typeof m.avatar === 'string' ? m.avatar : 'k') as AvatarType,
-            customAvatarMediaId:
-              typeof m.customAvatarMediaId === 'string' ? m.customAvatarMediaId : undefined,
-            muted: Boolean(m.muted),
-            online: status !== 'offline',
-            status,
-          });
-        }
-      }
-    }
+    const parsedTopMembers = parseMembersListRaw(parsed.members);
     const members = syncMembersWithCharacters(
-      validMembers.length > 0 ? validMembers : INITIAL_VOICE_MEMBERS,
+      parsedTopMembers ?? INITIAL_VOICE_MEMBERS,
       characters
     );
 
@@ -1073,35 +1204,8 @@ export function parseNightcordBackup(rawText: string): {
       }
     }
 
-    let aiConversations: Conversation[] | undefined;
-    if (Array.isArray(parsed.aiConversations) && parsed.aiConversations.length > 0) {
-      const validAi: Conversation[] = [];
-      for (const item of parsed.aiConversations) {
-        if (!item || typeof item !== 'object') {
-          continue;
-        }
-        const conv = item as Record<string, unknown>;
-        if (
-          typeof conv.id === 'string' &&
-          conv.id.trim() &&
-          typeof conv.title === 'string' &&
-          conv.title.trim() &&
-          Array.isArray(conv.messages)
-        ) {
-          const parsedEvents = parseStatusEventsList(conv.statusEvents);
-          validAi.push({
-            id: conv.id,
-            title: conv.title,
-            isTemplate: Boolean(conv.isTemplate),
-            messages: conv.messages as ChatMessage[],
-            statusEvents: parsedEvents.length > 0 ? parsedEvents : undefined,
-          });
-        }
-      }
-      if (validAi.length > 0) {
-        aiConversations = validAi;
-      }
-    }
+    const parsedAiConvs = parseConversationListRaw(parsed.aiConversations);
+    const aiConversations = parsedAiConvs.length > 0 ? parsedAiConvs : undefined;
 
     const activeAiConversationId =
       aiConversations && typeof parsed.activeAiConversationId === 'string'
@@ -1497,6 +1601,179 @@ export function isEditableFieldElement(tagName?: string | null): boolean {
   return upper === 'INPUT' || upper === 'TEXTAREA' || upper === 'SELECT';
 }
 
+export function resolveConversationRoster(
+  conv: Conversation | undefined,
+  fallbackCharacters: CharacterProfile[],
+  fallbackMembers: VoiceMember[],
+  fallbackActiveCharacterId: string
+): {
+  characters: CharacterProfile[];
+  members: VoiceMember[];
+  activeCharacterId: string;
+} {
+  const characters =
+    conv?.characters && conv.characters.length > 0
+      ? conv.characters
+      : fallbackCharacters.length > 0
+        ? fallbackCharacters
+        : INITIAL_CHARACTERS;
+  const rawMembers =
+    conv?.members && conv.members.length > 0
+      ? conv.members
+      : fallbackMembers.length > 0
+        ? fallbackMembers
+        : INITIAL_VOICE_MEMBERS;
+  const members = syncMembersWithCharacters(rawMembers, characters);
+  const candidateActiveId = conv?.activeCharacterId ?? fallbackActiveCharacterId;
+  const activeCharacterId = characters.some((c) => c.id === candidateActiveId)
+    ? candidateActiveId
+    : characters[0].id;
+  return { characters, members, activeCharacterId };
+}
+
+export function resolveConversationAiConfigs(
+  conv: Conversation | undefined,
+  fallbackCharConfigs: Record<string, AiCharacterConfig>,
+  fallbackGlobalConfig: AiGlobalConfig
+): {
+  aiCharacterConfigs: Record<string, AiCharacterConfig>;
+  aiGlobalConfig: AiGlobalConfig;
+} {
+  return {
+    aiCharacterConfigs: conv?.aiCharacterConfigs
+      ? sanitizeAiCharacterConfigs(conv.aiCharacterConfigs)
+      : fallbackCharConfigs,
+    aiGlobalConfig: conv?.aiGlobalConfig
+      ? sanitizeAiGlobalConfig(conv.aiGlobalConfig)
+      : fallbackGlobalConfig,
+  };
+}
+
+export function updateConversationRoster(
+  conversations: Conversation[],
+  convId: string,
+  fallbackCharacters: CharacterProfile[],
+  fallbackMembers: VoiceMember[],
+  fallbackActiveCharacterId: string,
+  updater: (current: {
+    characters: CharacterProfile[];
+    members: VoiceMember[];
+    activeCharacterId: string;
+  }) => {
+    characters: CharacterProfile[];
+    members: VoiceMember[];
+    activeCharacterId: string;
+  }
+): Conversation[] {
+  return conversations.map((conv) => {
+    if (conv.id !== convId) {
+      return conv;
+    }
+    const base = resolveConversationRoster(
+      conv,
+      fallbackCharacters,
+      fallbackMembers,
+      fallbackActiveCharacterId
+    );
+    const next = updater(base);
+    return {
+      ...conv,
+      characters: next.characters,
+      members: syncMembersWithCharacters(next.members, next.characters),
+      activeCharacterId: next.characters.some((c) => c.id === next.activeCharacterId)
+        ? next.activeCharacterId
+        : (next.characters[0]?.id ?? base.activeCharacterId),
+    };
+  });
+}
+
+export function applyCharacterGlobally(
+  conversations: Conversation[],
+  draft: {
+    id?: string;
+    name: string;
+    avatarType: AvatarType;
+    customAvatarMediaId?: string;
+  },
+  fallbackCharacters: CharacterProfile[],
+  fallbackMembers: VoiceMember[],
+  fallbackActiveCharacterId: string,
+  now: Date = new Date()
+): { conversations: Conversation[]; saved: CharacterProfile | null } {
+  const trimmedName = draft.name.trim();
+  if (!trimmedName) {
+    return { conversations, saved: null };
+  }
+  const sharedTargetId =
+    draft.id?.trim() || `char-${now.getTime()}-${Math.random().toString(36).slice(2, 6)}`;
+  const targetProfile: CharacterProfile = {
+    id: sharedTargetId,
+    name: trimmedName,
+    avatarType: draft.avatarType,
+    customAvatarMediaId: draft.customAvatarMediaId,
+  };
+
+  const nextConversations = conversations.map((conv) => {
+    const base = resolveConversationRoster(
+      conv,
+      fallbackCharacters,
+      fallbackMembers,
+      fallbackActiveCharacterId
+    );
+    const exists = base.characters.some((c) => c.id === sharedTargetId);
+    const nextCharacters = exists
+      ? base.characters.map((c) => (c.id === sharedTargetId ? { ...c, ...targetProfile } : c))
+      : [...base.characters, { ...targetProfile }];
+    const nextMembers = syncUpsertMemberFromCharacter(base.members, targetProfile);
+    return {
+      ...conv,
+      characters: nextCharacters,
+      members: nextMembers,
+      activeCharacterId: base.activeCharacterId,
+    };
+  });
+
+  return {
+    conversations: nextConversations,
+    saved: targetProfile,
+  };
+}
+
+export function removeCharacterGlobally(
+  conversations: Conversation[],
+  targetId: string,
+  fallbackCharacters: CharacterProfile[],
+  fallbackMembers: VoiceMember[],
+  fallbackActiveCharacterId: string
+): { removedCount: number; conversations: Conversation[] } {
+  let removedCount = 0;
+  const nextConversations = conversations.map((conv) => {
+    const base = resolveConversationRoster(
+      conv,
+      fallbackCharacters,
+      fallbackMembers,
+      fallbackActiveCharacterId
+    );
+    const res = removeCharacterAndMember(
+      base.characters,
+      base.members,
+      base.activeCharacterId,
+      targetId
+    );
+    if (!res.removed) {
+      return conv;
+    }
+    removedCount += 1;
+    return {
+      ...conv,
+      characters: res.characters,
+      members: res.members,
+      activeCharacterId: res.activeCharacterId,
+    };
+  });
+  return { removedCount, conversations: nextConversations };
+}
+
 export function computeVisualViewportLayout(params: {
   layoutHeight: number;
   visualHeight: number;
@@ -1531,4 +1808,5 @@ export function computeVisualViewportLayout(params: {
     offsetTopPx: Math.max(0, Math.round(visualOffsetTop)),
   };
 }
+
 

@@ -30,6 +30,7 @@ const STORAGE_KEYS = {
   language: 'nightcord_lang_v1',
   onboardingDone: 'nightcord_onboarding_done_v2',
   aiOnboardingDone: 'nightcord_ai_onboarding_done_v1',
+  stageOnboardingDone: 'nightcord_stage_onboarding_done_v1',
 } as const;
 
 const DB_NAME = 'nightcord_local_media_v1';
@@ -103,6 +104,41 @@ export async function loadLocalMediaBlob(mediaId: string): Promise<Blob | null> 
       resolve(null);
     }
   });
+}
+
+const mediaObjectUrlCache = new Map<string, string>();
+const mediaObjectUrlInflight = new Map<string, Promise<string | null>>();
+
+export function getCachedMediaObjectUrl(mediaId?: string): string | null {
+  if (!mediaId) {
+    return null;
+  }
+  return mediaObjectUrlCache.get(mediaId) ?? null;
+}
+
+export async function getOrLoadMediaObjectUrl(mediaId: string): Promise<string | null> {
+  const existing = mediaObjectUrlCache.get(mediaId);
+  if (existing) {
+    return existing;
+  }
+  const inflight = mediaObjectUrlInflight.get(mediaId);
+  if (inflight) {
+    return inflight;
+  }
+  const promise = loadLocalMediaBlob(mediaId)
+    .then((blob) => {
+      if (!blob) {
+        return null;
+      }
+      const created = URL.createObjectURL(blob);
+      mediaObjectUrlCache.set(mediaId, created);
+      return created;
+    })
+    .finally(() => {
+      mediaObjectUrlInflight.delete(mediaId);
+    });
+  mediaObjectUrlInflight.set(mediaId, promise);
+  return promise;
 }
 
 function readJson<T>(key: string): T | null {
@@ -214,6 +250,21 @@ export function isAiOnboardingCompleted(): boolean {
 export function markAiOnboardingCompleted(): void {
   try {
     localStorage.setItem(STORAGE_KEYS.aiOnboardingDone, '1');
+  } catch {
+  }
+}
+
+export function isStageOnboardingCompleted(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEYS.stageOnboardingDone) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function markStageOnboardingCompleted(): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.stageOnboardingDone, '1');
   } catch {
   }
 }
@@ -338,6 +389,14 @@ export function saveAiUsageState(state: AiUsageState): void {
 
 export async function clearLocalCacheData(): Promise<void> {
   memoryBlobFallback.clear();
+  for (const url of mediaObjectUrlCache.values()) {
+    try {
+      URL.revokeObjectURL(url);
+    } catch {
+    }
+  }
+  mediaObjectUrlCache.clear();
+  mediaObjectUrlInflight.clear();
   try {
     localStorage.removeItem(STORAGE_KEYS.conversations);
     localStorage.removeItem(STORAGE_KEYS.activeConversationId);
@@ -352,6 +411,7 @@ export async function clearLocalCacheData(): Promise<void> {
     localStorage.removeItem(STORAGE_KEYS.mode);
     localStorage.removeItem(STORAGE_KEYS.onboardingDone);
     localStorage.removeItem(STORAGE_KEYS.aiOnboardingDone);
+    localStorage.removeItem(STORAGE_KEYS.stageOnboardingDone);
   } catch {
   }
   try {

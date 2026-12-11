@@ -71,6 +71,40 @@ export function isAdminSubpageLocation(loc: {
   return normalizedPath === '/admin';
 }
 
+export function isStageSubpageLocation(loc: {
+  pathname: string;
+  search: string;
+  hash: string;
+}): boolean {
+  const params = new URLSearchParams(loc.search);
+  if (params.get('view') === 'stage') {
+    return true;
+  }
+  const normalizedHash = loc.hash.replace(/^#\/?/, '').toLowerCase();
+  if (normalizedHash === 'stage') {
+    return true;
+  }
+  const normalizedPath = loc.pathname.replace(/\/+$/, '').toLowerCase();
+  return normalizedPath === '/stage';
+}
+
+export function isDownloadsSubpageLocation(loc: {
+  pathname: string;
+  search: string;
+  hash: string;
+}): boolean {
+  const params = new URLSearchParams(loc.search);
+  if (params.get('view') === 'downloads' || params.get('view') === 'download') {
+    return true;
+  }
+  const normalizedHash = loc.hash.replace(/^#\/?/, '').toLowerCase();
+  if (normalizedHash === 'downloads' || normalizedHash === 'download') {
+    return true;
+  }
+  const normalizedPath = loc.pathname.replace(/\/+$/, '').toLowerCase();
+  return normalizedPath === '/downloads' || normalizedPath === '/download';
+}
+
 export const NIGHTCORD_TSX_TEMPLATE = `import { useState } from 'react';
 import type { FormEvent } from 'react';
 

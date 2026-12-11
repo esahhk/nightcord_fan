@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import type {
   AvatarType,
@@ -42,6 +42,7 @@ interface RoleComposerBarProps {
     name: string;
     avatarType: AvatarType;
     customAvatarMediaId?: string;
+    applyGlobally?: boolean;
   }) => void;
   onMentionCharacter: (name: string) => void;
   onTriggerImageUpload: () => void;
@@ -54,7 +55,7 @@ interface RoleComposerBarProps {
   onInspectErrorReport?: (report: ErrorDiagnosticReport) => void;
 }
 
-export function RoleComposerBar({
+export const RoleComposerBar = memo(function RoleComposerBar({
   lang,
   characters,
   activeCharacter,
@@ -79,6 +80,7 @@ export function RoleComposerBar({
   const [draftName, setDraftName] = useState('');
   const [draftAvatarType, setDraftAvatarType] = useState<AvatarType>('k');
   const [draftCustomMediaId, setDraftCustomMediaId] = useState<string | undefined>(undefined);
+  const [applyGlobally, setApplyGlobally] = useState(false);
   const [editorError, setEditorError] = useState<{
     text: string;
     report: ErrorDiagnosticReport;
@@ -178,6 +180,7 @@ export function RoleComposerBar({
     setDraftName(activeCharacter.name);
     setDraftAvatarType(activeCharacter.avatarType);
     setDraftCustomMediaId(activeCharacter.customAvatarMediaId);
+    setApplyGlobally(false);
     setEditorError(null);
     setEditorMode((prev) => (prev === 'edit' ? 'closed' : 'edit'));
   };
@@ -189,6 +192,7 @@ export function RoleComposerBar({
     setDraftName('');
     setDraftAvatarType('k');
     setDraftCustomMediaId(undefined);
+    setApplyGlobally(false);
     setEditorError(null);
     setEditorMode((prev) => (prev === 'create' ? 'closed' : 'create'));
   };
@@ -295,6 +299,7 @@ export function RoleComposerBar({
       name: draftName,
       avatarType: draftAvatarType,
       customAvatarMediaId: draftCustomMediaId,
+      applyGlobally,
     });
     setEditorMode('closed');
   };
@@ -769,26 +774,39 @@ export function RoleComposerBar({
                   })}
                 </div>
 
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    data-action="char-editor-cancel"
-                    onClick={() => {
-                      setEditorError(null);
-                      setEditorMode('closed');
-                    }}
-                    className="cursor-pointer rounded-[6px] px-2.5 py-1 text-[12px] text-[#C5BED4] hover:text-white"
-                  >
-                    {t.cancel}
-                  </button>
-                  <button
-                    type="button"
-                    data-action="char-editor-save"
-                    onClick={handleSave}
-                    className="cursor-pointer rounded-[6px] bg-[#45DDFD] px-3 py-1 text-[12px] font-bold text-[#29203B] transition-colors hover:bg-[#7BE7FE]"
-                  >
-                    {editorMode === 'edit' ? t.save : t.add}
-                  </button>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="flex cursor-pointer items-center gap-2 text-[11.5px] font-medium text-[#D8D2E3] hover:text-white">
+                    <input
+                      type="checkbox"
+                      data-action="char-editor-apply-global"
+                      checked={applyGlobally}
+                      onChange={(e) => setApplyGlobally(e.target.checked)}
+                      className="h-3.5 w-3.5 shrink-0 accent-[#45DDFD]"
+                    />
+                    <span>{t.charApplyGlobalLabel}</span>
+                  </label>
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      data-action="char-editor-cancel"
+                      onClick={() => {
+                        setEditorError(null);
+                        setEditorMode('closed');
+                      }}
+                      className="cursor-pointer rounded-[6px] px-2.5 py-1 text-[12px] text-[#C5BED4] hover:text-white"
+                    >
+                      {t.cancel}
+                    </button>
+                    <button
+                      type="button"
+                      data-action="char-editor-save"
+                      onClick={handleSave}
+                      className="cursor-pointer rounded-[6px] bg-[#45DDFD] px-3 py-1 text-[12px] font-bold text-[#29203B] transition-colors hover:bg-[#7BE7FE]"
+                    >
+                      {editorMode === 'edit' ? t.save : t.add}
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -797,4 +815,4 @@ export function RoleComposerBar({
       )}
     </div>
   );
-}
+});

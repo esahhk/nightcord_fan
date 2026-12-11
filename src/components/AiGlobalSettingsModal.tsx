@@ -54,6 +54,8 @@ interface InlineStatusState {
 interface AiGlobalSettingsModalProps {
   lang: UiLanguage;
   open: boolean;
+  conversationTitle?: string;
+  aiConversationsCount?: number;
   globalConfig: AiGlobalConfig;
   characters: CharacterProfile[];
   members?: VoiceMember[];
@@ -64,6 +66,10 @@ interface AiGlobalSettingsModalProps {
   onUsageRecord?: (record: AiUsageRecord) => void;
   onOpenUsageModal?: () => void;
   onInspectErrorReport?: (report: ErrorDiagnosticReport) => void;
+  onApplyConfigToAllAiChats?: (
+    nextGlobal: AiGlobalConfig,
+    nextCharacterConfigs: Record<string, AiCharacterConfig>
+  ) => void;
   onSave: (
     nextGlobal: AiGlobalConfig,
     nextCharacterConfigs: Record<string, AiCharacterConfig>
@@ -73,6 +79,8 @@ interface AiGlobalSettingsModalProps {
 export function AiGlobalSettingsModal({
   lang,
   open,
+  conversationTitle,
+  aiConversationsCount = 1,
   globalConfig,
   characters,
   members,
@@ -83,6 +91,7 @@ export function AiGlobalSettingsModal({
   onUsageRecord,
   onOpenUsageModal,
   onInspectErrorReport,
+  onApplyConfigToAllAiChats,
   onSave,
 }: AiGlobalSettingsModalProps) {
   const t = getUiText(lang);
@@ -741,6 +750,11 @@ export function AiGlobalSettingsModal({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
               <h2 className="text-[15px] font-bold text-[#EFEBF5]">{t.aiGlobalModalTitle}</h2>
+              {conversationTitle && (
+                <span className="rounded bg-[#29203B] px-1.5 py-0.5 text-[10.5px] font-medium text-[#D8D2E3]">
+                  {t.aiScopedConvHint(conversationTitle)}
+                </span>
+              )}
               <span className="text-[11px] text-[#45DDFD] tabular-nums">
                 {t.aiConfiguredCharsCount(readyCharacters.length, characters.length)}
               </span>
@@ -1813,6 +1827,43 @@ export function AiGlobalSettingsModal({
                 className="h-[34px] cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#51476A] px-3 text-[11.5px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#6B6483] hover:text-white"
               >
                 {t.aiUsageBtn}
+              </button>
+            )}
+            {aiConversationsCount > 1 && onApplyConfigToAllAiChats && (
+              <button
+                type="button"
+                data-action="global-ai-apply-all"
+                onClick={() => {
+                  const cleanedCharConfigs: Record<string, AiCharacterConfig> = {};
+                  for (const [charId, cfg] of Object.entries(draftCharConfigs)) {
+                    cleanedCharConfigs[charId] = {
+                      ...cfg,
+                      baseUrl: cfg.baseUrl.trim() || AI_PROTOCOL_METAS[cfg.protocol].defaultBaseUrl,
+                      apiKey: cfg.apiKey.trim(),
+                      model: cfg.model.trim() || AI_PROTOCOL_METAS[cfg.protocol].defaultModel,
+                    };
+                  }
+                  onApplyConfigToAllAiChats(
+                    {
+                      ...draftGlobal,
+                      baseUrl:
+                        draftGlobal.baseUrl.trim() ||
+                        AI_PROTOCOL_METAS[draftGlobal.protocol].defaultBaseUrl,
+                      apiKey: draftGlobal.apiKey.trim(),
+                      model:
+                        draftGlobal.model.trim() ||
+                        AI_PROTOCOL_METAS[draftGlobal.protocol].defaultModel,
+                      detailedMaxChars: clampDetailedMaxChars(draftGlobal.detailedMaxChars),
+                      userDisplayName: draftGlobal.userDisplayName.trim() || 'あなた',
+                      userPersona: draftGlobal.userPersona.trim(),
+                      worldviewPrompt: draftGlobal.worldviewPrompt.trim(),
+                    },
+                    cleanedCharConfigs
+                  );
+                }}
+                className="h-[34px] cursor-pointer rounded-[6px] border border-[#45DDFD]/60 bg-[#29203B] px-3 text-[11.5px] font-medium text-[#45DDFD] transition-colors hover:bg-[#51476A] hover:text-white"
+              >
+                {t.aiGlobalCopyAllBtn}
               </button>
             )}
           </div>

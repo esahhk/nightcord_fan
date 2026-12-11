@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type {
   AppMode,
@@ -58,11 +58,14 @@ interface SidebarProps {
   onDeleteStatusEvent: (eventId: string) => void;
   canRemoveCharacter: boolean;
   onRemoveCharacter: (member: VoiceMember) => void;
+  onRemoveCharacterGlobally?: (member: VoiceMember) => void;
   onExportData: () => void;
   onTriggerImportData: () => void;
   onRequestClearCache: () => void;
   onOpenTutorial: () => void;
   onOpenTemplatePage: () => void;
+  onOpenDownloadsPage?: () => void;
+  onOpenStageMode?: () => void;
   onOpenAiMode?: () => void;
   onExitAiMode?: () => void;
   onCopyAiToMain?: () => void;
@@ -74,7 +77,7 @@ interface SidebarProps {
   onInspectErrorReport?: (report: ErrorDiagnosticReport) => void;
 }
 
-export function Sidebar({
+export const Sidebar = memo(function Sidebar({
   lang,
   mode,
   aiMode = false,
@@ -105,11 +108,14 @@ export function Sidebar({
   onDeleteStatusEvent,
   canRemoveCharacter,
   onRemoveCharacter,
+  onRemoveCharacterGlobally,
   onExportData,
   onTriggerImportData,
   onRequestClearCache,
   onOpenTutorial,
   onOpenTemplatePage,
+  onOpenDownloadsPage,
+  onOpenStageMode,
   onOpenAiMode,
   onExitAiMode,
   onCopyAiToMain,
@@ -582,6 +588,20 @@ export function Sidebar({
           <span className="h-2 w-2 rounded-full bg-[#FE55A8]" />
           <span>{t.removeCharBtn}</span>
         </button>
+        {onRemoveCharacterGlobally && (
+          <button
+            type="button"
+            data-action="remove-member-character-global"
+            onClick={() => {
+              onRemoveCharacterGlobally(member);
+              setMemberMenuId(null);
+            }}
+            className="flex w-full cursor-pointer items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[11.5px] font-medium text-[#FFB7D8] transition-colors hover:bg-[#FE55A8]/25 hover:text-white"
+          >
+            <span className="h-2 w-2 rounded-full border border-[#FE55A8] bg-transparent" />
+            <span>{t.removeCharGlobalBtn}</span>
+          </button>
+        )}
       </div>
     );
   };
@@ -1109,11 +1129,37 @@ export function Sidebar({
                 </button>
               </div>
 
+              <a
+                href="/downloads"
+                data-action="open-downloads"
+                onClick={(e) => {
+                  if (onOpenDownloadsPage) {
+                    e.preventDefault();
+                    onOpenDownloadsPage();
+                  }
+                }}
+                className="mt-2 flex h-[34px] w-full cursor-pointer items-center justify-between rounded-[8px] border border-[#52486E] bg-[#322B4A] px-2.5 text-[11.5px] font-medium text-[#EFEBF5] transition-colors hover:border-[#45DDFD]/65 hover:bg-[#51476A] hover:text-white"
+              >
+                <span className="flex items-center gap-2 truncate">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path
+                      d="M12 4V15M12 15L7.5 10.5M12 15L16.5 10.5M4.5 19.5H19.5"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                  <span className="truncate">{t.downloadsPageBtn}</span>
+                </span>
+                <span className="shrink-0 text-[11px] text-[#45DDFD]">→</span>
+              </a>
+
               <button
                 type="button"
                 data-action="open-ui-template"
                 onClick={onOpenTemplatePage}
-                className="mt-2 flex h-[34px] w-full cursor-pointer items-center justify-between rounded-[8px] border border-[#52486E] bg-[#322B4A] px-2.5 text-[11.5px] font-medium text-[#EFEBF5] transition-colors hover:border-[#45DDFD]/65 hover:bg-[#51476A] hover:text-white"
+                className="mt-1.5 flex h-[34px] w-full cursor-pointer items-center justify-between rounded-[8px] border border-[#52486E] bg-[#322B4A] px-2.5 text-[11.5px] font-medium text-[#EFEBF5] transition-colors hover:border-[#45DDFD]/65 hover:bg-[#51476A] hover:text-white"
               >
                 <span className="flex items-center gap-2 truncate">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -1129,6 +1175,24 @@ export function Sidebar({
                 </span>
                 <span className="shrink-0 text-[11px] text-[#45DDFD]">→</span>
               </button>
+
+              <a
+                href="#stage"
+                data-action="open-stage-mode"
+                onClick={(e) => {
+                  if (onOpenStageMode) {
+                    e.preventDefault();
+                    onOpenStageMode();
+                  }
+                }}
+                className="mt-1.5 flex h-[34px] w-full cursor-pointer items-center justify-between rounded-[8px] border border-[#52486E] bg-[#322B4A] px-2.5 text-[11.5px] font-medium text-[#EFEBF5] transition-colors hover:border-[#9A96E4]/80 hover:bg-[#51476A] hover:text-white"
+              >
+                <span className="flex items-center gap-2 truncate">
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-[#9A96E4]" aria-hidden="true" />
+                  <span className="truncate">{t.stagePageBtn}</span>
+                </span>
+                <span className="shrink-0 text-[11px] text-[#9A96E4]">→</span>
+              </a>
 
               <div className="mt-2.5 flex items-center justify-center gap-1.5 border-t border-[#3E365B] pt-2 text-[10.5px] text-[#A8A0B9]">
                 <span>{t.reportIssueLabel}:</span>
@@ -1467,4 +1531,4 @@ export function Sidebar({
       </aside>
     </>
   );
-}
+});

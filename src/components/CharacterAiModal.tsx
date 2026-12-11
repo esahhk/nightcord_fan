@@ -40,6 +40,7 @@ interface InlineStatusState {
 interface CharacterAiModalProps {
   lang: UiLanguage;
   open: boolean;
+  conversationTitle?: string;
   character: CharacterProfile | null;
   isOnline?: boolean;
   initialConfig: AiCharacterConfig;
@@ -54,6 +55,7 @@ interface CharacterAiModalProps {
 export function CharacterAiModal({
   lang,
   open,
+  conversationTitle,
   character,
   isOnline = true,
   initialConfig,
@@ -425,6 +427,12 @@ export function CharacterAiModal({
                 <span className={effectiveCred.ready ? 'text-[#DCD7E5]' : 'text-[#C7BED8]'}>
                   {effectiveCred.ready ? t.aiReadyBadge : t.aiUnconfiguredBadge}
                 </span>
+                {conversationTitle && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-[#D8D2E3]">{t.aiScopedConvHint(conversationTitle)}</span>
+                  </>
+                )}
                 {!isOnline && (
                   <>
                     <span aria-hidden="true">·</span>

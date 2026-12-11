@@ -407,6 +407,52 @@ export interface UiText {
   errorTimeLabel: string;
   errorCategoryLabel: string;
   errorCharNameRequired: string;
+  stagePageBtn: string;
+  stageGuideTitle: string;
+  stageGuideStep1Title: string;
+  stageGuideStep1Desc: string;
+  stageGuideStep2Title: string;
+  stageGuideStep2Desc: string;
+  stageGuideDismissBtn: string;
+  stageLogoBackAria: string;
+  stageToggleThemeAria: string;
+  stageMenuAria: string;
+  stageSearchAria: string;
+  charApplyGlobalLabel: string;
+  toastCharSavedGlobal: (name: string) => string;
+  removeCharGlobalBtn: string;
+  toastCharRemovedGlobal: (name: string, count: number) => string;
+  aiScopedConvHint: (title: string) => string;
+  aiGlobalCopyAllBtn: string;
+  toastAiGlobalCopiedAll: (count: number) => string;
+  downloadsPageBtn: string;
+  downloadsPageTitle: string;
+  downloadsPageSubtitle: string;
+  downloadsDetectedDevice: (platformLabel: string) => string;
+  downloadsDetectedBadge: string;
+  downloadsApkPriorityNote: string;
+  downloadsLatestLabel: string;
+  downloadsMinVersionLabel: (ver: string) => string;
+  downloadsSyncedAtLabel: string;
+  downloadsPublishedAtLabel: string;
+  downloadsVersionSelectLabel: string;
+  downloadsChangelogTitle: string;
+  downloadsChangelogEmpty: string;
+  downloadsBtnLabel: string;
+  downloadsSha256Label: string;
+  downloadsCopySha256Btn: string;
+  downloadsCopiedSha256Toast: string;
+  downloadsNoAssetForPlatform: (platformLabel: string) => string;
+  downloadsManifestLinkLabel: string;
+  downloadsLoadingLabel: string;
+  downloadsLoadErrorTitle: string;
+  downloadsRetryBtn: string;
+  downloadsPlatformAndroid: string;
+  downloadsPlatformWindows: string;
+  downloadsPlatformMacos: string;
+  downloadsPlatformLinux: string;
+  downloadsPlatformIos: string;
+  downloadsPlatformUnknown: string;
 }
 
 const JA_TEXT: UiText = {
@@ -852,6 +898,55 @@ const JA_TEXT: UiText = {
   errorTimeLabel: '発生時刻',
   errorCategoryLabel: '分類',
   errorCharNameRequired: 'キャラクター名が空です',
+  stagePageBtn: 'ナイトコード ステージ',
+  stageGuideTitle: 'ステージ画面の操作方法',
+  stageGuideStep1Title: '配色テーマの切り替え（大きいアイコン）',
+  stageGuideStep1Desc:
+    '左上の紺色の大きい Nightcord アイコンをクリックすると、「colors（奏・まふゆ）」と「colorslist2（絵名・瑞希）」を切り替えます。',
+  stageGuideStep2Title: 'メイン画面に戻る（上の NIGHTCORD ロゴ）',
+  stageGuideStep2Desc:
+    '一番上の黒いバー左にある光る紫の「NIGHTCORD」ロゴをクリックすると、元のチャット画面に戻ります。',
+  stageGuideDismissBtn: 'はじめる',
+  stageLogoBackAria: 'NIGHTCORD（メイン画面へ戻る）',
+  stageToggleThemeAria: 'Nightcord テーマ切り替え',
+  stageMenuAria: 'メニュー（装飾）',
+  stageSearchAria: '検索（選択のみ）',
+  charApplyGlobalLabel: 'すべての会話に反映',
+  toastCharSavedGlobal: (name) => `全会話でキャラ「${name}」を更新しました`,
+  removeCharGlobalBtn: '全会話から削除',
+  toastCharRemovedGlobal: (name, count) => `${count} 件の会話から「${name}」を削除しました`,
+  aiScopedConvHint: (title) => `対象：「${title}」`,
+  aiGlobalCopyAllBtn: '全 AI 会話に API 設定を適用',
+  toastAiGlobalCopiedAll: (count) => `${count} 件の AI 会話へ接続設定を適用しました`,
+  downloadsPageBtn: 'アプリをダウンロード',
+  downloadsPageTitle: 'Nightcord ダウンロードセンター',
+  downloadsPageSubtitle:
+    '公式サイトに同期保存された最新・過去のインストーラーをそのまま直接ダウンロードできます。',
+  downloadsDetectedDevice: (platformLabel) => `利用中の環境：${platformLabel}`,
+  downloadsDetectedBadge: 'この端末向け',
+  downloadsApkPriorityNote: 'Android APK を先頭に配置し、Windows / macOS / Linux / iOS の順に表示しています。',
+  downloadsLatestLabel: '最新',
+  downloadsMinVersionLabel: (ver) => `対応下限 v${ver}`,
+  downloadsSyncedAtLabel: '同期日時',
+  downloadsPublishedAtLabel: '公開日時',
+  downloadsVersionSelectLabel: 'バージョン履歴',
+  downloadsChangelogTitle: 'リリースノート・変更内容',
+  downloadsChangelogEmpty: 'このバージョンの更新メモは記載されていません。',
+  downloadsBtnLabel: 'ダウンロード',
+  downloadsSha256Label: 'SHA-256',
+  downloadsCopySha256Btn: 'SHA-256 をコピー',
+  downloadsCopiedSha256Toast: 'SHA-256 ハッシュをコピーしました',
+  downloadsNoAssetForPlatform: (platformLabel) => `このバージョンには ${platformLabel} 用ファイルがまだありません。`,
+  downloadsManifestLinkLabel: '/app/version.json を見る',
+  downloadsLoadingLabel: 'バージョン情報を読み込み中...',
+  downloadsLoadErrorTitle: 'ソフトウェア情報の読み込みに失敗しました',
+  downloadsRetryBtn: '再試行',
+  downloadsPlatformAndroid: 'Android (APK)',
+  downloadsPlatformWindows: 'Windows',
+  downloadsPlatformMacos: 'macOS',
+  downloadsPlatformLinux: 'Linux',
+  downloadsPlatformIos: 'iOS',
+  downloadsPlatformUnknown: '自動判別なし',
 };
 
 const ZH_TEXT: UiText = {
@@ -1289,6 +1384,54 @@ const ZH_TEXT: UiText = {
   errorTimeLabel: '发生时间',
   errorCategoryLabel: '类型',
   errorCharNameRequired: '角色名称不能为空',
+  stagePageBtn: 'Nightcord 主题展示页',
+  stageGuideTitle: '主题展示页操作说明',
+  stageGuideStep1Title: '切换配色样式（点击大图标）',
+  stageGuideStep1Desc:
+    '点击左侧上方的深紫 Nightcord 大图标，可在 colors（奏 & 真冬）与 colorslist2（绘名 & 瑞希）两套还原配色之间切换。',
+  stageGuideStep2Title: '回到主界面（点击顶部 NIGHTCORD 标志）',
+  stageGuideStep2Desc:
+    '点击顶部黑色横条左上角发亮的紫色「NIGHTCORD」标志，即可返回主聊天界面。',
+  stageGuideDismissBtn: '知道了',
+  stageLogoBackAria: 'NIGHTCORD（返回主界面）',
+  stageToggleThemeAria: '切换 Nightcord 主题配色',
+  stageMenuAria: '侧边菜单栏（仅交互演示）',
+  stageSearchAria: '搜索栏（可选中）',
+  charApplyGlobalLabel: '同步加减/修改到全部会话',
+  toastCharSavedGlobal: (name) => `已将角色「${name}」同步到全部会话`,
+  removeCharGlobalBtn: '从全部会话中删除',
+  toastCharRemovedGlobal: (name, count) => `已从 ${count} 个会话移除角色「${name}」`,
+  aiScopedConvHint: (title) => `当前会话：「${title}」`,
+  aiGlobalCopyAllBtn: '将此 API 配置应用到全部 AI 会话',
+  toastAiGlobalCopiedAll: (count) => `已将连接与模型配置同步到全部 ${count} 个 AI 会话`,
+  downloadsPageBtn: '下载软件',
+  downloadsPageTitle: 'Nightcord 客户端下载中心',
+  downloadsPageSubtitle: '从本站直连下载已同步的最新及历史版本客户端安装包，含完整性校验。',
+  downloadsDetectedDevice: (platformLabel) => `当前识别平台：${platformLabel}`,
+  downloadsDetectedBadge: '当前设备适配',
+  downloadsApkPriorityNote: '按 Android APK 优先排列，其后依次为 Windows、macOS、Linux、iOS。',
+  downloadsLatestLabel: '最新',
+  downloadsMinVersionLabel: (ver) => `最低支持 v${ver}`,
+  downloadsSyncedAtLabel: '同步时间',
+  downloadsPublishedAtLabel: '发布时间',
+  downloadsVersionSelectLabel: '选择版本',
+  downloadsChangelogTitle: '更新说明',
+  downloadsChangelogEmpty: '该版本暂无额外更新说明。',
+  downloadsBtnLabel: '直接下载',
+  downloadsSha256Label: 'SHA-256',
+  downloadsCopySha256Btn: '复制校验码',
+  downloadsCopiedSha256Toast: '已复制 SHA-256 校验码',
+  downloadsNoAssetForPlatform: (platformLabel) => `当前所选版本暂未提供 ${platformLabel} 安装包。`,
+  downloadsManifestLinkLabel: '查看 /app/version.json',
+  downloadsLoadingLabel: '正在读取已同步的版本清单与安装包...',
+  downloadsLoadErrorTitle: '下载列表加载失败',
+  downloadsRetryBtn: '重新加载',
+  downloadsPlatformAndroid: 'Android (APK)',
+  downloadsPlatformWindows: 'Windows',
+  downloadsPlatformMacos: 'macOS',
+  downloadsPlatformLinux: 'Linux',
+  downloadsPlatformIos: 'iOS',
+  downloadsPlatformUnknown: '未识别设备',
 };
 
 const EN_TEXT: UiText = {
@@ -1726,6 +1869,54 @@ const EN_TEXT: UiText = {
   errorTimeLabel: 'Occurred At',
   errorCategoryLabel: 'Category',
   errorCharNameRequired: 'Character name cannot be empty',
+  stagePageBtn: 'Nightcord Stage View',
+  stageGuideTitle: 'Stage Navigation',
+  stageGuideStep1Title: 'Switch Color Theme (Large Icon)',
+  stageGuideStep1Desc:
+    'Click the large indigo Nightcord emblem on the top-left to switch between colors (Kanade & Mafuyu) and colorslist2 (Ena & Mizuki).',
+  stageGuideStep2Title: 'Return to Workspace (Top NIGHTCORD Logo)',
+  stageGuideStep2Desc:
+    'Click the glowing violet "NIGHTCORD" logo in the top-left corner of the dark header bar to go back to the main workspace.',
+  stageGuideDismissBtn: 'Got It',
+  stageLogoBackAria: 'NIGHTCORD (Return to main workspace)',
+  stageToggleThemeAria: 'Toggle Nightcord theme',
+  stageMenuAria: 'Menu toggle (UI preview)',
+  stageSearchAria: 'Search input (selectable)',
+  charApplyGlobalLabel: 'Apply across all conversations',
+  toastCharSavedGlobal: (name) => `Saved role "${name}" across all conversations`,
+  removeCharGlobalBtn: 'Remove from all conversations',
+  toastCharRemovedGlobal: (name, count) => `Removed "${name}" from ${count} conversations`,
+  aiScopedConvHint: (title) => `Chat: "${title}"`,
+  aiGlobalCopyAllBtn: 'Copy API setup to all AI chats',
+  toastAiGlobalCopiedAll: (count) => `Applied API config to all ${count} AI chats`,
+  downloadsPageBtn: 'Download App',
+  downloadsPageTitle: 'Nightcord Software Downloads',
+  downloadsPageSubtitle: 'Direct installer downloads synced from upstream releases and served from this site.',
+  downloadsDetectedDevice: (platformLabel) => `Detected platform: ${platformLabel}`,
+  downloadsDetectedBadge: 'Matches your device',
+  downloadsApkPriorityNote: 'Listed with Android APK first, followed by Windows, macOS, Linux, and iOS.',
+  downloadsLatestLabel: 'Latest',
+  downloadsMinVersionLabel: (ver) => `Min v${ver}`,
+  downloadsSyncedAtLabel: 'Last synced',
+  downloadsPublishedAtLabel: 'Published',
+  downloadsVersionSelectLabel: 'Release Version',
+  downloadsChangelogTitle: 'Release Notes',
+  downloadsChangelogEmpty: 'No release notes provided for this build.',
+  downloadsBtnLabel: 'Download',
+  downloadsSha256Label: 'SHA-256',
+  downloadsCopySha256Btn: 'Copy SHA-256',
+  downloadsCopiedSha256Toast: 'Copied SHA-256 checksum',
+  downloadsNoAssetForPlatform: (platformLabel) => `No ${platformLabel} installer was published in this release.`,
+  downloadsManifestLinkLabel: 'Inspect /app/version.json',
+  downloadsLoadingLabel: 'Loading synced release catalog...',
+  downloadsLoadErrorTitle: 'Could not load release catalog',
+  downloadsRetryBtn: 'Retry',
+  downloadsPlatformAndroid: 'Android (APK)',
+  downloadsPlatformWindows: 'Windows',
+  downloadsPlatformMacos: 'macOS',
+  downloadsPlatformLinux: 'Linux',
+  downloadsPlatformIos: 'iOS',
+  downloadsPlatformUnknown: 'Unknown device',
 };
 
 export function getUiText(lang: UiLanguage): UiText {

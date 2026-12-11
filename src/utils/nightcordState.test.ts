@@ -9,6 +9,7 @@ import {
   TEMPLATE_CONVERSATION_ID,
   addMemberStatusEvent,
   appendInputToken,
+  applyCharacterGlobally,
   buildPlaybackTimeline,
   collectReferencedMediaIds,
   computeDisplayMessagesForPlayback,
@@ -34,14 +35,18 @@ import {
   isEditableFieldElement,
   parseNightcordBackup,
   removeCharacterAndMember,
+  removeCharacterGlobally,
   removeMemberStatusEvent,
   resolveClampedOutgoingTimestamp,
+  resolveConversationAiConfigs,
+  resolveConversationRoster,
   resolveOutgoingTimestamp,
   setMemberOnlineStatus,
   setMemberPresenceStatus,
   syncMembersWithCharacters,
   syncUpsertMemberFromCharacter,
   toggleMemberMute,
+  updateConversationRoster,
   upsertCharacter,
 } from './nightcordState';
 import { NIGHTCORD_CHANGELOG, parseAnalyticsCountResponse } from './analyticsCount';
@@ -51,6 +56,7 @@ import {
   NIGHTCORD_STYLE_SKILL_MD,
   NIGHTCORD_TSX_TEMPLATE,
   isAdminSubpageLocation,
+  isStageSubpageLocation,
   isTemplateSubpageLocation,
 } from './nightcordTemplateCode';
 
@@ -1049,5 +1055,168 @@ test('Studio default mode fallback, i18n copy, and separated tri-lingual README 
   assert.equal(enReadme.includes('## 一、主页面功能'), false);
   assert.equal(enReadme.includes('## 1. メイン画面の機能'), false);
 });
+
+test('per-conversation independent rosters, global character add/remove, per-conversation AI configs, and Stage routing work cleanly', () => {
+  const convA = createInitialConversations()[0];
+  const convB = createNewConversation('別ルーム', false, new Date(2026, 11, 1, 2, 0))!;
+  assert.ok(convB.characters && convB.characters.length === 4);
+
+  // Scoped add/edit in convB does not mutate convA
+  let list = [convA, convB];
+  list = updateConversationRoster(list, convB.id, INITIAL_CHARACTERS, INITIAL_VOICE_MEMBERS, 'k', (base) => {
+    const added = upsertCharacter(base.characters, {
+      name: 'ミク',
+      avatarType: 'amia',
+      customAvatarMediaId: 'miku-av-b',
+    });
+    assert.ok(added.saved);
+    return {
+      characters: added.characters,
+      members: syncUpsertMemberFromCharacter(base.members, added.saved),
+      activeCharacterId: added.saved.id,
+    };
+  });
+
+  const rosterA = resolveConversationRoster(list[0], INITIAL_CHARACTERS, INITIAL_VOICE_MEMBERS, 'k');
+  const rosterB = resolveConversationRoster(list[1], INITIAL_CHARACTERS, INITIAL_VOICE_MEMBERS, 'k');
+  assert.equal(rosterA.characters.length, 4);
+  assert.equal(rosterB.characters.length, 5);
+  assert.equal(rosterB.characters.some((c) => c.name === 'ミク'), true);
+  assert.equal(rosterA.characters.some((c) => c.name === 'ミク'), false);
+
+  // Global add applies same shared character ID to both convA and convB
+  const globalAdd = applyCharacterGlobally(
+    list,
+    { name: 'リン', avatarType: 'enanan', customAvatarMediaId: 'rin-av' },
+    INITIAL_CHARACTERS,
+    INITIAL_VOICE_MEMBERS,
+    'k',
+    new Date(2026, 11, 1, 2, 5)
+  );
+  assert.ok(globalAdd.saved);
+  assert.equal(globalAdd.conversations[0].characters?.length, 5);
+  assert.equal(globalAdd.conversations[1].characters?.length, 6);
+  assert.ok(globalAdd.conversations[0].characters?.some((c) => c.id === globalAdd.saved!.id));
+  assert.ok(globalAdd.conversations[1].characters?.some((c) => c.id === globalAdd.saved!.id));
+
+  // Global remove strips shared character across all conversations
+  const globalRemove = removeCharacterGlobally(
+    globalAdd.conversations,
+    globalAdd.saved.id,
+    INITIAL_CHARACTERS,
+    INITIAL_VOICE_MEMBERS,
+    'k'
+  );
+  assert.equal(globalRemove.removedCount, 2);
+  assert.equal(globalRemove.conversations[0].characters?.length, 4);
+  assert.equal(globalRemove.conversations[1].characters?.length, 5);
+
+  // Global remove refuses to drop a 1-character conversation below 1 member
+  const singleConv = {
+    ...convB,
+    characters: [INITIAL_CHARACTERS[0]],
+    members: [INITIAL_VOICE_MEMBERS[0]],
+    activeCharacterId: INITIAL_CHARACTERS[0].id,
+  };
+  const guardedRemove = removeCharacterGlobally(
+    [singleConv],
+    INITIAL_CHARACTERS[0].id,
+    INITIAL_CHARACTERS,
+    INITIAL_VOICE_MEMBERS,
+    'k'
+  );
+  assert.equal(guardedRemove.removedCount, 0);
+  assert.equal(guardedRemove.conversations[0].characters?.length, 1);
+
+  // Per-conversation AI API configs + backup round-trip + media scan
+  const aiConvWithScopedCfg = {
+    ...list[1],
+    aiCharacterConfigs: {
+      k: {
+        protocol: 'deepseek' as const,
+        baseUrl: 'https://api.deepseek.com/v1',
+        apiKey: 'sk-scoped-k',
+        model: 'deepseek-chat',
+        systemPrompt: '部屋B専用プロンプト',
+        temperature: 0.7,
+      },
+    },
+    aiGlobalConfig: {
+      useGlobalApi: true,
+      protocol: 'openai' as const,
+      baseUrl: 'https://api.openai.com/v1',
+      apiKey: 'sk-room-b-global',
+      model: 'gpt-4o-mini',
+      aiFollowUpEnabled: false,
+      aiFollowUpProbability: 20,
+      userDisplayName: '部屋Bユーザー',
+      userAvatar: 'yuki' as const,
+      userAvatarMediaId: 'scoped-user-av',
+      userPersona: '',
+      worldviewPrompt: '',
+      timeMode: 'realtime' as const,
+      replyLength: 'short' as const,
+      detailedMaxChars: 200,
+      webSearchEnabled: false,
+      thinkingEnabled: false,
+      temperature: 0.6,
+      timeFrequency: 'balanced' as const,
+      outputLanguage: 'auto' as const,
+    },
+  };
+  const resolvedAi = resolveConversationAiConfigs(aiConvWithScopedCfg, {}, {
+    useGlobalApi: false,
+    protocol: 'gemini',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+    apiKey: '',
+    model: 'gemini-2.5-flash',
+    aiFollowUpEnabled: true,
+    aiFollowUpProbability: 30,
+    userDisplayName: 'あなた',
+    userAvatar: 'k',
+    userPersona: '',
+    worldviewPrompt: '',
+    timeMode: 'realtime',
+    replyLength: 'short',
+    detailedMaxChars: 200,
+    webSearchEnabled: false,
+    thinkingEnabled: false,
+    temperature: 0.85,
+    timeFrequency: 'balanced',
+    outputLanguage: 'auto',
+  });
+  assert.equal(resolvedAi.aiCharacterConfigs.k.model, 'deepseek-chat');
+  assert.equal(resolvedAi.aiGlobalConfig.userDisplayName, '部屋Bユーザー');
+
+  const collected = collectReferencedMediaIds([list[0], aiConvWithScopedCfg], INITIAL_CHARACTERS);
+  assert.ok(collected.includes('miku-av-b'));
+  assert.ok(collected.includes('scoped-user-av'));
+
+  const backupParsed = parseNightcordBackup(
+    JSON.stringify({
+      version: 1,
+      exportedAt: '2026-12-11T10:00:00.000Z',
+      conversations: [list[0], aiConvWithScopedCfg],
+      characters: INITIAL_CHARACTERS,
+      members: INITIAL_VOICE_MEMBERS,
+      activeConversationId: list[0].id,
+      activeCharacterId: 'k',
+      media: {},
+    })
+  );
+  assert.ok(backupParsed);
+  assert.equal(backupParsed.conversations[1].characters?.length, 5);
+  assert.equal(backupParsed.conversations[1].aiCharacterConfigs?.k.model, 'deepseek-chat');
+  assert.equal(backupParsed.conversations[1].aiGlobalConfig?.userDisplayName, '部屋Bユーザー');
+
+  // Stage routing checks
+  assert.equal(isStageSubpageLocation({ pathname: '/stage', search: '', hash: '' }), true);
+  assert.equal(isStageSubpageLocation({ pathname: '/stage/', search: '', hash: '' }), true);
+  assert.equal(isStageSubpageLocation({ pathname: '/', search: '?view=stage', hash: '' }), true);
+  assert.equal(isStageSubpageLocation({ pathname: '/', search: '', hash: '#stage' }), true);
+  assert.equal(isStageSubpageLocation({ pathname: '/', search: '', hash: '' }), false);
+  assert.equal(isStageSubpageLocation({ pathname: '/template', search: '', hash: '' }), false);
+});
+
 
 
