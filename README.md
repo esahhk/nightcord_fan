@@ -3,7 +3,7 @@
 **简体中文** · [日本語](README.ja.md) · [English](README.en.md)
 
 ---
-
+纳尼尼？！
 这是一个非盈利的 **「25時、ナイトコードで。」（Nightcord）** 同人网页项目。界面参考原作里 25 时深夜语音频道与文字频道的布局，默认直接进入可编排的编辑模式，方便写对话、配多媒体文件与时间线并逐条自动播放；点顶部右侧黄色按钮即可随时切到干净的沉浸界面，同时内置纯浏览器直连的 AI 群聊模式、可单独拿去复用的开源 UI 模板 / 风格 Skill，以及搭配 Cloudflare Pages + D1 使用的访问计数页。
 
 > 视频演示与上手教程：[B站（Bilibili）](https://www.bilibili.com/video/BV1EgyWzfEtm) ｜ [YouTube](https://www.youtube.com/watch?v=-9kCDzlmh4s)
