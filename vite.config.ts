@@ -3,12 +3,12 @@ import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { defineConfig } from 'vite';
+import { defineConfig, type UserConfig } from 'vite';
 
 // 使用 ESM 兼容方式解析根目录路径，避免 Vite 8 原生配置加载报错或警告
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 
-export default defineConfig(() => {
+export default defineConfig((): UserConfig => {
   return {
     plugins: [
       react(),
@@ -31,6 +31,16 @@ export default defineConfig(() => {
     ],
     build: {
       outDir: 'dist',
+      target: 'es2015',
+      cssTarget: 'chrome74',
+      minify: 'esbuild',
+    },
+    optimizeDeps: {
+      rolldownOptions: {
+        transform: {
+          target: 'es2015',
+        },
+      },
     },
     resolve: {
       alias: {

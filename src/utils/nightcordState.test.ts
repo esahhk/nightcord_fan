@@ -1218,5 +1218,18 @@ test('per-conversation independent rosters, global character add/remove, per-con
   assert.equal(isStageSubpageLocation({ pathname: '/template', search: '', hash: '' }), false);
 });
 
+test('vite.config.ts enforces ES2015 / Chrome 74 syntax lowering via built-in esbuild without plugin-legacy', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const rootDir = path.resolve(import.meta.dirname, '../..');
+  const viteConfigText = fs.readFileSync(path.join(rootDir, 'vite.config.ts'), 'utf-8');
+  const pkgJson = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf-8'));
 
+  assert.match(viteConfigText, /target:\s*['"]es2015['"]/);
+  assert.match(viteConfigText, /cssTarget:\s*['"]chrome74['"]/);
+  assert.match(viteConfigText, /minify:\s*['"]esbuild['"]/);
+  assert.match(viteConfigText, /optimizeDeps:\s*\{/);
 
+  assert.equal(Boolean(pkgJson.dependencies?.['@vitejs/plugin-legacy']), false);
+  assert.equal(Boolean(pkgJson.devDependencies?.['@vitejs/plugin-legacy']), false);
+});
