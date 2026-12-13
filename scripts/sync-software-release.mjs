@@ -21,6 +21,7 @@ export function parseCliArgs(argv) {
       ? path.resolve(process.cwd(), process.env.NIGHTCORD_APP_OUT_DIR)
       : DEFAULT_OUT_DIR,
     versionFilter: process.env.NIGHTCORD_SYNC_VERSION?.trim() || '',
+    branch: process.env.NIGHTCORD_SYNC_BRANCH?.trim() || '',
     maxRetries: Number(process.env.NIGHTCORD_SYNC_MAX_RETRIES || DEFAULT_MAX_RETRIES) || DEFAULT_MAX_RETRIES,
     force: process.env.NIGHTCORD_SYNC_FORCE === 'true' || process.env.NIGHTCORD_SYNC_FORCE === '1',
     latestOnly: false,
@@ -50,6 +51,10 @@ export function parseCliArgs(argv) {
       options.versionFilter = argv[++i].trim();
     } else if (arg.startsWith('--version=')) {
       options.versionFilter = arg.slice('--version='.length).trim();
+    } else if (arg === '--branch' && argv[i + 1]) {
+      options.branch = argv[++i].trim();
+    } else if (arg.startsWith('--branch=')) {
+      options.branch = arg.slice('--branch='.length).trim();
     } else if (arg === '--max-retries' && argv[i + 1]) {
       options.maxRetries = Math.max(1, Number(argv[++i]) || DEFAULT_MAX_RETRIES);
     } else if (arg.startsWith('--max-retries=')) {
@@ -233,13 +238,18 @@ export function resolveAssetExpectedSha256(asset, manifestObj) {
   );
 }
 
-export function pickManifestAssetFromRelease(release) {
+export function findReleaseAssetByName(release, filename) {
   const assets = Array.isArray(release?.assets) ? release.assets : [];
-  const versionAsset = assets.find((a) => String(a?.name || '').toLowerCase() === 'version.json');
-  if (versionAsset) {
-    return versionAsset;
-  }
-  return assets.find((a) => String(a?.name || '').toLowerCase() === 'update.json') || null;
+  const target = String(filename || '').trim().toLowerCase();
+  return assets.find((a) => String(a?.name || '').trim().toLowerCase() === target) || null;
+}
+
+export function pickManifestAssetFromRelease(release) {
+  return (
+    findReleaseAssetByName(release, 'version.json') ||
+    findReleaseAssetByName(release, 'update.json') ||
+    null
+  );
 }
 
 export function buildReleaseRecord({
@@ -524,43 +534,77 @@ export async function downloadAndVerifyToFile({
   throw lastError || new Error(`Failed downloading ${destPath}`);
 }
 
-async function resolveManifestForRelease({
+async function readManifestFromResponse(res, { expectedSize = 0, expectedSha256 = null, sourceLabel }) {
+  const rawBuffer = Buffer.from(await res.arrayBuffer());
+  if (rawBuffer.length === 0) {
+    throw new Error(`Empty manifest response from ${sourceLabel}`);
+  }
+  if (expectedSize > 0 && rawBuffer.length !== expectedSize) {
+    throw new Error(
+      `Byte size mismatch for ${sourceLabel}: got ${rawBuffer.length}, expected ${expectedSize}`
+    );
+  }
+  const actualSha256 = createHash('sha256').update(rawBuffer).digest('hex').toLowerCase();
+  if (expectedSha256 && actualSha256 !== expectedSha256.toLowerCase()) {
+    throw new Error(
+      `SHA-256 mismatch for ${sourceLabel}: got ${actualSha256}, expected ${expectedSha256}`
+    );
+  }
+  const rawText = rawBuffer.toString('utf8');
+  const parsed = parseJsonManifestStrict(rawText, sourceLabel);
+  return {
+    rawBuffer,
+    rawText,
+    parsed,
+    sha256: actualSha256,
+    source: sourceLabel,
+  };
+}
+
+async function fetchNamedManifestFile({
   repo,
+  filename,
   release,
-  allowRepoFallback,
+  branch,
+  preferBranch = false,
+  allowRepoFallback = true,
   fetchImpl,
   token,
   maxRetries,
   retryBaseMs,
   logger,
 }) {
-  const manifestAsset = pickManifestAssetFromRelease(release);
-  if (manifestAsset?.browser_download_url) {
-    const res = await fetchWithRetry(manifestAsset.browser_download_url, {
+  const tryAsset = async () => {
+    const asset = findReleaseAssetByName(release, filename);
+    if (!asset?.browser_download_url) {
+      return null;
+    }
+    const res = await fetchWithRetry(asset.browser_download_url, {
       fetchImpl,
       token,
       accept: 'application/json',
       maxRetries,
       retryBaseMs,
-      label: `${release.tag_name}/${manifestAsset.name}`,
+      label: `${release.tag_name}/${asset.name}`,
       logger,
     });
-    const rawText = await res.text();
-    const parsed = parseJsonManifestStrict(rawText, `${release.tag_name}/${manifestAsset.name}`);
-    return {
-      rawText,
-      parsed,
-      source: `${release.tag_name} asset (${manifestAsset.name})`,
-    };
-  }
+    return readManifestFromResponse(res, {
+      expectedSize: Number(asset.size) || 0,
+      expectedSha256: extractSha256FromDigest(asset.digest),
+      sourceLabel: `${release.tag_name} asset (${asset.name})`,
+    });
+  };
 
-  if (!allowRepoFallback) {
-    return { rawText: null, parsed: null, source: null };
-  }
+  const tryBranches = async () => {
+    if (!allowRepoFallback && !branch) {
+      return null;
+    }
+    const candidates = preferBranch
+      ? [branch, release?.tag_name, release?.target_commitish, 'main']
+      : [release?.tag_name, release?.target_commitish, 'main'];
+    const refs = Array.from(new Set(candidates.map((r) => String(r || '').trim()).filter(Boolean)));
 
-  const branches = [release.tag_name, 'main'].filter(Boolean);
-  for (const ref of branches) {
-    for (const filename of ['version.json', 'update.json']) {
+    for (const ref of refs) {
       const rawUrl = `https://raw.githubusercontent.com/${repo}/${encodeURIComponent(ref)}/${filename}`;
       try {
         const res = await fetchWithRetry(rawUrl, {
@@ -572,13 +616,9 @@ async function resolveManifestForRelease({
           label: `${ref}/${filename}`,
           logger,
         });
-        const rawText = await res.text();
-        const parsed = parseJsonManifestStrict(rawText, `${ref}/${filename}`);
-        return {
-          rawText,
-          parsed,
-          source: `${ref} repo (${filename})`,
-        };
+        return await readManifestFromResponse(res, {
+          sourceLabel: `${ref} branch (${filename})`,
+        });
       } catch (err) {
         if (err && err.status === 404) {
           continue;
@@ -586,9 +626,80 @@ async function resolveManifestForRelease({
         throw err;
       }
     }
+    return null;
+  };
+
+  if (preferBranch) {
+    return (await tryBranches()) || (await tryAsset());
+  }
+  return (await tryAsset()) || (await tryBranches());
+}
+
+async function resolveManifestsForRelease({
+  repo,
+  release,
+  branch,
+  allowRepoFallback,
+  requireUpdateJson,
+  fetchImpl,
+  token,
+  maxRetries,
+  retryBaseMs,
+  logger,
+}) {
+  const preferBranch = Boolean(branch);
+
+  const [directVersionRes, updateRes] = await Promise.all([
+    fetchNamedManifestFile({
+      repo,
+      filename: 'version.json',
+      release,
+      branch,
+      preferBranch,
+      allowRepoFallback,
+      fetchImpl,
+      token,
+      maxRetries,
+      retryBaseMs,
+      logger,
+    }),
+    fetchNamedManifestFile({
+      repo,
+      filename: 'update.json',
+      release,
+      branch,
+      preferBranch,
+      allowRepoFallback,
+      fetchImpl,
+      token,
+      maxRetries,
+      retryBaseMs,
+      logger,
+    }),
+  ]);
+
+  if (requireUpdateJson && !updateRes) {
+    throw new Error(
+      `Could not locate update.json for release ${release.tag_name}${branch ? ` or branch "${branch}"` : ''}`
+    );
   }
 
-  return { rawText: null, parsed: null, source: null };
+  let versionRes = directVersionRes;
+  let versionFallbackUsed = false;
+  if (!versionRes && updateRes) {
+    versionRes = {
+      ...updateRes,
+      source: `${updateRes.source} (fallback for version.json)`,
+    };
+    versionFallbackUsed = true;
+  }
+
+  return {
+    versionRes,
+    updateRes,
+    versionFallbackUsed,
+    parsed: versionRes?.parsed || updateRes?.parsed || null,
+  };
 }
 
 async function readJsonIfExists(filePath) {
@@ -603,28 +714,35 @@ async function readJsonIfExists(filePath) {
   }
 }
 
-export async function assertNoForbiddenUpdateJson(rootDir) {
-  const stack = [rootDir];
-  while (stack.length > 0) {
-    const current = stack.pop();
-    let entries;
-    try {
-      entries = await fs.readdir(current, { withFileTypes: true });
-    } catch (err) {
-      if (err && err.code === 'ENOENT') {
-        continue;
-      }
-      throw err;
-    }
-    for (const entry of entries) {
-      const fullPath = path.join(current, entry.name);
-      if (entry.isDirectory()) {
-        stack.push(fullPath);
-      } else if (entry.name.toLowerCase() === 'update.json') {
-        throw new Error(`Forbidden file detected: ${fullPath}`);
-      }
-    }
+async function writeBufferIfChanged(targetPath, nextBuffer, { label, logger }) {
+  const rootWebsiteVersionPath = path.resolve(process.cwd(), 'version.json');
+  if (path.resolve(targetPath) === rootWebsiteVersionPath) {
+    throw new Error(`Refusing to overwrite website root version.json (${targetPath})`);
   }
+
+  const existingBuffer = await fs.readFile(targetPath).catch((err) => {
+    if (err && err.code === 'ENOENT') {
+      return null;
+    }
+    throw err;
+  });
+
+  if (existingBuffer && Buffer.compare(existingBuffer, nextBuffer) === 0) {
+    logger.log(`[skip] ${label} already up to date (${nextBuffer.length} bytes)`);
+    return false;
+  }
+
+  await fs.mkdir(path.dirname(targetPath), { recursive: true });
+  const tmpFile = `${targetPath}.tmp-${process.pid}-${Date.now()}`;
+  try {
+    await fs.writeFile(tmpFile, nextBuffer);
+    await fs.rename(tmpFile, targetPath);
+  } catch (err) {
+    await fs.rm(tmpFile, { force: true }).catch(() => {});
+    throw err;
+  }
+  logger.log(`[write] Updated ${label} (${nextBuffer.length} bytes)`);
+  return true;
 }
 
 export async function syncSoftwareReleases(userOptions = {}, deps = {}) {
@@ -632,6 +750,7 @@ export async function syncSoftwareReleases(userOptions = {}, deps = {}) {
     repo: DEFAULT_SOURCE_REPO,
     outDir: DEFAULT_OUT_DIR,
     versionFilter: '',
+    branch: '',
     maxRetries: DEFAULT_MAX_RETRIES,
     force: false,
     latestOnly: false,
@@ -645,6 +764,9 @@ export async function syncSoftwareReleases(userOptions = {}, deps = {}) {
   const syncedAt = deps.nowIso || new Date().toISOString();
 
   logger.log(`[sync] Source repo: ${options.repo}`);
+  if (options.branch) {
+    logger.log(`[sync] Source branch override: ${options.branch}`);
+  }
   logger.log(`[sync] Target directory: ${options.outDir}`);
 
   const releasesUrl = `https://api.github.com/repos/${options.repo}/releases?per_page=100`;
@@ -693,11 +815,12 @@ export async function syncSoftwareReleases(userOptions = {}, deps = {}) {
   const releasesDir = path.join(options.outDir, 'releases');
   const catalogPath = path.join(releasesDir, 'catalog.json');
   const versionManifestPath = path.join(options.outDir, 'version.json');
+  const updateManifestPath = path.join(options.outDir, 'update.json');
   const stagingRoot = path.join(options.outDir, `.sync-staging-${process.pid}-${Date.now()}`);
 
   const existingCatalog = await readJsonIfExists(catalogPath);
-  let latestManifestRawText = null;
-  let latestManifestSource = null;
+  let latestVersionRes = null;
+  let latestUpdateRes = null;
 
   const summary = {
     latestVersion,
@@ -705,6 +828,8 @@ export async function syncSoftwareReleases(userOptions = {}, deps = {}) {
     downloadedFiles: [],
     skippedFiles: [],
     manifestUpdated: false,
+    versionJsonUpdated: false,
+    updateJsonUpdated: false,
     dryRun: options.dryRun,
   };
 
@@ -718,10 +843,12 @@ export async function syncSoftwareReleases(userOptions = {}, deps = {}) {
       const isLatest = idx === 0 && (!options.versionFilter || targetReleases.length === 1);
       logger.log(`[release] Processing ${release.tag_name} -> /app/releases/${version}/`);
 
-      const manifestRes = await resolveManifestForRelease({
+      const resolvedManifests = await resolveManifestsForRelease({
         repo: options.repo,
         release,
+        branch: idx === 0 ? options.branch : '',
         allowRepoFallback: idx === 0,
+        requireUpdateJson: idx === 0,
         fetchImpl,
         token,
         maxRetries: options.maxRetries,
@@ -730,14 +857,15 @@ export async function syncSoftwareReleases(userOptions = {}, deps = {}) {
       });
 
       if (idx === 0) {
-        if (!manifestRes.rawText || !manifestRes.parsed) {
+        if (!resolvedManifests.versionRes || !resolvedManifests.updateRes) {
           throw new Error(
-            `Could not locate software manifest (version.json or update.json) for latest release ${release.tag_name}`
+            `Could not locate required software manifests (version.json & update.json) for latest release ${release.tag_name}`
           );
         }
-        latestManifestRawText = manifestRes.rawText;
-        latestManifestSource = manifestRes.source;
-        logger.log(`[manifest] Resolved from ${latestManifestSource}`);
+        latestVersionRes = resolvedManifests.versionRes;
+        latestUpdateRes = resolvedManifests.updateRes;
+        logger.log(`[manifest] update.json resolved from ${latestUpdateRes.source}`);
+        logger.log(`[manifest] version.json resolved from ${latestVersionRes.source}`);
       }
 
       const rawAssets = Array.isArray(release.assets) ? release.assets : [];
@@ -751,7 +879,9 @@ export async function syncSoftwareReleases(userOptions = {}, deps = {}) {
         const destPath = path.join(releasesDir, version, filename);
         const stagedPath = path.join(stagingRoot, version, filename);
         const expectedSize = Number(asset.size) || 0;
-        const expectedSha256 = resolveAssetExpectedSha256(asset, manifestRes.parsed);
+        const expectedSha256 =
+          resolveAssetExpectedSha256(asset, resolvedManifests.versionRes?.parsed) ||
+          resolveAssetExpectedSha256(asset, resolvedManifests.updateRes?.parsed);
         const classification = classifyAssetPlatform(filename);
 
         if (expectedSize > CLOUDFLARE_PAGES_FILE_LIMIT_BYTES) {
@@ -812,7 +942,7 @@ export async function syncSoftwareReleases(userOptions = {}, deps = {}) {
         buildReleaseRecord({
           release,
           version,
-          manifest: manifestRes.parsed,
+          manifest: resolvedManifests.parsed,
           assets: assetRecords,
           syncedAt,
         })
@@ -862,18 +992,33 @@ export async function syncSoftwareReleases(userOptions = {}, deps = {}) {
       syncedAt,
     });
 
-    if (latestManifestRawText && (!options.versionFilter || normalizeVersionDir(options.versionFilter) === mergedCatalog.latestVersion)) {
-      const normalizedJsonText = `${latestManifestRawText.trimEnd()}\n`;
-      const existingManifestText = await fs.readFile(versionManifestPath, 'utf8').catch(() => null);
-      if (existingManifestText !== normalizedJsonText) {
-        const tmpManifest = `${versionManifestPath}.tmp-${process.pid}`;
-        await fs.writeFile(tmpManifest, normalizedJsonText, 'utf8');
-        await fs.rename(tmpManifest, versionManifestPath);
-        summary.manifestUpdated = true;
-        logger.log(`[write] Updated ${path.relative(process.cwd(), versionManifestPath)}`);
-      } else {
-        logger.log(`[skip] ${path.relative(process.cwd(), versionManifestPath)} already up to date`);
+    const shouldUpdateAppManifests =
+      Boolean(options.branch) ||
+      !options.versionFilter ||
+      normalizeVersionDir(options.versionFilter) === mergedCatalog.latestVersion;
+
+    if (shouldUpdateAppManifests) {
+      if (latestVersionRes?.rawBuffer) {
+        summary.versionJsonUpdated = await writeBufferIfChanged(
+          versionManifestPath,
+          latestVersionRes.rawBuffer,
+          {
+            label: path.relative(process.cwd(), versionManifestPath),
+            logger,
+          }
+        );
       }
+      if (latestUpdateRes?.rawBuffer) {
+        summary.updateJsonUpdated = await writeBufferIfChanged(
+          updateManifestPath,
+          latestUpdateRes.rawBuffer,
+          {
+            label: path.relative(process.cwd(), updateManifestPath),
+            logger,
+          }
+        );
+      }
+      summary.manifestUpdated = summary.versionJsonUpdated || summary.updateJsonUpdated;
     }
 
     const existingCatalogComparable = existingCatalog
@@ -889,7 +1034,6 @@ export async function syncSoftwareReleases(userOptions = {}, deps = {}) {
       logger.log(`[skip] ${path.relative(process.cwd(), catalogPath)} unchanged`);
     }
 
-    await assertNoForbiddenUpdateJson(options.outDir);
     return summary;
   } finally {
     await fs.rm(stagingRoot, { recursive: true, force: true }).catch(() => {});
@@ -910,6 +1054,7 @@ if (isDirectExecution) {
         '  --repo <owner/repo>     Source GitHub repository (default: esahhk/nightcord-software)',
         '  --out-dir <path>        Destination directory (default: public/app)',
         '  --version <tag>         Sync only a specific release tag (e.g. v2.7.6)',
+        '  --branch <ref>          Prefer pulling version.json & update.json from a specific branch',
         '  --latest-only           Only check/sync the latest release',
         '  --max-retries <n>       Download retry attempts (default: 3)',
         '  --force                 Re-download and re-verify existing files',
@@ -922,7 +1067,7 @@ if (isDirectExecution) {
   syncSoftwareReleases(args)
     .then((summary) => {
       console.log(
-        `[done] Synced ${summary.releasesProcessed} release(s), downloaded=${summary.downloadedFiles.length}, skipped=${summary.skippedFiles.length}, latest=${summary.latestVersion}`
+        `[done] Synced ${summary.releasesProcessed} release(s), downloaded=${summary.downloadedFiles.length}, skipped=${summary.skippedFiles.length}, versionJsonUpdated=${summary.versionJsonUpdated}, updateJsonUpdated=${summary.updateJsonUpdated}, latest=${summary.latestVersion}`
       );
     })
     .catch((error) => {

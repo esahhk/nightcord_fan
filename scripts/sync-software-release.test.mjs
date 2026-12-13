@@ -5,17 +5,17 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  assertNoForbiddenUpdateJson,
   classifyAssetPlatform,
   compareVersionsDesc,
   mergeReleaseCatalog,
   normalizeVersionDir,
+  parseCliArgs,
   pickManifestAssetFromRelease,
   resolveAssetExpectedSha256,
   syncSoftwareReleases,
 } from './sync-software-release.mjs';
 
-test('normalizeVersionDir and compareVersionsDesc handle versions safely', () => {
+test('normalizeVersionDir, compareVersionsDesc, and parseCliArgs handle versions and --branch safely', () => {
   assert.equal(normalizeVersionDir('v2.7.6'), '2.7.6');
   assert.equal(normalizeVersionDir('2.7.2'), '2.7.2');
   assert.throws(() => normalizeVersionDir('../bad'));
@@ -23,6 +23,11 @@ test('normalizeVersionDir and compareVersionsDesc handle versions safely', () =>
 
   const sorted = ['2.7.1', 'v2.7.6', '2.7.2', 'v2.10.0'].sort(compareVersionsDesc);
   assert.deepEqual(sorted, ['v2.10.0', 'v2.7.6', '2.7.2', '2.7.1']);
+
+  const parsed = parseCliArgs(['--branch', 'main', '--version=v2.7.6', '--dry-run']);
+  assert.equal(parsed.branch, 'main');
+  assert.equal(parsed.versionFilter, 'v2.7.6');
+  assert.equal(parsed.dryRun, true);
 });
 
 test('classifyAssetPlatform identifies APK, Windows, macOS, Linux, iOS formats accurately', () => {
@@ -95,7 +100,7 @@ test('pickManifestAssetFromRelease and resolveAssetExpectedSha256 read version.j
   );
 });
 
-test('syncSoftwareReleases writes /app/version.json, preserves history, skips existing files, and never writes update.json', async () => {
+test('syncSoftwareReleases syncs both version.json and update.json verbatim, preserves history & previous files on error', async () => {
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'nc-sync-test-'));
   const outDir = path.join(tmpDir, 'app');
 
@@ -105,7 +110,7 @@ test('syncSoftwareReleases writes /app/version.json, preserves history, skips ex
     const exeBytes = Buffer.from('fake-exe-binary-content');
     const exeHash = createHash('sha256').update(exeBytes).digest('hex');
 
-    const manifestObj = {
+    const versionManifestObj = {
       schemaVersion: 1,
       updatedAt: '2026-12-11T00:07:45.348Z',
       platforms: {
@@ -117,7 +122,15 @@ test('syncSoftwareReleases writes /app/version.json, preserves history, skips ex
         },
       },
     };
-    const manifestRaw = JSON.stringify(manifestObj, null, 2);
+    const versionManifestRaw = `${JSON.stringify(versionManifestObj, null, 2)}\n`;
+    const versionManifestBytes = Buffer.from(versionManifestRaw, 'utf8');
+    const versionManifestHash = createHash('sha256').update(versionManifestBytes).digest('hex');
+
+    // Intentionally use CRLF and no trailing newline to verify byte-for-byte verbatim sync of update.json
+    const updateManifestRaw =
+      '{\r\n  "schemaVersion": 1,\r\n  "updatedAt": "2026-12-11T00:07:45.348Z",\r\n  "channel": "stable",\r\n  "platforms": {\r\n    "android": {\r\n      "latestVersion": "2.7.6"\r\n    }\r\n  }\r\n}';
+    const updateManifestBytes = Buffer.from(updateManifestRaw, 'utf8');
+    const updateManifestHash = createHash('sha256').update(updateManifestBytes).digest('hex');
 
     const downloadCalls = [];
     const fakeFetch = async (url) => {
@@ -135,7 +148,14 @@ test('syncSoftwareReleases writes /app/version.json, preserves history, skips ex
                 {
                   name: 'update.json',
                   browser_download_url: 'https://dl.test/v2.7.6/update.json',
-                  size: Buffer.byteLength(manifestRaw),
+                  size: updateManifestBytes.length,
+                  digest: `sha256:${updateManifestHash}`,
+                },
+                {
+                  name: 'version.json',
+                  browser_download_url: 'https://dl.test/v2.7.6/version.json',
+                  size: versionManifestBytes.length,
+                  digest: `sha256:${versionManifestHash}`,
                 },
                 {
                   name: 'Nightcord-v2.7.6-android-release.apk',
@@ -165,7 +185,10 @@ test('syncSoftwareReleases writes /app/version.json, preserves history, skips ex
         );
       }
       if (url.endsWith('/update.json')) {
-        return new Response(manifestRaw, { status: 200 });
+        return new Response(updateManifestBytes, { status: 200 });
+      }
+      if (url.endsWith('/version.json')) {
+        return new Response(versionManifestBytes, { status: 200 });
       }
       if (url.endsWith('/app.apk')) {
         return new Response(apkBytes, { status: 200 });
@@ -185,18 +208,24 @@ test('syncSoftwareReleases writes /app/version.json, preserves history, skips ex
     assert.equal(first.latestVersion, '2.7.6');
     assert.equal(first.downloadedFiles.length, 2);
     assert.equal(first.skippedFiles.length, 0);
+    assert.equal(first.versionJsonUpdated, true);
+    assert.equal(first.updateJsonUpdated, true);
     assert.equal(first.manifestUpdated, true);
 
-    const savedManifestText = await fs.readFile(path.join(outDir, 'version.json'), 'utf8');
-    assert.deepEqual(JSON.parse(savedManifestText), manifestObj);
-    await assertNoForbiddenUpdateJson(outDir);
+    const savedVersionRaw = await fs.readFile(path.join(outDir, 'version.json'));
+    const savedUpdateRaw = await fs.readFile(path.join(outDir, 'update.json'));
+    assert.equal(Buffer.compare(savedVersionRaw, versionManifestBytes), 0);
+    assert.equal(Buffer.compare(savedUpdateRaw, updateManifestBytes), 0);
+
+    const outEntries = await fs.readdir(outDir);
+    assert.deepEqual(outEntries.sort(), ['releases', 'update.json', 'version.json']);
 
     const savedCatalog = JSON.parse(await fs.readFile(path.join(outDir, 'releases/catalog.json'), 'utf8'));
     assert.equal(savedCatalog.releases.length, 2);
     assert.equal(savedCatalog.releases[0].version, '2.7.6');
     assert.equal(savedCatalog.releases[1].version, '2.7.1');
 
-    // Second run skips already-synced files
+    // Second run skips already-synced files and leaves manifests untouched
     downloadCalls.length = 0;
     const second = await syncSoftwareReleases(
       { outDir, maxRetries: 2 },
@@ -204,10 +233,12 @@ test('syncSoftwareReleases writes /app/version.json, preserves history, skips ex
     );
     assert.equal(second.downloadedFiles.length, 0);
     assert.equal(second.skippedFiles.length, 2);
+    assert.equal(second.versionJsonUpdated, false);
+    assert.equal(second.updateJsonUpdated, false);
     assert.equal(second.manifestUpdated, false);
     assert.equal(downloadCalls.some((u) => u.endsWith('/app.apk') || u.endsWith('/setup.exe')), false);
 
-    // Failed sync on corrupted SHA-256 preserves old files untouched
+    // Failed sync on corrupted SHA-256 preserves BOTH previous version.json and update.json untouched
     const badFetch = async (url) => {
       if (url.includes('/releases?')) {
         return new Response(
@@ -221,6 +252,10 @@ test('syncSoftwareReleases writes /app/version.json, preserves history, skips ex
                   browser_download_url: 'https://dl.test/v2.8.0/version.json',
                 },
                 {
+                  name: 'update.json',
+                  browser_download_url: 'https://dl.test/v2.8.0/update.json',
+                },
+                {
                   name: 'Nightcord-v2.8.0.apk',
                   browser_download_url: 'https://dl.test/v2.8.0/bad.apk',
                   size: 4,
@@ -232,7 +267,7 @@ test('syncSoftwareReleases writes /app/version.json, preserves history, skips ex
           { status: 200 }
         );
       }
-      if (url.endsWith('/version.json')) {
+      if (url.endsWith('/version.json') || url.endsWith('/update.json')) {
         return new Response(JSON.stringify({ schemaVersion: 2, updatedAt: '2026-12-12' }), { status: 200 });
       }
       return new Response(Buffer.from('test'), { status: 200 });
@@ -247,8 +282,10 @@ test('syncSoftwareReleases writes /app/version.json, preserves history, skips ex
       /SHA-256 mismatch/
     );
 
-    const preservedManifest = JSON.parse(await fs.readFile(path.join(outDir, 'version.json'), 'utf8'));
-    assert.equal(preservedManifest.platforms.android.latestVersion, '2.7.6');
+    const preservedVersion = await fs.readFile(path.join(outDir, 'version.json'));
+    const preservedUpdate = await fs.readFile(path.join(outDir, 'update.json'));
+    assert.equal(Buffer.compare(preservedVersion, versionManifestBytes), 0);
+    assert.equal(Buffer.compare(preservedUpdate, updateManifestBytes), 0);
 
     const merged = mergeReleaseCatalog({
       existingCatalog: savedCatalog,
@@ -257,6 +294,79 @@ test('syncSoftwareReleases writes /app/version.json, preserves history, skips ex
       syncedAt: '2026-12-12T00:00:00Z',
     });
     assert.equal(merged.releases.length, 2);
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('syncSoftwareReleases supports pulling manifests from a specified branch and refuses to overwrite root version.json', async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'nc-branch-test-'));
+  const outDir = path.join(tmpDir, 'app');
+
+  try {
+    const apkBytes = Buffer.from('branch-apk-bytes');
+    const apkHash = createHash('sha256').update(apkBytes).digest('hex');
+    const branchUpdateRaw = Buffer.from('{"schemaVersion":1,"source":"branch-update"}\n', 'utf8');
+    const branchVersionRaw = Buffer.from('{"schemaVersion":1,"source":"branch-version"}\n', 'utf8');
+
+    const branchFetch = async (url) => {
+      if (url.includes('/releases?')) {
+        return new Response(
+          JSON.stringify([
+            {
+              tag_name: 'v2.7.6',
+              published_at: '2026-12-11T00:07:53Z',
+              assets: [
+                {
+                  name: 'update.json',
+                  browser_download_url: 'https://dl.test/v2.7.6/update.json',
+                },
+                {
+                  name: 'Nightcord-v2.7.6-android-release.apk',
+                  browser_download_url: 'https://dl.test/v2.7.6/app.apk',
+                  size: apkBytes.length,
+                  digest: `sha256:${apkHash}`,
+                },
+              ],
+            },
+          ]),
+          { status: 200 }
+        );
+      }
+      if (url.includes('/raw.githubusercontent.com/') || url.includes('raw.githubusercontent.com')) {
+        if (url.includes('/release-prep/update.json')) {
+          return new Response(branchUpdateRaw, { status: 200 });
+        }
+        if (url.includes('/release-prep/version.json')) {
+          return new Response(branchVersionRaw, { status: 200 });
+        }
+      }
+      if (url.endsWith('/app.apk')) {
+        return new Response(apkBytes, { status: 200 });
+      }
+      return new Response('not found', { status: 404 });
+    };
+
+    const silentLogger = { log: () => {}, warn: () => {}, error: () => {} };
+    const result = await syncSoftwareReleases(
+      { outDir, branch: 'release-prep', maxRetries: 1 },
+      { fetchImpl: branchFetch, logger: silentLogger, retryBaseMs: 1 }
+    );
+
+    assert.equal(result.updateJsonUpdated, true);
+    assert.equal(result.versionJsonUpdated, true);
+    assert.equal(Buffer.compare(await fs.readFile(path.join(outDir, 'update.json')), branchUpdateRaw), 0);
+    assert.equal(Buffer.compare(await fs.readFile(path.join(outDir, 'version.json')), branchVersionRaw), 0);
+
+    // Guard against overwriting repository root version.json
+    await assert.rejects(
+      () =>
+        syncSoftwareReleases(
+          { outDir: process.cwd(), branch: 'release-prep', maxRetries: 1 },
+          { fetchImpl: branchFetch, logger: silentLogger, retryBaseMs: 1 }
+        ),
+      /Refusing to overwrite website root version\.json/
+    );
   } finally {
     await fs.rm(tmpDir, { recursive: true, force: true });
   }

@@ -6,7 +6,12 @@ on:
   workflow_dispatch:
     inputs:
       version_tag:
-        description: '可选：仅同步指定 Release Tag（例如 v2.7.6，留空则检查全部发布）'
+        description: '可选：仅同步指定 Release Tag（例如 v2.7.6，留空则自动检查全部发布）'
+        required: false
+        default: ''
+        type: string
+      source_branch:
+        description: '可选：优先从指定分支拉取 version.json 与 update.json（例如 main，留空则优先使用最新 Release）'
         required: false
         default: ''
         type: string
@@ -37,22 +42,19 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Sync Release assets and manifest from esahhk/nightcord-software
+      - name: Sync Release assets, version.json, and update.json from esahhk/nightcord-software
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NIGHTCORD_SYNC_VERSION: ${{ inputs.version_tag || '' }}
+          NIGHTCORD_SYNC_BRANCH: ${{ inputs.source_branch || '' }}
           NIGHTCORD_SYNC_FORCE: ${{ inputs.force_reverify || false }}
         run: |
           node scripts/sync-software-release.mjs
 
-      - name: Verify no update.json was added
+      - name: Verify synced manifests and website root version.json preservation
         run: |
-          FORBIDDEN=$(find . -name 'update.json' -not -path './node_modules/*' -not -path './.git/*')
-          if [ -n "$FORBIDDEN" ]; then
-            echo "Forbidden update.json file(s) found:"
-            echo "$FORBIDDEN"
-            exit 1
-          fi
+          git diff --quiet -- version.json
+          node -e "const fs=require('fs'); for (const p of ['public/app/version.json', 'public/app/update.json']) { JSON.parse(fs.readFileSync(p, 'utf8')); }"
 
       - name: Check for synced changes and commit
         id: git_check
@@ -61,13 +63,13 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           if [ -z "$(git status --porcelain -- public/app)" ]; then
-            echo "No new software release changes to commit."
+            echo "No new software release or manifest changes to commit."
             exit 0
           fi
 
           git add public/app
           LATEST_VER=$(node -e "const c=require('./public/app/releases/catalog.json'); console.log(c.latestVersion || 'unknown')")
-          git commit -m "chore(release): sync nightcord-software v${LATEST_VER}"
+          git commit -m "chore(release): sync nightcord-software v${LATEST_VER} manifests and assets"
 
           for attempt in 1 2 3; do
             if git push origin HEAD:${{ github.ref_name }}; then
