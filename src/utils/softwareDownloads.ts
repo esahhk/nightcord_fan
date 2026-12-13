@@ -1,4 +1,8 @@
 export type SoftwarePlatformId = 'android' | 'windows' | 'macos' | 'linux' | 'ios';
+export type DownloadSourceMode = 'primary' | 'github';
+
+export const PRIMARY_DOWNLOAD_ORIGIN = 'https://download.esahhk.xyz';
+export const DEFAULT_UPSTREAM_REPO = 'esahhk/nightcord-software';
 
 export const STRICT_PLATFORM_ORDER: readonly SoftwarePlatformId[] = [
   'android',
@@ -7,6 +11,11 @@ export const STRICT_PLATFORM_ORDER: readonly SoftwarePlatformId[] = [
   'linux',
   'ios',
 ] as const;
+
+export interface ResolvedAssetDownloadUrls {
+  primaryUrl: string;
+  githubUrl: string;
+}
 
 export interface UpstreamPlatformManifestEntry {
   latestVersion?: string;
@@ -81,6 +90,75 @@ export interface NavigatorPlatformInput {
   platform?: string;
   maxTouchPoints?: number;
   userAgentDataPlatform?: string;
+}
+
+function extractGithubRepoFromReleaseUrl(releaseUrl: string | undefined): string | null {
+  if (!releaseUrl) return null;
+  const match = releaseUrl.match(/^https?:\/\/github\.com\/([^/\s]+\/[^/\s]+?)(?:\/|$)/i);
+  return match ? match[1] : null;
+}
+
+function findManifestGithubDownloadUrl(
+  manifest: SoftwareVersionManifest | null | undefined,
+  filename: string
+): string | null {
+  const platforms = manifest?.platforms;
+  if (!platforms) return null;
+  const target = filename.trim().toLowerCase();
+  const entries = Object.values(platforms);
+  for (let i = 0; i < entries.length; i += 1) {
+    const entry = entries[i];
+    if (!entry) continue;
+    if (entry.downloadUrl) {
+      const urlName = deriveFilenameFromUrl(entry.downloadUrl, '').toLowerCase();
+      const entryFile = (entry.fileName || '').trim().toLowerCase();
+      if (urlName === target || entryFile === target) {
+        return entry.downloadUrl;
+      }
+    }
+    if (entry.msiUrl) {
+      const msiName = deriveFilenameFromUrl(entry.msiUrl, '').toLowerCase();
+      if (msiName === target) {
+        return entry.msiUrl;
+      }
+    }
+  }
+  return null;
+}
+
+export function resolveAssetDownloadUrls(
+  release: Pick<SyncedReleaseEntry, 'version' | 'tagName' | 'releaseUrl' | 'manifest'>,
+  asset: Pick<SyncedReleaseAsset, 'name' | 'path'>,
+  sourceRepo: string = DEFAULT_UPSTREAM_REPO,
+  fallbackManifest: SoftwareVersionManifest | null = null
+): ResolvedAssetDownloadUrls {
+  const cleanVersion = String(release.version || '').trim().replace(/^v(?=\d)/i, '');
+  const filename = String(asset.name || '').trim();
+  const encodedFile = encodeURIComponent(filename);
+  const encodedVersion = encodeURIComponent(cleanVersion);
+
+  const primaryUrl = cleanVersion && filename
+    ? `${PRIMARY_DOWNLOAD_ORIGIN}/app/releases/${encodedVersion}/${encodedFile}`
+    : `${PRIMARY_DOWNLOAD_ORIGIN}${asset.path.startsWith('/') ? asset.path : `/${asset.path}`}`;
+
+  const manifestUrl =
+    findManifestGithubDownloadUrl(release.manifest, filename) ||
+    findManifestGithubDownloadUrl(fallbackManifest, filename);
+  if (manifestUrl) {
+    return { primaryUrl, githubUrl: manifestUrl };
+  }
+
+  const repo =
+    extractGithubRepoFromReleaseUrl(release.releaseUrl) ||
+    (sourceRepo && sourceRepo.trim()) ||
+    DEFAULT_UPSTREAM_REPO;
+  const tag = String(release.tagName || (cleanVersion ? `v${cleanVersion}` : '')).trim();
+  const githubUrl = `https://github.com/${repo}/releases/download/${encodeURIComponent(tag)}/${encodedFile}`;
+
+  return {
+    primaryUrl,
+    githubUrl,
+  };
 }
 
 export function detectUserPlatform(

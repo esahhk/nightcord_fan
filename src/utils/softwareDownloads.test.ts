@@ -7,6 +7,7 @@ import {
   detectUserPlatform,
   formatBinarySize,
   loadSyncedSoftwareData,
+  resolveAssetDownloadUrls,
   resolveReleaseNotes,
   type SyncedReleaseEntry,
 } from './softwareDownloads';
@@ -137,6 +138,98 @@ test('buildPlatformDownloadGroups enforces APK first, then Windows, macOS, Linux
   );
   assert.equal(groups[2].assets.length, 0);
   assert.equal(resolveReleaseNotes(sampleRelease), 'debug，封装');
+});
+
+test('resolveAssetDownloadUrls maps primary downloads to download.esahhk.xyz and backup to GitHub Releases', () => {
+  const release277: SyncedReleaseEntry = {
+    version: '2.7.7',
+    tagName: 'v2.7.7',
+    name: 'Nightcord v2.7.7',
+    prerelease: false,
+    publishedAt: '2026-12-13T07:23:40Z',
+    releaseUrl: 'https://github.com/esahhk/nightcord-software/releases/tag/v2.7.7',
+    changelog: '',
+    manifest: {
+      schemaVersion: 1,
+      platforms: {
+        android: {
+          fileName: 'Nightcord-v2.7.7-android-release.apk',
+          downloadUrl:
+            'https://github.com/esahhk/nightcord-software/releases/download/v2.7.7/Nightcord-v2.7.7-android-release.apk',
+        },
+        windows: {
+          fileName: 'Nightcord-v2.7.7-windows-x64-setup.exe',
+          downloadUrl:
+            'https://github.com/esahhk/nightcord-software/releases/download/v2.7.7/Nightcord-v2.7.7-windows-x64-setup.exe',
+          msiUrl:
+            'https://github.com/esahhk/nightcord-software/releases/download/v2.7.7/Nightcord-v2.7.7-windows-x64.msi',
+        },
+      },
+    },
+    assets: [],
+  };
+
+  assert.deepEqual(
+    resolveAssetDownloadUrls(release277, {
+      name: 'Nightcord-v2.7.7-android-release.apk',
+      path: '/app/releases/2.7.7/Nightcord-v2.7.7-android-release.apk',
+    }),
+    {
+      primaryUrl: 'https://download.esahhk.xyz/app/releases/2.7.7/Nightcord-v2.7.7-android-release.apk',
+      githubUrl:
+        'https://github.com/esahhk/nightcord-software/releases/download/v2.7.7/Nightcord-v2.7.7-android-release.apk',
+    }
+  );
+
+  // AAB without explicit manifest downloadUrl falls back to canonical GitHub Release download URL
+  assert.deepEqual(
+    resolveAssetDownloadUrls(release277, {
+      name: 'Nightcord-v2.7.7-android-release.aab',
+      path: '/app/releases/2.7.7/Nightcord-v2.7.7-android-release.aab',
+    }),
+    {
+      primaryUrl: 'https://download.esahhk.xyz/app/releases/2.7.7/Nightcord-v2.7.7-android-release.aab',
+      githubUrl:
+        'https://github.com/esahhk/nightcord-software/releases/download/v2.7.7/Nightcord-v2.7.7-android-release.aab',
+    }
+  );
+
+  // MSI matches manifest msiUrl cleanly
+  assert.deepEqual(
+    resolveAssetDownloadUrls(release277, {
+      name: 'Nightcord-v2.7.7-windows-x64.msi',
+      path: '/app/releases/2.7.7/Nightcord-v2.7.7-windows-x64.msi',
+    }),
+    {
+      primaryUrl: 'https://download.esahhk.xyz/app/releases/2.7.7/Nightcord-v2.7.7-windows-x64.msi',
+      githubUrl:
+        'https://github.com/esahhk/nightcord-software/releases/download/v2.7.7/Nightcord-v2.7.7-windows-x64.msi',
+    }
+  );
+
+  // Historical release without manifest (e.g. v2.7.2) resolves both mirrors cleanly
+  const historical272: SyncedReleaseEntry = {
+    version: '2.7.2',
+    tagName: 'v2.7.2',
+    name: 'Nightcord v2.7.2',
+    prerelease: false,
+    publishedAt: '2026-12-09T18:29:30Z',
+    releaseUrl: 'https://github.com/esahhk/nightcord-software/releases/tag/v2.7.2',
+    changelog: '',
+    manifest: null,
+    assets: [],
+  };
+  assert.deepEqual(
+    resolveAssetDownloadUrls(historical272, {
+      name: 'Nightcord-v2.7.2-android-release.apk',
+      path: '/app/releases/2.7.2/Nightcord-v2.7.2-android-release.apk',
+    }),
+    {
+      primaryUrl: 'https://download.esahhk.xyz/app/releases/2.7.2/Nightcord-v2.7.2-android-release.apk',
+      githubUrl:
+        'https://github.com/esahhk/nightcord-software/releases/download/v2.7.2/Nightcord-v2.7.2-android-release.apk',
+    }
+  );
 });
 
 test('formatBinarySize, route matcher, and fallback manifest loader work accurately', async () => {

@@ -8,7 +8,9 @@ import {
   formatBinarySize,
   formatReleaseDateLabel,
   loadSyncedSoftwareData,
+  resolveAssetDownloadUrls,
   resolveReleaseNotes,
+  type DownloadSourceMode,
   type LoadedSoftwareData,
   type SoftwarePlatformId,
 } from '../utils/softwareDownloads';
@@ -87,6 +89,7 @@ export function SoftwareDownloadPage({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [lastErrorReport, setLastErrorReport] = useState<ErrorDiagnosticReport | null>(null);
   const [copiedSha, setCopiedSha] = useState<string | null>(null);
+  const [downloadSource, setDownloadSource] = useState<DownloadSourceMode>('primary');
 
   const detectedPlatform = useMemo<SoftwarePlatformId | 'unknown'>(() => {
     if (typeof navigator === 'undefined') {
@@ -185,6 +188,20 @@ export function SoftwareDownloadPage({
       null
     );
   }, [platformGroups]);
+
+  const primaryApkUrls = useMemo(() => {
+    if (!activeRelease || !primaryApkAsset) {
+      return null;
+    }
+    const isLatest =
+      !data?.catalog.latestVersion || activeRelease.version === data.catalog.latestVersion;
+    return resolveAssetDownloadUrls(
+      activeRelease,
+      primaryApkAsset,
+      data?.catalog.sourceRepo,
+      isLatest ? data?.latestManifest ?? null : null
+    );
+  }, [activeRelease, data, primaryApkAsset]);
 
   const releaseNotesText = useMemo(() => {
     if (!activeRelease) {
@@ -368,60 +385,120 @@ export function SoftwareDownloadPage({
                     <p className="mt-1 text-[12px] text-[#A8A0B9]">{t.downloadsApkPriorityNote}</p>
                   </div>
 
-                  {primaryApkAsset && (
+                  {primaryApkAsset && primaryApkUrls && (
                     <div className="flex shrink-0 flex-col items-stretch gap-2 sm:items-end">
                       <a
-                        href={primaryApkAsset.path}
+                        href={
+                          downloadSource === 'github'
+                            ? primaryApkUrls.githubUrl
+                            : primaryApkUrls.primaryUrl
+                        }
                         download={primaryApkAsset.name}
+                        rel="noopener noreferrer"
                         data-action="downloads-hero-apk"
+                        data-source={downloadSource}
                         className="inline-flex min-h-[42px] items-center justify-center gap-2 whitespace-nowrap rounded-[8px] bg-[#45DDFD] px-5 py-2.5 text-[13px] font-bold text-[#29203B] transition-colors hover:brightness-110"
                       >
                         <span>
                           {t.downloadsBtnLabel} APK ({formatBinarySize(primaryApkAsset.size)})
                         </span>
                       </a>
-                      <a
-                        href="/app/version.json"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-right text-[11.5px] font-medium text-[#C5BED4] underline decoration-[#6B6483] underline-offset-2 hover:text-white"
-                      >
-                        {t.downloadsManifestLinkLabel}
-                      </a>
+                      <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-[11.5px]">
+                        <button
+                          type="button"
+                          data-action="downloads-toggle-backup"
+                          onClick={() =>
+                            setDownloadSource((prev) => (prev === 'primary' ? 'github' : 'primary'))
+                          }
+                          className="cursor-pointer whitespace-nowrap font-medium text-[#45DDFD] underline decoration-[#45DDFD]/50 underline-offset-2 hover:text-white"
+                        >
+                          {downloadSource === 'primary'
+                            ? t.downloadsSwitchToGithubBtn
+                            : t.downloadsSwitchToPrimaryBtn}
+                        </button>
+                        <a
+                          href="/app/version.json"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="whitespace-nowrap font-medium text-[#C5BED4] underline decoration-[#6B6483] underline-offset-2 hover:text-white"
+                        >
+                          {t.downloadsManifestLinkLabel}
+                        </a>
+                      </div>
                     </div>
                   )}
                 </div>
 
-                {data.catalog.releases.length > 0 && (
-                  <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[#52486E] pt-4">
-                    <span className="mr-1 text-[12px] font-medium text-[#B8B0C8]">
-                      {t.downloadsVersionSelectLabel}
+                <div className="mt-5 flex flex-col gap-3 border-t border-[#52486E] pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                  {data.catalog.releases.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="mr-1 text-[12px] font-medium text-[#B8B0C8]">
+                        {t.downloadsVersionSelectLabel}
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1 rounded-[8px] border border-[#2C2946] bg-[#29203B] p-1">
+                        {data.catalog.releases.map((rel) => {
+                          const isSelected = rel.version === activeRelease.version;
+                          const isLatest = rel.version === data.catalog.latestVersion;
+                          return (
+                            <button
+                              key={rel.version}
+                              type="button"
+                              data-action={`select-release-${rel.version}`}
+                              aria-pressed={isSelected}
+                              onClick={() => setSelectedVersion(rel.version)}
+                              className={`cursor-pointer whitespace-nowrap rounded-[6px] px-3 py-1.5 text-[12px] font-medium tabular-nums transition-colors ${
+                                isSelected
+                                  ? 'bg-[#6B6483] text-white'
+                                  : 'text-[#C5BED4] hover:text-white'
+                              }`}
+                            >
+                              {rel.tagName}
+                              {isLatest ? ` (${t.downloadsLatestLabel})` : ''}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[12px] font-medium text-[#B8B0C8]">
+                      {t.downloadsSourceLabel}
                     </span>
-                    <div className="flex flex-wrap items-center gap-1 rounded-[8px] border border-[#2C2946] bg-[#29203B] p-1">
-                      {data.catalog.releases.map((rel) => {
-                        const isSelected = rel.version === activeRelease.version;
-                        const isLatest = rel.version === data.catalog.latestVersion;
-                        return (
-                          <button
-                            key={rel.version}
-                            type="button"
-                            data-action={`select-release-${rel.version}`}
-                            aria-pressed={isSelected}
-                            onClick={() => setSelectedVersion(rel.version)}
-                            className={`cursor-pointer whitespace-nowrap rounded-[6px] px-3 py-1.5 text-[12px] font-medium tabular-nums transition-colors ${
-                              isSelected
-                                ? 'bg-[#6B6483] text-white'
-                                : 'text-[#C5BED4] hover:text-white'
-                            }`}
-                          >
-                            {rel.tagName}
-                            {isLatest ? ` (${t.downloadsLatestLabel})` : ''}
-                          </button>
-                        );
-                      })}
+                    <div
+                      role="group"
+                      aria-label={t.downloadsSourceLabel}
+                      className="flex flex-wrap items-center gap-1 rounded-[8px] border border-[#2C2946] bg-[#29203B] p-1"
+                    >
+                      <button
+                        type="button"
+                        data-action="select-source-primary"
+                        aria-pressed={downloadSource === 'primary'}
+                        onClick={() => setDownloadSource('primary')}
+                        className={`cursor-pointer whitespace-nowrap rounded-[6px] px-2.5 py-1.5 text-[12px] font-medium transition-colors ${
+                          downloadSource === 'primary'
+                            ? 'bg-[#6B6483] text-white'
+                            : 'text-[#C5BED4] hover:text-white'
+                        }`}
+                      >
+                        {t.downloadsSourcePrimaryBtn}
+                      </button>
+                      <button
+                        type="button"
+                        data-action="select-source-github"
+                        aria-pressed={downloadSource === 'github'}
+                        onClick={() => setDownloadSource('github')}
+                        className={`cursor-pointer whitespace-nowrap rounded-[6px] px-2.5 py-1.5 text-[12px] font-medium transition-colors ${
+                          downloadSource === 'github'
+                            ? 'bg-[#6B6483] text-white'
+                            : 'text-[#C5BED4] hover:text-white'
+                        }`}
+                      >
+                        {t.downloadsSourceGithubBtn}
+                      </button>
                     </div>
                   </div>
-                )}
+                </div>
               </section>
 
               <section
@@ -477,6 +554,27 @@ export function SoftwareDownloadPage({
                             const isPrimaryApk =
                               group.platform === 'android' && asset.format.toUpperCase() === 'APK';
                             const isShaCopied = copiedSha === asset.sha256;
+                            const isLatest =
+                              !data?.catalog.latestVersion ||
+                              activeRelease.version === data.catalog.latestVersion;
+                            const assetUrls = resolveAssetDownloadUrls(
+                              activeRelease,
+                              asset,
+                              data.catalog.sourceRepo,
+                              isLatest ? data.latestManifest : null
+                            );
+                            const activeHref =
+                              downloadSource === 'github'
+                                ? assetUrls.githubUrl
+                                : assetUrls.primaryUrl;
+                            const fallbackHref =
+                              downloadSource === 'github'
+                                ? assetUrls.primaryUrl
+                                : assetUrls.githubUrl;
+                            const fallbackLabel =
+                              downloadSource === 'github'
+                                ? t.downloadsPrimaryLinkLabel
+                                : t.downloadsBackupLinkLabel;
                             return (
                               <div
                                 key={asset.name}
@@ -511,18 +609,31 @@ export function SoftwareDownloadPage({
                                   )}
                                 </div>
 
-                                <a
-                                  href={asset.path}
-                                  download={asset.name}
-                                  data-action={`download-asset-${asset.name}`}
-                                  className={`inline-flex min-h-[36px] shrink-0 items-center justify-center whitespace-nowrap rounded-[7px] px-4 py-1.5 text-[12px] transition-colors ${
-                                    isPrimaryApk || asset.isPrimary
-                                      ? 'bg-[#45DDFD] font-bold text-[#29203B] hover:brightness-110'
-                                      : 'border border-[#6B6483] bg-[#51476A] font-medium text-[#EFEBF5] hover:border-[#45DDFD]/60 hover:bg-[#5E547A]'
-                                  }`}
-                                >
-                                  {t.downloadsBtnLabel} ({asset.format})
-                                </a>
+                                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                                  <a
+                                    href={fallbackHref}
+                                    download={asset.name}
+                                    rel="noopener noreferrer"
+                                    data-action={`download-fallback-${asset.name}`}
+                                    className="inline-flex min-h-[36px] shrink-0 items-center justify-center whitespace-nowrap rounded-[7px] border border-[#6B6483] bg-[#29203B] px-3 py-1.5 text-[11.5px] font-medium text-[#C5BED4] transition-colors hover:border-[#45DDFD]/60 hover:text-white"
+                                  >
+                                    {fallbackLabel}
+                                  </a>
+                                  <a
+                                    href={activeHref}
+                                    download={asset.name}
+                                    rel="noopener noreferrer"
+                                    data-action={`download-asset-${asset.name}`}
+                                    data-source={downloadSource}
+                                    className={`inline-flex min-h-[36px] shrink-0 items-center justify-center whitespace-nowrap rounded-[7px] px-4 py-1.5 text-[12px] transition-colors ${
+                                      isPrimaryApk || asset.isPrimary
+                                        ? 'bg-[#45DDFD] font-bold text-[#29203B] hover:brightness-110'
+                                        : 'border border-[#6B6483] bg-[#51476A] font-medium text-[#EFEBF5] hover:border-[#45DDFD]/60 hover:bg-[#5E547A]'
+                                    }`}
+                                  >
+                                    {t.downloadsBtnLabel} ({asset.format})
+                                  </a>
+                                </div>
                               </div>
                             );
                           })}

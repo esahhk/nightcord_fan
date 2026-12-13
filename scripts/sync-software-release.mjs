@@ -1,14 +1,12 @@
 #!/usr/bin/env node
 import { createHash } from 'node:crypto';
-import { createWriteStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
 import { pathToFileURL } from 'node:url';
 
 export const DEFAULT_SOURCE_REPO = 'esahhk/nightcord-software';
 export const DEFAULT_OUT_DIR = path.resolve(process.cwd(), 'public/app');
+export const PRIMARY_DOWNLOAD_ORIGIN = 'https://download.esahhk.xyz';
 export const CLOUDFLARE_PAGES_FILE_LIMIT_BYTES = 25 * 1024 * 1024;
 const MANIFEST_FILENAMES = new Set(['version.json', 'update.json']);
 const DEFAULT_MAX_RETRIES = 3;
@@ -315,7 +313,7 @@ export function parseJsonManifestStrict(rawText, sourceLabel) {
 
 function buildGitHubHeaders(url, token, accept) {
   const headers = {
-    'User-Agent': 'nightcord-fan-release-sync/1.0',
+    'User-Agent': 'nightcord-fan-release-sync/2.0',
   };
   if (accept) {
     headers.Accept = accept;
@@ -395,143 +393,6 @@ export async function fetchWithRetry(
     }
   }
   throw lastError || new Error(`Failed fetching ${label}`);
-}
-
-export async function computeFileSha256AndSize(filePath) {
-  const hash = createHash('sha256');
-  let size = 0;
-  const fh = await fs.open(filePath, 'r');
-  try {
-    const buf = Buffer.allocUnsafe(64 * 1024);
-    while (true) {
-      const { bytesRead } = await fh.read(buf, 0, buf.length, null);
-      if (bytesRead === 0) {
-        break;
-      }
-      const chunk = buf.subarray(0, bytesRead);
-      hash.update(chunk);
-      size += bytesRead;
-    }
-  } finally {
-    await fh.close();
-  }
-  return {
-    sha256: hash.digest('hex').toLowerCase(),
-    size,
-  };
-}
-
-export async function isExistingFileValid(filePath, expectedSize, expectedSha256) {
-  try {
-    const stat = await fs.stat(filePath);
-    if (!stat.isFile()) {
-      return { valid: false, reason: 'not-a-file' };
-    }
-    if (typeof expectedSize === 'number' && expectedSize > 0 && stat.size !== expectedSize) {
-      return {
-        valid: false,
-        reason: `size mismatch (local=${stat.size}, expected=${expectedSize})`,
-      };
-    }
-    const actual = await computeFileSha256AndSize(filePath);
-    if (expectedSha256 && actual.sha256 !== expectedSha256.toLowerCase()) {
-      return {
-        valid: false,
-        reason: `sha256 mismatch (local=${actual.sha256}, expected=${expectedSha256})`,
-      };
-    }
-    return {
-      valid: true,
-      size: actual.size,
-      sha256: actual.sha256,
-    };
-  } catch (err) {
-    if (err && err.code === 'ENOENT') {
-      return { valid: false, reason: 'missing' };
-    }
-    return { valid: false, reason: err instanceof Error ? err.message : String(err) };
-  }
-}
-
-export async function downloadAndVerifyToFile({
-  url,
-  destPath,
-  expectedSize = 0,
-  expectedSha256 = null,
-  fetchImpl = fetch,
-  token = '',
-  maxRetries = DEFAULT_MAX_RETRIES,
-  retryBaseMs = DEFAULT_RETRY_BASE_MS,
-  logger = console,
-}) {
-  await fs.mkdir(path.dirname(destPath), { recursive: true });
-  let lastError = null;
-
-  for (let attempt = 1; attempt <= maxRetries; attempt += 1) {
-    try {
-      const response = await fetchWithRetry(url, {
-        fetchImpl,
-        token,
-        accept: 'application/octet-stream',
-        maxRetries: 1,
-        retryBaseMs,
-        label: path.basename(destPath),
-        logger,
-      });
-
-      if (!response.body) {
-        throw new Error(`Empty response body downloading ${url}`);
-      }
-
-      const hash = createHash('sha256');
-      let byteCount = 0;
-
-      const nodeReadable = Readable.fromWeb(response.body);
-      nodeReadable.on('data', (chunk) => {
-        hash.update(chunk);
-        byteCount += chunk.length;
-      });
-
-      const writeStream = createWriteStream(destPath);
-      await pipeline(nodeReadable, writeStream);
-
-      if (expectedSize > 0 && byteCount !== expectedSize) {
-        throw new Error(
-          `Byte size mismatch for ${path.basename(destPath)}: got ${byteCount}, expected ${expectedSize}`
-        );
-      }
-
-      const actualSha256 = hash.digest('hex').toLowerCase();
-      if (expectedSha256 && actualSha256 !== expectedSha256.toLowerCase()) {
-        throw new Error(
-          `SHA-256 mismatch for ${path.basename(destPath)}: got ${actualSha256}, expected ${expectedSha256}`
-        );
-      }
-
-      return {
-        size: byteCount,
-        sha256: actualSha256,
-      };
-    } catch (err) {
-      lastError = err;
-      await fs.rm(destPath, { force: true }).catch(() => {});
-      if (err && typeof err.status === 'number' && err.status >= 400 && err.status < 500 && err.status !== 429) {
-        throw err;
-      }
-      if (attempt >= maxRetries) {
-        throw err;
-      }
-      const waitMs = retryBaseMs * Math.pow(2, attempt - 1);
-      logger.warn?.(
-        `[download retry ${attempt}/${maxRetries}] ${path.basename(destPath)} failed: ${
-          err instanceof Error ? err.message : String(err)
-        }; waiting ${waitMs}ms...`
-      );
-      await sleep(waitMs);
-    }
-  }
-
-  throw lastError || new Error(`Failed downloading ${destPath}`);
 }
 
 async function readManifestFromResponse(res, { expectedSize = 0, expectedSha256 = null, sourceLabel }) {
@@ -745,6 +606,45 @@ async function writeBufferIfChanged(targetPath, nextBuffer, { label, logger }) {
   return true;
 }
 
+async function removeLeftoverReleaseBinaries(releasesDir, logger) {
+  const removedPaths = [];
+  const entries = await fs.readdir(releasesDir, { withFileTypes: true }).catch((err) => {
+    if (err && err.code === 'ENOENT') {
+      return [];
+    }
+    throw err;
+  });
+
+  for (const entry of entries) {
+    if (entry.name === 'catalog.json' || entry.name.startsWith('catalog.json.tmp-')) {
+      continue;
+    }
+    const targetPath = path.join(releasesDir, entry.name);
+    await fs.rm(targetPath, { recursive: true, force: true });
+    removedPaths.push(entry.name);
+    logger.log(`[cleanup] Removed leftover release artifact path: ${entry.name}`);
+  }
+  return removedPaths;
+}
+
+function findExistingAssetSha256(existingCatalog, version, filename, expectedSize) {
+  if (!Array.isArray(existingCatalog?.releases)) {
+    return null;
+  }
+  const rel = existingCatalog.releases.find((r) => r?.version === version);
+  if (!rel || !Array.isArray(rel.assets)) {
+    return null;
+  }
+  const existingAsset = rel.assets.find((a) => a?.name === filename);
+  if (!existingAsset?.sha256) {
+    return null;
+  }
+  if (expectedSize > 0 && Number(existingAsset.size) > 0 && Number(existingAsset.size) !== expectedSize) {
+    return null;
+  }
+  return String(existingAsset.sha256).trim().toLowerCase();
+}
+
 export async function syncSoftwareReleases(userOptions = {}, deps = {}) {
   const options = {
     repo: DEFAULT_SOURCE_REPO,
@@ -763,7 +663,7 @@ export async function syncSoftwareReleases(userOptions = {}, deps = {}) {
   const token = deps.token ?? process.env.GITHUB_TOKEN ?? process.env.GH_TOKEN ?? '';
   const syncedAt = deps.nowIso || new Date().toISOString();
 
-  logger.log(`[sync] Source repo: ${options.repo}`);
+  logger.log(`[sync] Source repo: ${options.repo} (metadata-only mode)`);
   if (options.branch) {
     logger.log(`[sync] Source branch override: ${options.branch}`);
   }
@@ -816,7 +716,6 @@ export async function syncSoftwareReleases(userOptions = {}, deps = {}) {
   const catalogPath = path.join(releasesDir, 'catalog.json');
   const versionManifestPath = path.join(options.outDir, 'version.json');
   const updateManifestPath = path.join(options.outDir, 'update.json');
-  const stagingRoot = path.join(options.outDir, `.sync-staging-${process.pid}-${Date.now()}`);
 
   const existingCatalog = await readJsonIfExists(catalogPath);
   let latestVersionRes = null;
@@ -825,219 +724,155 @@ export async function syncSoftwareReleases(userOptions = {}, deps = {}) {
   const summary = {
     latestVersion,
     releasesProcessed: 0,
+    metadataAssetsCount: 0,
     downloadedFiles: [],
     skippedFiles: [],
+    removedBinaryDirs: [],
     manifestUpdated: false,
     versionJsonUpdated: false,
     updateJsonUpdated: false,
+    catalogUpdated: false,
     dryRun: options.dryRun,
   };
 
-  const stagedPromotions = [];
   const syncedReleaseRecords = [];
 
-  try {
-    for (let idx = 0; idx < targetReleases.length; idx += 1) {
-      const release = targetReleases[idx];
-      const version = normalizeVersionDir(release.tag_name);
-      const isLatest = idx === 0 && (!options.versionFilter || targetReleases.length === 1);
-      logger.log(`[release] Processing ${release.tag_name} -> /app/releases/${version}/`);
+  for (let idx = 0; idx < targetReleases.length; idx += 1) {
+    const release = targetReleases[idx];
+    const version = normalizeVersionDir(release.tag_name);
+    const isLatest = idx === 0 && (!options.versionFilter || targetReleases.length === 1);
+    logger.log(`[release] Indexing metadata for ${release.tag_name} -> ${PRIMARY_DOWNLOAD_ORIGIN}/app/releases/${version}/`);
 
-      const resolvedManifests = await resolveManifestsForRelease({
-        repo: options.repo,
-        release,
-        branch: idx === 0 ? options.branch : '',
-        allowRepoFallback: idx === 0,
-        requireUpdateJson: idx === 0,
-        fetchImpl,
-        token,
-        maxRetries: options.maxRetries,
-        retryBaseMs,
-        logger,
-      });
-
-      if (idx === 0) {
-        if (!resolvedManifests.versionRes || !resolvedManifests.updateRes) {
-          throw new Error(
-            `Could not locate required software manifests (version.json & update.json) for latest release ${release.tag_name}`
-          );
-        }
-        latestVersionRes = resolvedManifests.versionRes;
-        latestUpdateRes = resolvedManifests.updateRes;
-        logger.log(`[manifest] update.json resolved from ${latestUpdateRes.source}`);
-        logger.log(`[manifest] version.json resolved from ${latestVersionRes.source}`);
-      }
-
-      const rawAssets = Array.isArray(release.assets) ? release.assets : [];
-      const downloadableAssets = rawAssets.filter(
-        (asset) => asset && asset.name && !isManifestFilename(asset.name)
-      );
-
-      const assetRecords = [];
-      for (const asset of downloadableAssets) {
-        const filename = sanitizeAssetFilename(asset.name);
-        const destPath = path.join(releasesDir, version, filename);
-        const stagedPath = path.join(stagingRoot, version, filename);
-        const expectedSize = Number(asset.size) || 0;
-        const expectedSha256 =
-          resolveAssetExpectedSha256(asset, resolvedManifests.versionRes?.parsed) ||
-          resolveAssetExpectedSha256(asset, resolvedManifests.updateRes?.parsed);
-        const classification = classifyAssetPlatform(filename);
-
-        if (expectedSize > CLOUDFLARE_PAGES_FILE_LIMIT_BYTES) {
-          logger.warn?.(
-            `[warn] ${filename} is ${(expectedSize / (1024 * 1024)).toFixed(2)} MiB (exceeds Cloudflare Pages 25 MiB per-file limit)`
-          );
-        }
-
-        const existingCheck = !options.force
-          ? await isExistingFileValid(destPath, expectedSize, expectedSha256)
-          : { valid: false, reason: 'forced' };
-
-        let verifiedSize;
-        let verifiedSha256;
-
-        if (existingCheck.valid) {
-          logger.log(`  [skip] ${version}/${filename} (${existingCheck.size} bytes, sha256 verified)`);
-          verifiedSize = existingCheck.size;
-          verifiedSha256 = existingCheck.sha256;
-          summary.skippedFiles.push(`${version}/${filename}`);
-        } else if (options.dryRun) {
-          logger.log(`  [dry-run download] ${version}/${filename} (${expectedSize} bytes; reason: ${existingCheck.reason})`);
-          verifiedSize = expectedSize;
-          verifiedSha256 = expectedSha256 || '';
-          summary.downloadedFiles.push(`${version}/${filename}`);
-        } else {
-          logger.log(`  [download] ${version}/${filename} (${expectedSize} bytes; ${existingCheck.reason})`);
-          const dlRes = await downloadAndVerifyToFile({
-            url: asset.browser_download_url,
-            destPath: stagedPath,
-            expectedSize,
-            expectedSha256,
-            fetchImpl,
-            token,
-            maxRetries: options.maxRetries,
-            retryBaseMs,
-            logger,
-          });
-          verifiedSize = dlRes.size;
-          verifiedSha256 = dlRes.sha256;
-          stagedPromotions.push({ from: stagedPath, to: destPath });
-          summary.downloadedFiles.push(`${version}/${filename}`);
-          logger.log(`  [verified] ${version}/${filename} sha256=${verifiedSha256}`);
-        }
-
-        assetRecords.push({
-          name: filename,
-          path: `/app/releases/${version}/${encodeURIComponent(filename)}`,
-          size: verifiedSize,
-          sha256: verifiedSha256,
-          platform: classification.platform,
-          format: classification.format,
-          isPrimary: classification.isPrimary,
-        });
-      }
-
-      syncedReleaseRecords.push(
-        buildReleaseRecord({
-          release,
-          version,
-          manifest: resolvedManifests.parsed,
-          assets: assetRecords,
-          syncedAt,
-        })
-      );
-      summary.releasesProcessed += 1;
-
-      if (isLatest) {
-        logger.log(`[release] Latest release ${version} staged/verified with ${assetRecords.length} asset(s)`);
-      }
-    }
-
-    if (options.dryRun) {
-      logger.log('[dry-run] All checks succeeded. No files written.');
-      return summary;
-    }
-
-    await fs.mkdir(releasesDir, { recursive: true });
-
-    for (const moveItem of stagedPromotions) {
-      await fs.mkdir(path.dirname(moveItem.to), { recursive: true });
-      const tmpInTarget = `${moveItem.to}.tmp-${process.pid}`;
-      await fs.copyFile(moveItem.from, tmpInTarget);
-      await fs.rename(tmpInTarget, moveItem.to);
-    }
-
-    const existingDirs = new Set();
-    const releaseEntries = await fs.readdir(releasesDir, { withFileTypes: true }).catch(() => []);
-    for (const entry of releaseEntries) {
-      if (entry.isDirectory()) {
-        existingDirs.add(entry.name);
-      }
-    }
-
-    const filteredExistingCatalog = existingCatalog
-      ? {
-          ...existingCatalog,
-          releases: Array.isArray(existingCatalog.releases)
-            ? existingCatalog.releases.filter((r) => r?.version && existingDirs.has(r.version))
-            : [],
-        }
-      : null;
-
-    const mergedCatalog = mergeReleaseCatalog({
-      existingCatalog: filteredExistingCatalog,
-      syncedReleases: syncedReleaseRecords,
-      sourceRepo: options.repo,
-      syncedAt,
+    const resolvedManifests = await resolveManifestsForRelease({
+      repo: options.repo,
+      release,
+      branch: idx === 0 ? options.branch : '',
+      allowRepoFallback: idx === 0,
+      requireUpdateJson: idx === 0,
+      fetchImpl,
+      token,
+      maxRetries: options.maxRetries,
+      retryBaseMs,
+      logger,
     });
 
-    const shouldUpdateAppManifests =
-      Boolean(options.branch) ||
-      !options.versionFilter ||
-      normalizeVersionDir(options.versionFilter) === mergedCatalog.latestVersion;
-
-    if (shouldUpdateAppManifests) {
-      if (latestVersionRes?.rawBuffer) {
-        summary.versionJsonUpdated = await writeBufferIfChanged(
-          versionManifestPath,
-          latestVersionRes.rawBuffer,
-          {
-            label: path.relative(process.cwd(), versionManifestPath),
-            logger,
-          }
+    if (idx === 0) {
+      if (!resolvedManifests.versionRes || !resolvedManifests.updateRes) {
+        throw new Error(
+          `Could not locate required software manifests (version.json & update.json) for latest release ${release.tag_name}`
         );
       }
-      if (latestUpdateRes?.rawBuffer) {
-        summary.updateJsonUpdated = await writeBufferIfChanged(
-          updateManifestPath,
-          latestUpdateRes.rawBuffer,
-          {
-            label: path.relative(process.cwd(), updateManifestPath),
-            logger,
-          }
-        );
-      }
-      summary.manifestUpdated = summary.versionJsonUpdated || summary.updateJsonUpdated;
+      latestVersionRes = resolvedManifests.versionRes;
+      latestUpdateRes = resolvedManifests.updateRes;
+      logger.log(`[manifest] update.json resolved from ${latestUpdateRes.source}`);
+      logger.log(`[manifest] version.json resolved from ${latestVersionRes.source}`);
     }
 
-    const existingCatalogComparable = existingCatalog
-      ? { ...existingCatalog, syncedAt: '' }
-      : null;
-    const nextCatalogComparable = { ...mergedCatalog, syncedAt: '' };
-    if (JSON.stringify(existingCatalogComparable) !== JSON.stringify(nextCatalogComparable)) {
-      const tmpCatalog = `${catalogPath}.tmp-${process.pid}`;
-      await fs.writeFile(tmpCatalog, `${JSON.stringify(mergedCatalog, null, 2)}\n`, 'utf8');
-      await fs.rename(tmpCatalog, catalogPath);
-      logger.log(`[write] Updated ${path.relative(process.cwd(), catalogPath)}`);
-    } else {
-      logger.log(`[skip] ${path.relative(process.cwd(), catalogPath)} unchanged`);
+    const rawAssets = Array.isArray(release.assets) ? release.assets : [];
+    const installerAssets = rawAssets.filter(
+      (asset) => asset && asset.name && !isManifestFilename(asset.name)
+    );
+
+    const assetRecords = [];
+    for (const asset of installerAssets) {
+      const filename = sanitizeAssetFilename(asset.name);
+      const expectedSize = Number(asset.size) || 0;
+      const expectedSha256 =
+        resolveAssetExpectedSha256(asset, resolvedManifests.versionRes?.parsed) ||
+        resolveAssetExpectedSha256(asset, resolvedManifests.updateRes?.parsed) ||
+        findExistingAssetSha256(existingCatalog, version, filename, expectedSize) ||
+        '';
+      const classification = classifyAssetPlatform(filename);
+
+      assetRecords.push({
+        name: filename,
+        path: `/app/releases/${version}/${encodeURIComponent(filename)}`,
+        size: expectedSize,
+        sha256: expectedSha256,
+        platform: classification.platform,
+        format: classification.format,
+        isPrimary: classification.isPrimary,
+      });
+      summary.metadataAssetsCount += 1;
+      summary.skippedFiles.push(`${version}/${filename}`);
     }
 
-    return summary;
-  } finally {
-    await fs.rm(stagingRoot, { recursive: true, force: true }).catch(() => {});
+    syncedReleaseRecords.push(
+      buildReleaseRecord({
+        release,
+        version,
+        manifest: resolvedManifests.parsed,
+        assets: assetRecords,
+        syncedAt,
+      })
+    );
+    summary.releasesProcessed += 1;
+
+    if (isLatest) {
+      logger.log(`[release] Indexed latest release ${version} with ${assetRecords.length} installer metadata entry(ies)`);
+    }
   }
+
+  if (options.dryRun) {
+    logger.log('[dry-run] Metadata verification succeeded. No files written.');
+    return summary;
+  }
+
+  await fs.mkdir(releasesDir, { recursive: true });
+
+  const mergedCatalog = mergeReleaseCatalog({
+    existingCatalog,
+    syncedReleases: syncedReleaseRecords,
+    sourceRepo: options.repo,
+    syncedAt,
+  });
+
+  const shouldUpdateAppManifests =
+    Boolean(options.branch) ||
+    !options.versionFilter ||
+    normalizeVersionDir(options.versionFilter) === mergedCatalog.latestVersion;
+
+  if (shouldUpdateAppManifests) {
+    if (latestVersionRes?.rawBuffer) {
+      summary.versionJsonUpdated = await writeBufferIfChanged(
+        versionManifestPath,
+        latestVersionRes.rawBuffer,
+        {
+          label: path.relative(process.cwd(), versionManifestPath),
+          logger,
+        }
+      );
+    }
+    if (latestUpdateRes?.rawBuffer) {
+      summary.updateJsonUpdated = await writeBufferIfChanged(
+        updateManifestPath,
+        latestUpdateRes.rawBuffer,
+        {
+          label: path.relative(process.cwd(), updateManifestPath),
+          logger,
+        }
+      );
+    }
+    summary.manifestUpdated = summary.versionJsonUpdated || summary.updateJsonUpdated;
+  }
+
+  const existingCatalogComparable = existingCatalog
+    ? { ...existingCatalog, syncedAt: '' }
+    : null;
+  const nextCatalogComparable = { ...mergedCatalog, syncedAt: '' };
+  if (JSON.stringify(existingCatalogComparable) !== JSON.stringify(nextCatalogComparable)) {
+    const tmpCatalog = `${catalogPath}.tmp-${process.pid}`;
+    await fs.writeFile(tmpCatalog, `${JSON.stringify(mergedCatalog, null, 2)}\n`, 'utf8');
+    await fs.rename(tmpCatalog, catalogPath);
+    summary.catalogUpdated = true;
+    logger.log(`[write] Updated ${path.relative(process.cwd(), catalogPath)}`);
+  } else {
+    logger.log(`[skip] ${path.relative(process.cwd(), catalogPath)} unchanged`);
+  }
+
+  summary.removedBinaryDirs = await removeLeftoverReleaseBinaries(releasesDir, logger);
+
+  return summary;
 }
 
 const isDirectExecution =
@@ -1053,11 +888,11 @@ if (isDirectExecution) {
         'Options:',
         '  --repo <owner/repo>     Source GitHub repository (default: esahhk/nightcord-software)',
         '  --out-dir <path>        Destination directory (default: public/app)',
-        '  --version <tag>         Sync only a specific release tag (e.g. v2.7.6)',
+        '  --version <tag>         Sync only a specific release tag (e.g. v2.7.7)',
         '  --branch <ref>          Prefer pulling version.json & update.json from a specific branch',
         '  --latest-only           Only check/sync the latest release',
-        '  --max-retries <n>       Download retry attempts (default: 3)',
-        '  --force                 Re-download and re-verify existing files',
+        '  --max-retries <n>       Metadata fetch retry attempts (default: 3)',
+        '  --force                 Force metadata refresh',
         '  --dry-run               Check without writing files',
       ].join('\n')
     );
@@ -1067,7 +902,7 @@ if (isDirectExecution) {
   syncSoftwareReleases(args)
     .then((summary) => {
       console.log(
-        `[done] Synced ${summary.releasesProcessed} release(s), downloaded=${summary.downloadedFiles.length}, skipped=${summary.skippedFiles.length}, versionJsonUpdated=${summary.versionJsonUpdated}, updateJsonUpdated=${summary.updateJsonUpdated}, latest=${summary.latestVersion}`
+        `[done] Synced metadata for ${summary.releasesProcessed} release(s), assets=${summary.metadataAssetsCount}, versionJsonUpdated=${summary.versionJsonUpdated}, updateJsonUpdated=${summary.updateJsonUpdated}, catalogUpdated=${summary.catalogUpdated}, cleaned=${summary.removedBinaryDirs.length}, latest=${summary.latestVersion}`
       );
     })
     .catch((error) => {

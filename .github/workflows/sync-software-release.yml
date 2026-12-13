@@ -3,10 +3,12 @@ name: Sync Nightcord Software Releases
 on:
   schedule:
     - cron: '*/30 * * * *'
+  repository_dispatch:
+    types: [nightcord-software-release]
   workflow_dispatch:
     inputs:
       version_tag:
-        description: '可选：仅同步指定 Release Tag（例如 v2.7.6，留空则自动检查全部发布）'
+        description: '可选：仅同步指定 Release Tag（例如 v2.7.7，留空则自动检查全部发布）'
         required: false
         default: ''
         type: string
@@ -16,7 +18,7 @@ on:
         default: ''
         type: string
       force_reverify:
-        description: '强制重新下载并校验安装包'
+        description: '强制刷新发布元数据'
         required: false
         default: false
         type: boolean
@@ -42,7 +44,7 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Sync Release assets, version.json, and update.json from esahhk/nightcord-software
+      - name: Sync Release metadata, version.json, and update.json from esahhk/nightcord-software
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NIGHTCORD_SYNC_VERSION: ${{ inputs.version_tag || '' }}
@@ -51,10 +53,30 @@ jobs:
         run: |
           node scripts/sync-software-release.mjs
 
-      - name: Verify synced manifests and website root version.json preservation
+      - name: Verify metadata-only sync and Cloudflare Pages file-size limits
         run: |
           git diff --quiet -- version.json
-          node -e "const fs=require('fs'); for (const p of ['public/app/version.json', 'public/app/update.json']) { JSON.parse(fs.readFileSync(p, 'utf8')); }"
+          node -e "
+            const fs = require('fs');
+            for (const p of ['public/app/version.json', 'public/app/update.json', 'public/app/releases/catalog.json']) {
+              const obj = JSON.parse(fs.readFileSync(p, 'utf8'));
+              if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
+                throw new Error('Invalid JSON object in ' + p);
+              }
+            }
+          "
+          LARGE_FILES=$(find public/app -type f -size +24M)
+          if [ -n "$LARGE_FILES" ]; then
+            echo "Found unexpected oversized files under public/app:"
+            echo "$LARGE_FILES"
+            exit 1
+          fi
+          INSTALLER_FILES=$(find public/app -type f \( -iname '*.apk' -o -iname '*.aab' -o -iname '*.exe' -o -iname '*.msi' -o -iname '*.ipa' -o -iname '*.dmg' -o -iname '*.pkg' -o -iname '*.appimage' -o -iname '*.deb' -o -iname '*.rpm' -o -iname '*.tar.gz' -o -iname '*.tgz' -o -iname '*.zip' \))
+          if [ -n "$INSTALLER_FILES" ]; then
+            echo "Found installer binary files under public/app (must remain metadata-only):"
+            echo "$INSTALLER_FILES"
+            exit 1
+          fi
 
       - name: Check for synced changes and commit
         id: git_check
@@ -69,11 +91,11 @@ jobs:
 
           git add public/app
           LATEST_VER=$(node -e "const c=require('./public/app/releases/catalog.json'); console.log(c.latestVersion || 'unknown')")
-          git commit -m "chore(release): sync nightcord-software v${LATEST_VER} manifests and assets"
+          git commit -m "chore(release): sync nightcord-software v${LATEST_VER} metadata"
 
           for attempt in 1 2 3; do
             if git push origin HEAD:${{ github.ref_name }}; then
-              echo "Pushed synced release files cleanly."
+              echo "Pushed synced release metadata cleanly."
               exit 0
             fi
             echo "Push conflict on attempt ${attempt}, rebasing..."

@@ -100,25 +100,32 @@ test('pickManifestAssetFromRelease and resolveAssetExpectedSha256 read version.j
   );
 });
 
-test('syncSoftwareReleases syncs both version.json and update.json verbatim, preserves history & previous files on error', async () => {
+test('syncSoftwareReleases syncs version.json, update.json, and catalog metadata without downloading binaries, cleans stale binary dirs, and preserves history', async () => {
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'nc-sync-test-'));
   const outDir = path.join(tmpDir, 'app');
 
   try {
-    const apkBytes = Buffer.from('fake-apk-binary-content');
-    const apkHash = createHash('sha256').update(apkBytes).digest('hex');
-    const exeBytes = Buffer.from('fake-exe-binary-content');
-    const exeHash = createHash('sha256').update(exeBytes).digest('hex');
+    const apkBytesLen = 55967532; // >25 MiB to verify large binary metadata is indexed without downloading
+    const apkHash = 'a'.repeat(64);
+    const exeBytesLen = 1710932;
+    const exeHash = 'b'.repeat(64);
+
+    // Pre-populate stale binary directory that must be removed on successful sync
+    const staleBinDir = path.join(outDir, 'releases', '2.7.1');
+    await fs.mkdir(staleBinDir, { recursive: true });
+    await fs.writeFile(path.join(staleBinDir, 'Nightcord-2.7.1-setup.exe'), 'old-stale-binary');
 
     const versionManifestObj = {
       schemaVersion: 1,
-      updatedAt: '2026-12-11T00:07:45.348Z',
+      updatedAt: '2026-12-13T07:23:30.892Z',
       platforms: {
         android: {
-          latestVersion: '2.7.6',
-          fileName: 'Nightcord-v2.7.6-android-release.apk',
+          latestVersion: '2.7.7',
+          fileName: 'Nightcord-v2.7.7-android-release.apk',
+          downloadUrl:
+            'https://github.com/esahhk/nightcord-software/releases/download/v2.7.7/Nightcord-v2.7.7-android-release.apk',
           sha256: apkHash,
-          size: apkBytes.length,
+          size: apkBytesLen,
         },
       },
     };
@@ -128,54 +135,54 @@ test('syncSoftwareReleases syncs both version.json and update.json verbatim, pre
 
     // Intentionally use CRLF and no trailing newline to verify byte-for-byte verbatim sync of update.json
     const updateManifestRaw =
-      '{\r\n  "schemaVersion": 1,\r\n  "updatedAt": "2026-12-11T00:07:45.348Z",\r\n  "channel": "stable",\r\n  "platforms": {\r\n    "android": {\r\n      "latestVersion": "2.7.6"\r\n    }\r\n  }\r\n}';
+      '{\r\n  "schemaVersion": 1,\r\n  "updatedAt": "2026-12-13T07:23:30.892Z",\r\n  "channel": "stable",\r\n  "platforms": {\r\n    "android": {\r\n      "latestVersion": "2.7.7"\r\n    }\r\n  }\r\n}';
     const updateManifestBytes = Buffer.from(updateManifestRaw, 'utf8');
     const updateManifestHash = createHash('sha256').update(updateManifestBytes).digest('hex');
 
-    const downloadCalls = [];
+    const fetchCalls = [];
     const fakeFetch = async (url) => {
-      downloadCalls.push(url);
+      fetchCalls.push(url);
       if (url.includes('/releases?')) {
         return new Response(
           JSON.stringify([
             {
-              tag_name: 'v2.7.6',
-              name: 'v2.7.6',
-              published_at: '2026-12-11T00:07:53Z',
-              html_url: 'https://github.com/esahhk/nightcord-software/releases/tag/v2.7.6',
-              body: 'Release 2.7.6',
+              tag_name: 'v2.7.7',
+              name: 'Nightcord v2.7.7',
+              published_at: '2026-12-13T07:23:40Z',
+              html_url: 'https://github.com/esahhk/nightcord-software/releases/tag/v2.7.7',
+              body: 'Release 2.7.7',
               assets: [
                 {
                   name: 'update.json',
-                  browser_download_url: 'https://dl.test/v2.7.6/update.json',
+                  browser_download_url: 'https://dl.test/v2.7.7/update.json',
                   size: updateManifestBytes.length,
                   digest: `sha256:${updateManifestHash}`,
                 },
                 {
                   name: 'version.json',
-                  browser_download_url: 'https://dl.test/v2.7.6/version.json',
+                  browser_download_url: 'https://dl.test/v2.7.7/version.json',
                   size: versionManifestBytes.length,
                   digest: `sha256:${versionManifestHash}`,
                 },
                 {
-                  name: 'Nightcord-v2.7.6-android-release.apk',
-                  browser_download_url: 'https://dl.test/v2.7.6/app.apk',
-                  size: apkBytes.length,
+                  name: 'Nightcord-v2.7.7-android-release.apk',
+                  browser_download_url: 'https://dl.test/v2.7.7/app.apk',
+                  size: apkBytesLen,
                   digest: `sha256:${apkHash}`,
                 },
               ],
             },
             {
-              tag_name: '2.7.1',
-              name: '2.7.1',
+              tag_name: 'v2.7.1',
+              name: 'Nightcord v2.7.1',
               published_at: '2026-12-08T15:03:36Z',
-              html_url: 'https://github.com/esahhk/nightcord-software/releases/tag/2.7.1',
+              html_url: 'https://github.com/esahhk/nightcord-software/releases/tag/v2.7.1',
               body: 'Old release',
               assets: [
                 {
                   name: 'Nightcord-2.7.1-setup.exe',
-                  browser_download_url: 'https://dl.test/2.7.1/setup.exe',
-                  size: exeBytes.length,
+                  browser_download_url: 'https://dl.test/v2.7.1/setup.exe',
+                  size: exeBytesLen,
                   digest: `sha256:${exeHash}`,
                 },
               ],
@@ -190,11 +197,8 @@ test('syncSoftwareReleases syncs both version.json and update.json verbatim, pre
       if (url.endsWith('/version.json')) {
         return new Response(versionManifestBytes, { status: 200 });
       }
-      if (url.endsWith('/app.apk')) {
-        return new Response(apkBytes, { status: 200 });
-      }
-      if (url.endsWith('/setup.exe')) {
-        return new Response(exeBytes, { status: 200 });
+      if (url.endsWith('.apk') || url.endsWith('.exe')) {
+        throw new Error(`Binary download attempted unexpectedly for ${url}`);
       }
       return new Response('not found', { status: 404 });
     };
@@ -202,15 +206,19 @@ test('syncSoftwareReleases syncs both version.json and update.json verbatim, pre
     const silentLogger = { log: () => {}, warn: () => {}, error: () => {} };
     const first = await syncSoftwareReleases(
       { outDir, maxRetries: 2 },
-      { fetchImpl: fakeFetch, logger: silentLogger, retryBaseMs: 1, nowIso: '2026-12-11T12:00:00.000Z' }
+      { fetchImpl: fakeFetch, logger: silentLogger, retryBaseMs: 1, nowIso: '2026-12-13T12:00:00.000Z' }
     );
 
-    assert.equal(first.latestVersion, '2.7.6');
-    assert.equal(first.downloadedFiles.length, 2);
-    assert.equal(first.skippedFiles.length, 0);
+    assert.equal(first.latestVersion, '2.7.7');
+    assert.equal(first.downloadedFiles.length, 0);
+    assert.equal(first.metadataAssetsCount, 2);
     assert.equal(first.versionJsonUpdated, true);
     assert.equal(first.updateJsonUpdated, true);
-    assert.equal(first.manifestUpdated, true);
+    assert.equal(first.catalogUpdated, true);
+    assert.deepEqual(first.removedBinaryDirs, ['2.7.1']);
+
+    // Ensure zero installer binary URLs were fetched
+    assert.equal(fetchCalls.some((u) => u.endsWith('.apk') || u.endsWith('.exe')), false);
 
     const savedVersionRaw = await fs.readFile(path.join(outDir, 'version.json'));
     const savedUpdateRaw = await fs.readFile(path.join(outDir, 'update.json'));
@@ -219,33 +227,45 @@ test('syncSoftwareReleases syncs both version.json and update.json verbatim, pre
 
     const outEntries = await fs.readdir(outDir);
     assert.deepEqual(outEntries.sort(), ['releases', 'update.json', 'version.json']);
+    const releaseDirEntries = await fs.readdir(path.join(outDir, 'releases'));
+    assert.deepEqual(releaseDirEntries, ['catalog.json']);
 
     const savedCatalog = JSON.parse(await fs.readFile(path.join(outDir, 'releases/catalog.json'), 'utf8'));
     assert.equal(savedCatalog.releases.length, 2);
-    assert.equal(savedCatalog.releases[0].version, '2.7.6');
+    assert.equal(savedCatalog.releases[0].version, '2.7.7');
+    assert.equal(savedCatalog.releases[0].assets[0].size, apkBytesLen);
+    assert.equal(savedCatalog.releases[0].assets[0].sha256, apkHash);
     assert.equal(savedCatalog.releases[1].version, '2.7.1');
 
-    // Second run skips already-synced files and leaves manifests untouched
-    downloadCalls.length = 0;
+    // Second run keeps manifests & catalog unchanged and still preserves all historical releases
     const second = await syncSoftwareReleases(
       { outDir, maxRetries: 2 },
-      { fetchImpl: fakeFetch, logger: silentLogger, retryBaseMs: 1, nowIso: '2026-12-11T12:30:00.000Z' }
+      { fetchImpl: fakeFetch, logger: silentLogger, retryBaseMs: 1, nowIso: '2026-12-13T12:30:00.000Z' }
     );
-    assert.equal(second.downloadedFiles.length, 0);
-    assert.equal(second.skippedFiles.length, 2);
     assert.equal(second.versionJsonUpdated, false);
     assert.equal(second.updateJsonUpdated, false);
-    assert.equal(second.manifestUpdated, false);
-    assert.equal(downloadCalls.some((u) => u.endsWith('/app.apk') || u.endsWith('/setup.exe')), false);
+    assert.equal(second.catalogUpdated, false);
 
-    // Failed sync on corrupted SHA-256 preserves BOTH previous version.json and update.json untouched
+    // Partial single-version sync preserves historical releases in catalog.json even with no binary dirs
+    const partial = await syncSoftwareReleases(
+      { outDir, versionFilter: 'v2.7.7', maxRetries: 2 },
+      { fetchImpl: fakeFetch, logger: silentLogger, retryBaseMs: 1, nowIso: '2026-12-13T12:45:00.000Z' }
+    );
+    assert.equal(partial.releasesProcessed, 1);
+    const catalogAfterPartial = JSON.parse(await fs.readFile(path.join(outDir, 'releases/catalog.json'), 'utf8'));
+    assert.deepEqual(
+      catalogAfterPartial.releases.map((r) => r.version),
+      ['2.7.7', '2.7.1']
+    );
+
+    // Failed sync on corrupted manifest preserves previous version.json, update.json, and catalog.json
     const badFetch = async (url) => {
       if (url.includes('/releases?')) {
         return new Response(
           JSON.stringify([
             {
               tag_name: 'v2.8.0',
-              published_at: '2026-12-12T00:00:00Z',
+              published_at: '2026-12-14T00:00:00Z',
               assets: [
                 {
                   name: 'version.json',
@@ -254,11 +274,7 @@ test('syncSoftwareReleases syncs both version.json and update.json verbatim, pre
                 {
                   name: 'update.json',
                   browser_download_url: 'https://dl.test/v2.8.0/update.json',
-                },
-                {
-                  name: 'Nightcord-v2.8.0.apk',
-                  browser_download_url: 'https://dl.test/v2.8.0/bad.apk',
-                  size: 4,
+                  size: 100,
                   digest: `sha256:${'f'.repeat(64)}`,
                 },
               ],
@@ -267,10 +283,7 @@ test('syncSoftwareReleases syncs both version.json and update.json verbatim, pre
           { status: 200 }
         );
       }
-      if (url.endsWith('/version.json') || url.endsWith('/update.json')) {
-        return new Response(JSON.stringify({ schemaVersion: 2, updatedAt: '2026-12-12' }), { status: 200 });
-      }
-      return new Response(Buffer.from('test'), { status: 200 });
+      return new Response(JSON.stringify({ schemaVersion: 2 }), { status: 200 });
     };
 
     await assert.rejects(
@@ -279,7 +292,7 @@ test('syncSoftwareReleases syncs both version.json and update.json verbatim, pre
           { outDir, maxRetries: 1 },
           { fetchImpl: badFetch, logger: silentLogger, retryBaseMs: 1 }
         ),
-      /SHA-256 mismatch/
+      /Byte size mismatch/
     );
 
     const preservedVersion = await fs.readFile(path.join(outDir, 'version.json'));
@@ -291,7 +304,7 @@ test('syncSoftwareReleases syncs both version.json and update.json verbatim, pre
       existingCatalog: savedCatalog,
       syncedReleases: [],
       sourceRepo: 'esahhk/nightcord-software',
-      syncedAt: '2026-12-12T00:00:00Z',
+      syncedAt: '2026-12-14T00:00:00Z',
     });
     assert.equal(merged.releases.length, 2);
   } finally {
@@ -304,8 +317,7 @@ test('syncSoftwareReleases supports pulling manifests from a specified branch an
   const outDir = path.join(tmpDir, 'app');
 
   try {
-    const apkBytes = Buffer.from('branch-apk-bytes');
-    const apkHash = createHash('sha256').update(apkBytes).digest('hex');
+    const apkHash = 'd'.repeat(64);
     const branchUpdateRaw = Buffer.from('{"schemaVersion":1,"source":"branch-update"}\n', 'utf8');
     const branchVersionRaw = Buffer.from('{"schemaVersion":1,"source":"branch-version"}\n', 'utf8');
 
@@ -314,17 +326,17 @@ test('syncSoftwareReleases supports pulling manifests from a specified branch an
         return new Response(
           JSON.stringify([
             {
-              tag_name: 'v2.7.6',
-              published_at: '2026-12-11T00:07:53Z',
+              tag_name: 'v2.7.7',
+              published_at: '2026-12-13T07:23:40Z',
               assets: [
                 {
                   name: 'update.json',
-                  browser_download_url: 'https://dl.test/v2.7.6/update.json',
+                  browser_download_url: 'https://dl.test/v2.7.7/update.json',
                 },
                 {
-                  name: 'Nightcord-v2.7.6-android-release.apk',
-                  browser_download_url: 'https://dl.test/v2.7.6/app.apk',
-                  size: apkBytes.length,
+                  name: 'Nightcord-v2.7.7-android-release.apk',
+                  browser_download_url: 'https://dl.test/v2.7.7/app.apk',
+                  size: 55967532,
                   digest: `sha256:${apkHash}`,
                 },
               ],
@@ -340,9 +352,6 @@ test('syncSoftwareReleases supports pulling manifests from a specified branch an
         if (url.includes('/release-prep/version.json')) {
           return new Response(branchVersionRaw, { status: 200 });
         }
-      }
-      if (url.endsWith('/app.apk')) {
-        return new Response(apkBytes, { status: 200 });
       }
       return new Response('not found', { status: 404 });
     };

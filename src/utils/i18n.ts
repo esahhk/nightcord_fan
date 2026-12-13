@@ -453,6 +453,13 @@ export interface UiText {
   downloadsPlatformLinux: string;
   downloadsPlatformIos: string;
   downloadsPlatformUnknown: string;
+  downloadsSourceLabel: string;
+  downloadsSourcePrimaryBtn: string;
+  downloadsSourceGithubBtn: string;
+  downloadsSwitchToGithubBtn: string;
+  downloadsSwitchToPrimaryBtn: string;
+  downloadsBackupLinkLabel: string;
+  downloadsPrimaryLinkLabel: string;
 }
 
 const JA_TEXT: UiText = {
@@ -921,7 +928,7 @@ const JA_TEXT: UiText = {
   downloadsPageBtn: 'アプリをダウンロード',
   downloadsPageTitle: 'Nightcord ダウンロードセンター',
   downloadsPageSubtitle:
-    '公式サイトに同期保存された最新・過去のインストーラーをそのまま直接ダウンロードできます。',
+    '公式サイト（download.esahhk.xyz）または GitHub Releases の予備ミラーから各プラットフォーム向けパッケージを取得できます。',
   downloadsDetectedDevice: (platformLabel) => `利用中の環境：${platformLabel}`,
   downloadsDetectedBadge: 'この端末向け',
   downloadsApkPriorityNote: 'Android APK を先頭に配置し、Windows / macOS / Linux / iOS の順に表示しています。',
@@ -947,6 +954,13 @@ const JA_TEXT: UiText = {
   downloadsPlatformLinux: 'Linux',
   downloadsPlatformIos: 'iOS',
   downloadsPlatformUnknown: '自動判別なし',
+  downloadsSourceLabel: 'ダウンロード元',
+  downloadsSourcePrimaryBtn: 'メイン回線 (download.esahhk.xyz)',
+  downloadsSourceGithubBtn: '予備 (GitHub Releases)',
+  downloadsSwitchToGithubBtn: 'ダウンロードできない？GitHub 予備に切替',
+  downloadsSwitchToPrimaryBtn: 'メイン回線 (download.esahhk.xyz) に戻す',
+  downloadsBackupLinkLabel: 'GitHub 予備',
+  downloadsPrimaryLinkLabel: 'メイン回線',
 };
 
 const ZH_TEXT: UiText = {
@@ -1406,7 +1420,7 @@ const ZH_TEXT: UiText = {
   toastAiGlobalCopiedAll: (count) => `已将连接与模型配置同步到全部 ${count} 个 AI 会话`,
   downloadsPageBtn: '下载软件',
   downloadsPageTitle: 'Nightcord 客户端下载中心',
-  downloadsPageSubtitle: '从本站直连下载已同步的最新及历史版本客户端安装包，含完整性校验。',
+  downloadsPageSubtitle: '主线路从 download.esahhk.xyz 下载已同步客户端安装包，支持随时切换 GitHub Releases 备用源。',
   downloadsDetectedDevice: (platformLabel) => `当前识别平台：${platformLabel}`,
   downloadsDetectedBadge: '当前设备适配',
   downloadsApkPriorityNote: '按 Android APK 优先排列，其后依次为 Windows、macOS、Linux、iOS。',
@@ -1423,7 +1437,7 @@ const ZH_TEXT: UiText = {
   downloadsCopiedSha256Toast: '已复制 SHA-256 校验码',
   downloadsNoAssetForPlatform: (platformLabel) => `当前所选版本暂未提供 ${platformLabel} 安装包。`,
   downloadsManifestLinkLabel: '查看 /app/version.json',
-  downloadsLoadingLabel: '正在读取已同步的版本清单与安装包...',
+  downloadsLoadingLabel: '正在读取已同步的版本清单...',
   downloadsLoadErrorTitle: '下载列表加载失败',
   downloadsRetryBtn: '重新加载',
   downloadsPlatformAndroid: 'Android (APK)',
@@ -1432,6 +1446,13 @@ const ZH_TEXT: UiText = {
   downloadsPlatformLinux: 'Linux',
   downloadsPlatformIos: 'iOS',
   downloadsPlatformUnknown: '未识别设备',
+  downloadsSourceLabel: '下载线路',
+  downloadsSourcePrimaryBtn: '主线路 (download.esahhk.xyz)',
+  downloadsSourceGithubBtn: '备用 (GitHub Releases)',
+  downloadsSwitchToGithubBtn: '主下载失败？切换到 GitHub Releases 备用',
+  downloadsSwitchToPrimaryBtn: '切回主线路 (download.esahhk.xyz)',
+  downloadsBackupLinkLabel: 'GitHub 备用',
+  downloadsPrimaryLinkLabel: '主线路',
 };
 
 const EN_TEXT: UiText = {
@@ -1891,7 +1912,7 @@ const EN_TEXT: UiText = {
   toastAiGlobalCopiedAll: (count) => `Applied API config to all ${count} AI chats`,
   downloadsPageBtn: 'Download App',
   downloadsPageTitle: 'Nightcord Software Downloads',
-  downloadsPageSubtitle: 'Direct installer downloads synced from upstream releases and served from this site.',
+  downloadsPageSubtitle: 'Served via download.esahhk.xyz with GitHub Releases available as a one-click backup mirror.',
   downloadsDetectedDevice: (platformLabel) => `Detected platform: ${platformLabel}`,
   downloadsDetectedBadge: 'Matches your device',
   downloadsApkPriorityNote: 'Listed with Android APK first, followed by Windows, macOS, Linux, and iOS.',
@@ -1917,6 +1938,13 @@ const EN_TEXT: UiText = {
   downloadsPlatformLinux: 'Linux',
   downloadsPlatformIos: 'iOS',
   downloadsPlatformUnknown: 'Unknown device',
+  downloadsSourceLabel: 'Download Source',
+  downloadsSourcePrimaryBtn: 'Primary (download.esahhk.xyz)',
+  downloadsSourceGithubBtn: 'Backup (GitHub Releases)',
+  downloadsSwitchToGithubBtn: 'Primary failing? Switch to GitHub backup',
+  downloadsSwitchToPrimaryBtn: 'Switch back to download.esahhk.xyz',
+  downloadsBackupLinkLabel: 'GitHub Backup',
+  downloadsPrimaryLinkLabel: 'Primary Mirror',
 };
 
 export function getUiText(lang: UiLanguage): UiText {
