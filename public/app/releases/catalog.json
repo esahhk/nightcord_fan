@@ -1,9 +1,134 @@
 {
   "schemaVersion": 1,
   "sourceRepo": "esahhk/nightcord-software",
-  "syncedAt": "2026-12-11T20:08:51.476Z",
-  "latestVersion": "2.7.6",
+  "syncedAt": "2026-12-13T07:33:29.524Z",
+  "latestVersion": "2.7.7",
   "releases": [
+    {
+      "version": "2.7.7",
+      "tagName": "v2.7.7",
+      "name": "Nightcord v2.7.7",
+      "prerelease": false,
+      "publishedAt": "2026-12-13T07:23:40Z",
+      "releaseUrl": "https://github.com/esahhk/nightcord-software/releases/tag/v2.7.7",
+      "changelog": "**Full Changelog**: https://github.com/esahhk/nightcord-software/compare/v2.7.2...v2.7.7",
+      "manifest": {
+        "schemaVersion": 1,
+        "updatedAt": "2026-12-13T07:23:30.892Z",
+        "platforms": {
+          "android": {
+            "latestVersion": "2.7.7",
+            "minimumVersion": "2.7.0",
+            "forceUpdate": true,
+            "changelog": "debug，优化兼容性，资源加载",
+            "releaseUrl": "https://github.com/esahhk/nightcord-software/releases/tag/v2.7.7",
+            "downloadUrl": "https://github.com/esahhk/nightcord-software/releases/download/v2.7.7/Nightcord-v2.7.7-android-release.apk",
+            "sha256": "02a0b250bea9dfdc7a5615f7921eff4a8dc26df09cdb496cc75ee556437fed9a",
+            "size": 55967532,
+            "fileName": "Nightcord-v2.7.7-android-release.apk",
+            "aabFileName": "Nightcord-v2.7.7-android-release.aab",
+            "aabSha256": "3936a1b7a7f871de4d7ef90b1056c63ba0f9ff11f40054aa9794a5b3717bb677",
+            "publishedAt": "2026-12-13T07:23:30.892Z"
+          },
+          "windows": {
+            "latestVersion": "2.7.7",
+            "minimumVersion": "2.7.0",
+            "forceUpdate": true,
+            "changelog": "debug，优化兼容性，资源加载",
+            "releaseUrl": "https://github.com/esahhk/nightcord-software/releases/tag/v2.7.7",
+            "downloadUrl": "https://github.com/esahhk/nightcord-software/releases/download/v2.7.7/Nightcord-v2.7.7-windows-x64-setup.exe",
+            "sha256": "876f2ebfaa1d98fed2b4ff4cb763e865ed43e3a259a6fed20ff1a66cf40487a7",
+            "size": 1735273,
+            "fileName": "Nightcord-v2.7.7-windows-x64-setup.exe",
+            "msiUrl": "https://github.com/esahhk/nightcord-software/releases/download/v2.7.7/Nightcord-v2.7.7-windows-x64.msi",
+            "msiSha256": "230c04c6d75d15453adaec28bf4c1f6ac02033afb8016929a3791930ec1dec67",
+            "msiSize": 2449408,
+            "publishedAt": "2026-12-13T07:23:30.892Z"
+          },
+          "ios": {
+            "latestVersion": "2.7.7",
+            "minimumVersion": "2.7.0",
+            "forceUpdate": true,
+            "changelog": "debug，优化兼容性，资源加载",
+            "releaseUrl": "https://github.com/esahhk/nightcord-software/releases/tag/v2.7.7",
+            "downloadUrl": "https://github.com/esahhk/nightcord-software/releases/download/v2.7.7/Nightcord-v2.7.7-ios.ipa",
+            "appStoreUrl": "",
+            "sha256": "26421813242a85ad7a5ef05bc79a7890153d725d0c469e6e89bb033ac6b1adde",
+            "size": 656338,
+            "fileName": "Nightcord-v2.7.7-ios.ipa",
+            "publishedAt": "2026-12-13T07:23:30.892Z"
+          },
+          "linux": {
+            "latestVersion": "2.7.7",
+            "minimumVersion": "2.7.0",
+            "forceUpdate": true,
+            "changelog": "debug，优化兼容性，资源加载",
+            "releaseUrl": "https://github.com/esahhk/nightcord-software/releases/tag/v2.7.7",
+            "downloadUrl": "https://github.com/esahhk/nightcord-software/releases/download/v2.7.7/Nightcord-v2.7.7-linux-x64.tar.gz",
+            "sha256": "cda28a01dced5ea84ae9192fdd0bf4b3bb0686be2df121b4d349c0fee442cb69",
+            "size": 2260208,
+            "fileName": "Nightcord-v2.7.7-linux-x64.tar.gz",
+            "publishedAt": "2026-12-13T07:23:30.892Z"
+          }
+        }
+      },
+      "assets": [
+        {
+          "name": "Nightcord-v2.7.7-android-release.aab",
+          "path": "/app/releases/2.7.7/Nightcord-v2.7.7-android-release.aab",
+          "size": 54624074,
+          "sha256": "3936a1b7a7f871de4d7ef90b1056c63ba0f9ff11f40054aa9794a5b3717bb677",
+          "platform": "android",
+          "format": "AAB",
+          "isPrimary": false
+        },
+        {
+          "name": "Nightcord-v2.7.7-android-release.apk",
+          "path": "/app/releases/2.7.7/Nightcord-v2.7.7-android-release.apk",
+          "size": 55967532,
+          "sha256": "02a0b250bea9dfdc7a5615f7921eff4a8dc26df09cdb496cc75ee556437fed9a",
+          "platform": "android",
+          "format": "APK",
+          "isPrimary": true
+        },
+        {
+          "name": "Nightcord-v2.7.7-ios.ipa",
+          "path": "/app/releases/2.7.7/Nightcord-v2.7.7-ios.ipa",
+          "size": 656338,
+          "sha256": "26421813242a85ad7a5ef05bc79a7890153d725d0c469e6e89bb033ac6b1adde",
+          "platform": "ios",
+          "format": "IPA",
+          "isPrimary": true
+        },
+        {
+          "name": "Nightcord-v2.7.7-linux-x64.tar.gz",
+          "path": "/app/releases/2.7.7/Nightcord-v2.7.7-linux-x64.tar.gz",
+          "size": 2260208,
+          "sha256": "cda28a01dced5ea84ae9192fdd0bf4b3bb0686be2df121b4d349c0fee442cb69",
+          "platform": "linux",
+          "format": "TAR.GZ",
+          "isPrimary": true
+        },
+        {
+          "name": "Nightcord-v2.7.7-windows-x64-setup.exe",
+          "path": "/app/releases/2.7.7/Nightcord-v2.7.7-windows-x64-setup.exe",
+          "size": 1735273,
+          "sha256": "876f2ebfaa1d98fed2b4ff4cb763e865ed43e3a259a6fed20ff1a66cf40487a7",
+          "platform": "windows",
+          "format": "EXE",
+          "isPrimary": true
+        },
+        {
+          "name": "Nightcord-v2.7.7-windows-x64.msi",
+          "path": "/app/releases/2.7.7/Nightcord-v2.7.7-windows-x64.msi",
+          "size": 2449408,
+          "sha256": "230c04c6d75d15453adaec28bf4c1f6ac02033afb8016929a3791930ec1dec67",
+          "platform": "windows",
+          "format": "MSI",
+          "isPrimary": false
+        }
+      ]
+    },
     {
       "version": "2.7.6",
       "tagName": "v2.7.6",
