@@ -1,6 +1,10 @@
 // 静默记录网页访问量到 Cloudflare D1（site_stats）
-const NO_STORE_HEADERS = {
+const BASE_RESPONSE_HEADERS = {
   'Cache-Control': 'no-store',
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, HEAD, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Accept',
+  'X-Content-Type-Options': 'nosniff',
 };
 
 function jsonError(body, status) {
@@ -8,12 +12,25 @@ function jsonError(body, status) {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      ...NO_STORE_HEADERS,
+      ...BASE_RESPONSE_HEADERS,
     },
   });
 }
 
 export async function onRequest(context) {
+  const method = String(context?.request?.method || 'GET').toUpperCase();
+
+  if (method === 'OPTIONS' || method === 'HEAD') {
+    return new Response(null, {
+      status: 204,
+      headers: BASE_RESPONSE_HEADERS,
+    });
+  }
+
+  if (method !== 'GET' && method !== 'POST') {
+    return jsonError({ ok: false, error: 'METHOD_NOT_ALLOWED' }, 405);
+  }
+
   const db = context?.env?.DB;
   if (!db || typeof db.prepare !== 'function') {
     return jsonError({ ok: false, error: 'MISSING_DB_BINDING' }, 500);
@@ -45,7 +62,7 @@ export async function onRequest(context) {
 
     return new Response(null, {
       status: 204,
-      headers: NO_STORE_HEADERS,
+      headers: BASE_RESPONSE_HEADERS,
     });
   } catch (err) {
     const rawDetail = err instanceof Error ? err.message : String(err ?? '');

@@ -77,6 +77,7 @@ import {
   sanitizeTextSecrets,
   sanitizeUrlForDiagnostics,
 } from './utils/errorDiagnostics';
+import { dispatchAnalyticsHit } from './utils/analyticsCount';
 import { getUiText } from './utils/i18n';
 import {
   base64ToBlob,
@@ -628,12 +629,14 @@ export default function App({ actions }: AppProps) {
     };
   }, []);
 
-  // 主页面加载时静默触发访问打点请求（仅在非管理页面执行）
+  // 主页面加载时静默触发访问打点请求（仅在非管理页面且在线 HTTP(S) 环境执行）
   useEffect(() => {
-    if (typeof window === 'undefined' || isAdminSubpageLocation(window.location)) {
+    if (typeof window === 'undefined') {
       return;
     }
-    fetch('/api/hit').catch(() => {});
+    dispatchAnalyticsHit({
+      isAdmin: isAdminSubpageLocation(window.location),
+    });
   }, []);
 
   useEffect(() => {

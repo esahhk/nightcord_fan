@@ -49,7 +49,12 @@ import {
   updateConversationRoster,
   upsertCharacter,
 } from './nightcordState';
-import { NIGHTCORD_CHANGELOG, parseAnalyticsCountResponse } from './analyticsCount';
+import {
+  NIGHTCORD_CHANGELOG,
+  dispatchAnalyticsHit,
+  parseAnalyticsCountResponse,
+  shouldDispatchAnalyticsHit,
+} from './analyticsCount';
 import {
   NIGHTCORD_HTML_TEMPLATE,
   NIGHTCORD_PALETTE_TOKENS,
@@ -1232,4 +1237,156 @@ test('vite.config.ts enforces ES2015 / Chrome 74 syntax lowering via built-in es
 
   assert.equal(Boolean(pkgJson.dependencies?.['@vitejs/plugin-legacy']), false);
   assert.equal(Boolean(pkgJson.devDependencies?.['@vitejs/plugin-legacy']), false);
+});
+
+test('Cloudflare Pages Functions support CORS and safe OPTIONS/HEAD methods without spurious D1 writes', async () => {
+  const path = await import('node:path');
+  const { pathToFileURL } = await import('node:url');
+  const rootDir = path.resolve(import.meta.dirname, '../..');
+
+  const hitModule = (await import(pathToFileURL(path.join(rootDir, 'functions/api/hit.js')).href)) as {
+    onRequest: (ctx: unknown) => Promise<Response>;
+  };
+  const countModule = (await import(pathToFileURL(path.join(rootDir, 'functions/api/count.js')).href)) as {
+    onRequest: (ctx: unknown) => Promise<Response>;
+  };
+
+  let hitWrites = 0;
+  let countReads = 0;
+  const okDb = {
+    prepare() {
+      return {
+        async run() {
+          hitWrites += 1;
+          return { success: true, meta: { changes: 1 } };
+        },
+        async first() {
+          countReads += 1;
+          return { total: 88 };
+        },
+      };
+    },
+  };
+
+  const optHit = await hitModule.onRequest({ request: new Request('https://example.com/api/hit', { method: 'OPTIONS' }), env: { DB: okDb } });
+  assert.equal(optHit.status, 204);
+  assert.equal(optHit.headers.get('Access-Control-Allow-Origin'), '*');
+  assert.equal(hitWrites, 0);
+
+  const headHit = await hitModule.onRequest({ request: new Request('https://example.com/api/hit', { method: 'HEAD' }), env: { DB: okDb } });
+  assert.equal(headHit.status, 204);
+  assert.equal(headHit.headers.get('Access-Control-Allow-Origin'), '*');
+  assert.equal(hitWrites, 0);
+
+  const postHit = await hitModule.onRequest({ request: new Request('https://example.com/api/hit', { method: 'POST' }), env: { DB: okDb } });
+  assert.equal(postHit.status, 204);
+  assert.equal(postHit.headers.get('Access-Control-Allow-Origin'), '*');
+  assert.equal(hitWrites, 1);
+
+  const delHit = await hitModule.onRequest({ request: new Request('https://example.com/api/hit', { method: 'DELETE' }), env: { DB: okDb } });
+  assert.equal(delHit.status, 405);
+  assert.equal(delHit.headers.get('Access-Control-Allow-Origin'), '*');
+
+  const optCount = await countModule.onRequest({ request: new Request('https://example.com/api/count', { method: 'OPTIONS' }), env: { DB: okDb } });
+  assert.equal(optCount.status, 204);
+  assert.equal(optCount.headers.get('Access-Control-Allow-Origin'), '*');
+  assert.equal(countReads, 0);
+
+  const headCount = await countModule.onRequest({ request: new Request('https://example.com/api/count', { method: 'HEAD' }), env: { DB: okDb } });
+  assert.equal(headCount.status, 200);
+  assert.equal(headCount.headers.get('Access-Control-Allow-Origin'), '*');
+  assert.equal(await headCount.text(), '');
+  assert.equal(countReads, 1);
+
+  const postCount = await countModule.onRequest({ request: new Request('https://example.com/api/count', { method: 'POST' }), env: { DB: okDb } });
+  assert.equal(postCount.status, 405);
+});
+
+test('analytics hit dispatch guards offline/admin/non-http contexts and prefers sendBeacon', async () => {
+  assert.equal(shouldDispatchAnalyticsHit({ isAdmin: true, onLine: true, protocol: 'https:' }), false);
+  assert.equal(shouldDispatchAnalyticsHit({ isAdmin: false, onLine: false, protocol: 'https:' }), false);
+  assert.equal(shouldDispatchAnalyticsHit({ isAdmin: false, onLine: true, protocol: 'capacitor:' }), false);
+  assert.equal(shouldDispatchAnalyticsHit({ isAdmin: false, onLine: true, protocol: 'https:' }), true);
+
+  let beaconCalled = 0;
+  let fetchCalled = 0;
+  assert.equal(
+    dispatchAnalyticsHit({
+      isAdmin: false,
+      onLine: true,
+      protocol: 'https:',
+      sendBeacon: () => {
+        beaconCalled += 1;
+        return true;
+      },
+      fetchFn: async () => {
+        fetchCalled += 1;
+        return new Response(null, { status: 204 });
+      },
+    }),
+    'beacon'
+  );
+  assert.equal(beaconCalled, 1);
+  assert.equal(fetchCalled, 0);
+
+  assert.equal(
+    dispatchAnalyticsHit({
+      isAdmin: false,
+      onLine: true,
+      protocol: 'http:',
+      sendBeacon: () => false,
+      fetchFn: async () => {
+        fetchCalled += 1;
+        return new Response(null, { status: 204 });
+      },
+    }),
+    'fetch'
+  );
+  assert.equal(fetchCalled, 1);
+
+  assert.equal(
+    dispatchAnalyticsHit({
+      isAdmin: false,
+      onLine: false,
+      protocol: 'https:',
+      sendBeacon: () => true,
+      fetchFn: async () => {
+        fetchCalled += 1;
+        return new Response(null, { status: 204 });
+      },
+    }),
+    'skipped'
+  );
+  assert.equal(fetchCalled, 1);
+});
+
+test('public/_headers, public/favicon.ico, and version metadata separation validate cleanly', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const rootDir = path.resolve(import.meta.dirname, '../..');
+
+  const headersTxt = fs.readFileSync(path.join(rootDir, 'public/_headers'), 'utf-8');
+  assert.ok(headersTxt.includes('/version.json'));
+  assert.ok(headersTxt.includes('/app/*.json'));
+  assert.ok(headersTxt.includes('Content-Type: application/json; charset=utf-8'));
+  assert.ok(headersTxt.includes('Access-Control-Allow-Origin: *'));
+  assert.ok(headersTxt.includes('no-store'));
+
+  const icoBuf = fs.readFileSync(path.join(rootDir, 'public/favicon.ico'));
+  assert.ok(icoBuf.length > 22);
+  assert.equal(icoBuf.readUInt16LE(0), 0);
+  assert.equal(icoBuf.readUInt16LE(2), 1);
+
+  const webVersion = JSON.parse(fs.readFileSync(path.join(rootDir, 'version.json'), 'utf-8')) as {
+    version?: string;
+    platforms?: unknown;
+  };
+  assert.equal(typeof webVersion.version, 'string');
+  assert.equal(webVersion.platforms, undefined);
+
+  const appVersionRaw = fs.readFileSync(path.join(rootDir, 'public/app/version.json'), 'utf-8');
+  const appUpdateRaw = fs.readFileSync(path.join(rootDir, 'public/app/update.json'), 'utf-8');
+  assert.equal(appVersionRaw, appUpdateRaw);
+  const appUpdate = JSON.parse(appUpdateRaw) as { platforms?: Record<string, { latestVersion?: string }> };
+  assert.ok(appUpdate.platforms?.android?.latestVersion);
 });

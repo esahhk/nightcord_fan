@@ -31,6 +31,85 @@ export function parseAnalyticsCountResponse(payload: unknown): number | null {
   return null;
 }
 
+export interface AnalyticsHitGuardInput {
+  isAdmin?: boolean;
+  onLine?: boolean;
+  protocol?: string;
+}
+
+export function shouldDispatchAnalyticsHit(input: AnalyticsHitGuardInput): boolean {
+  if (!input || input.isAdmin) {
+    return false;
+  }
+  if (input.onLine === false) {
+    return false;
+  }
+  const protocol = String(input.protocol || '').toLowerCase();
+  return protocol === 'http:' || protocol === 'https:';
+}
+
+export interface DispatchAnalyticsHitDeps {
+  isAdmin?: boolean;
+  onLine?: boolean;
+  protocol?: string;
+  sendBeacon?: ((url: string, data?: BodyInit | null) => boolean) | null;
+  fetchFn?: ((url: string, init?: RequestInit) => Promise<unknown>) | null;
+}
+
+export function dispatchAnalyticsHit(deps?: DispatchAnalyticsHitDeps): 'skipped' | 'beacon' | 'fetch' {
+  const isBrowser = typeof window !== 'undefined';
+  const protocol = deps?.protocol ?? (isBrowser ? window.location?.protocol : '');
+  const onLine =
+    deps?.onLine ??
+    (typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean' ? navigator.onLine : true);
+  const isAdmin = Boolean(deps?.isAdmin);
+
+  if (!shouldDispatchAnalyticsHit({ isAdmin, onLine, protocol })) {
+    return 'skipped';
+  }
+
+  const beaconFn =
+    deps && 'sendBeacon' in deps
+      ? deps.sendBeacon
+      : typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function'
+        ? (url: string, data?: BodyInit | null) => navigator.sendBeacon(url, data)
+        : null;
+
+  if (beaconFn) {
+    try {
+      if (beaconFn('/api/hit')) {
+        return 'beacon';
+      }
+    } catch {
+      // 回退到 keepalive fetch
+    }
+  }
+
+  const fetchImpl =
+    deps && 'fetchFn' in deps
+      ? deps.fetchFn
+      : typeof fetch === 'function'
+        ? (url: string, init?: RequestInit) => fetch(url, init)
+        : null;
+
+  if (fetchImpl) {
+    try {
+      Promise.resolve(
+        fetchImpl('/api/hit', {
+          method: 'GET',
+          cache: 'no-store',
+          keepalive: true,
+        })
+      ).catch(() => {});
+      return 'fetch';
+    } catch {
+      return 'skipped';
+    }
+  }
+
+  return 'skipped';
+}
+
 export const NIGHTCORD_CHANGELOG: ChangelogEntry[] = [
   {
     version: 'v2.7',
