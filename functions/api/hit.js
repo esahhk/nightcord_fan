@@ -3,11 +3,14 @@ const BASE_RESPONSE_HEADERS = {
   'Cache-Control': 'no-store',
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, HEAD, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Accept',
+  'Access-Control-Allow-Headers': 'Content-Type, Accept, Cache-Control, Pragma, X-Requested-With',
+  'Access-Control-Max-Age': '86400',
+  'Vary': 'Origin',
+  'Alt-Svc': 'clear',
   'X-Content-Type-Options': 'nosniff',
 };
 
-function jsonError(body, status) {
+function jsonResponse(body, status) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
@@ -15,6 +18,17 @@ function jsonError(body, status) {
       ...BASE_RESPONSE_HEADERS,
     },
   });
+}
+
+async function drainRequestBody(request) {
+  if (!request || !request.body) {
+    return;
+  }
+  try {
+    await request.arrayBuffer();
+  } catch {
+    // 忽略客户端提前中断或空流异常，避免影响响应返回
+  }
 }
 
 export async function onRequest(context) {
@@ -28,12 +42,16 @@ export async function onRequest(context) {
   }
 
   if (method !== 'GET' && method !== 'POST') {
-    return jsonError({ ok: false, error: 'METHOD_NOT_ALLOWED' }, 405);
+    return jsonResponse({ ok: false, error: 'METHOD_NOT_ALLOWED' }, 405);
+  }
+
+  if (method === 'POST') {
+    await drainRequestBody(context?.request);
   }
 
   const db = context?.env?.DB;
   if (!db || typeof db.prepare !== 'function') {
-    return jsonError({ ok: false, error: 'MISSING_DB_BINDING' }, 500);
+    return jsonResponse({ ok: false, error: 'MISSING_DB_BINDING' }, 500);
   }
 
   try {
@@ -46,7 +64,7 @@ export async function onRequest(context) {
         typeof result?.error === 'string' && result.error.trim()
           ? result.error.trim().slice(0, 120)
           : '';
-      return jsonError(
+      return jsonResponse(
         {
           ok: false,
           error: 'D1_WRITE_FAILED',
@@ -57,7 +75,11 @@ export async function onRequest(context) {
     }
 
     if (typeof result.meta?.changes === 'number' && result.meta.changes < 1) {
-      return jsonError({ ok: false, error: 'SITE_STATS_NOT_INITIALIZED' }, 500);
+      return jsonResponse({ ok: false, error: 'SITE_STATS_NOT_INITIALIZED' }, 500);
+    }
+
+    if (method === 'POST') {
+      return jsonResponse({ ok: true }, 200);
     }
 
     return new Response(null, {
@@ -67,7 +89,7 @@ export async function onRequest(context) {
   } catch (err) {
     const rawDetail = err instanceof Error ? err.message : String(err ?? '');
     const detail = rawDetail.replace(/\s+/g, ' ').trim().slice(0, 120);
-    return jsonError(
+    return jsonResponse(
       {
         ok: false,
         error: 'D1_WRITE_FAILED',
@@ -76,4 +98,20 @@ export async function onRequest(context) {
       500
     );
   }
+}
+
+export async function onRequestGet(context) {
+  return onRequest(context);
+}
+
+export async function onRequestPost(context) {
+  return onRequest(context);
+}
+
+export async function onRequestHead(context) {
+  return onRequest(context);
+}
+
+export async function onRequestOptions(context) {
+  return onRequest(context);
 }

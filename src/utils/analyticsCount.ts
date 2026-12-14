@@ -77,7 +77,7 @@ export function dispatchAnalyticsHit(deps?: DispatchAnalyticsHitDeps): 'skipped'
 
   if (beaconFn) {
     try {
-      if (beaconFn('/api/hit')) {
+      if (beaconFn('/api/hit', '')) {
         return 'beacon';
       }
     } catch {

@@ -3,7 +3,10 @@ const BASE_COUNT_HEADERS = {
   'Cache-Control': 'no-store',
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Accept',
+  'Access-Control-Allow-Headers': 'Content-Type, Accept, Cache-Control, Pragma, X-Requested-With',
+  'Access-Control-Max-Age': '86400',
+  'Vary': 'Origin',
+  'Alt-Svc': 'clear',
   'X-Content-Type-Options': 'nosniff',
 };
 
@@ -63,4 +66,16 @@ export async function onRequest(context) {
       isHead
     );
   }
+}
+
+export async function onRequestGet(context) {
+  return onRequest(context);
+}
+
+export async function onRequestHead(context) {
+  return onRequest(context);
+}
+
+export async function onRequestOptions(context) {
+  return onRequest(context);
 }

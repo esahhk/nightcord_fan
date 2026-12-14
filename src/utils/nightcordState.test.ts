@@ -1278,9 +1278,15 @@ test('Cloudflare Pages Functions support CORS and safe OPTIONS/HEAD methods with
   assert.equal(headHit.headers.get('Access-Control-Allow-Origin'), '*');
   assert.equal(hitWrites, 0);
 
-  const postHit = await hitModule.onRequest({ request: new Request('https://example.com/api/hit', { method: 'POST' }), env: { DB: okDb } });
-  assert.equal(postHit.status, 204);
+  const postHit = await hitModule.onRequest({
+    request: new Request('https://example.com/api/hit', { method: 'POST', body: 'ping=1' }),
+    env: { DB: okDb },
+  });
+  assert.equal(postHit.status, 200);
   assert.equal(postHit.headers.get('Access-Control-Allow-Origin'), '*');
+  assert.equal(postHit.headers.get('Alt-Svc'), 'clear');
+  assert.equal(postHit.headers.get('Vary'), 'Origin');
+  assert.deepEqual(await postHit.json(), { ok: true });
   assert.equal(hitWrites, 1);
 
   const delHit = await hitModule.onRequest({ request: new Request('https://example.com/api/hit', { method: 'DELETE' }), env: { DB: okDb } });
@@ -1309,14 +1315,16 @@ test('analytics hit dispatch guards offline/admin/non-http contexts and prefers 
   assert.equal(shouldDispatchAnalyticsHit({ isAdmin: false, onLine: true, protocol: 'https:' }), true);
 
   let beaconCalled = 0;
+  let beaconPayload: unknown = null;
   let fetchCalled = 0;
   assert.equal(
     dispatchAnalyticsHit({
       isAdmin: false,
       onLine: true,
       protocol: 'https:',
-      sendBeacon: () => {
+      sendBeacon: (_url, data) => {
         beaconCalled += 1;
+        beaconPayload = data;
         return true;
       },
       fetchFn: async () => {
@@ -1327,6 +1335,7 @@ test('analytics hit dispatch guards offline/admin/non-http contexts and prefers 
     'beacon'
   );
   assert.equal(beaconCalled, 1);
+  assert.equal(beaconPayload, '');
   assert.equal(fetchCalled, 0);
 
   assert.equal(

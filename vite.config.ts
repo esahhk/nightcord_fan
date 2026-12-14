@@ -21,10 +21,30 @@ function readValidatedWebVersionJson(): string {
   return raw;
 }
 
+function setCommonCorsAndNoStoreHeaders(
+  res: { setHeader: (name: string, value: string) => void },
+  methods: string
+): void {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', methods);
+  res.setHeader(
+    'Access-Control-Allow-Headers',
+    'Content-Type, Accept, Cache-Control, Pragma, X-Requested-With'
+  );
+  res.setHeader('Access-Control-Max-Age', '86400');
+  res.setHeader('Vary', 'Origin');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+}
+
 function registerWebVersionMiddleware(middlewares: {
   use: (
     handler: (
-      req: { method?: string; url?: string },
+      req: {
+        method?: string;
+        url?: string;
+        on?: (event: string, listener: () => void) => void;
+      },
       res: {
         statusCode: number;
         setHeader: (name: string, value: string) => void;
@@ -34,28 +54,78 @@ function registerWebVersionMiddleware(middlewares: {
     ) => void
   ) => void;
 }): void {
+  let localDevHitCount = 0;
+
   middlewares.use((req, res, next) => {
     const pathname = (req.url || '').split('?')[0];
+    const method = (req.method || 'GET').toUpperCase();
+
+    if (pathname === '/api/hit') {
+      setCommonCorsAndNoStoreHeaders(res, 'GET, POST, HEAD, OPTIONS');
+      if (method === 'OPTIONS' || method === 'HEAD') {
+        res.statusCode = 204;
+        res.end();
+        return;
+      }
+      if (method !== 'GET' && method !== 'POST') {
+        res.statusCode = 405;
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.end(JSON.stringify({ ok: false, error: 'METHOD_NOT_ALLOWED' }));
+        return;
+      }
+      const finishHit = (): void => {
+        localDevHitCount += 1;
+        if (method === 'POST') {
+          res.statusCode = 200;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(JSON.stringify({ ok: true }));
+          return;
+        }
+        res.statusCode = 204;
+        res.end();
+      };
+      if (method === 'POST' && typeof req.on === 'function') {
+        req.on('data', () => {});
+        req.on('end', finishHit);
+        return;
+      }
+      finishHit();
+      return;
+    }
+
+    if (pathname === '/api/count') {
+      setCommonCorsAndNoStoreHeaders(res, 'GET, HEAD, OPTIONS');
+      if (method === 'OPTIONS') {
+        res.statusCode = 204;
+        res.end();
+        return;
+      }
+      if (method !== 'GET' && method !== 'HEAD') {
+        res.statusCode = 405;
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.end(JSON.stringify({ count: null, error: 'METHOD_NOT_ALLOWED' }));
+        return;
+      }
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.end(method === 'HEAD' ? undefined : JSON.stringify({ count: localDevHitCount }));
+      return;
+    }
+
     if (pathname !== '/version.json') {
       next();
       return;
     }
 
-    const method = (req.method || 'GET').toUpperCase();
     if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
       res.statusCode = 405;
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
-      res.setHeader('Cache-Control', 'no-store');
-      res.setHeader('Access-Control-Allow-Origin', '*');
+      setCommonCorsAndNoStoreHeaders(res, 'GET, HEAD, OPTIONS');
       res.end(JSON.stringify({ error: 'METHOD_NOT_ALLOWED' }));
       return;
     }
 
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Accept');
-    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
+    setCommonCorsAndNoStoreHeaders(res, 'GET, HEAD, OPTIONS');
 
     if (method === 'OPTIONS') {
       res.statusCode = 204;
