@@ -8,6 +8,7 @@ interface OnboardingModalProps {
   lang: UiLanguage;
   onSelectLanguage: (lang: UiLanguage) => void;
   onComplete: () => void;
+  onOpenPrivacy?: () => void;
 }
 
 export function OnboardingModal({
@@ -15,6 +16,7 @@ export function OnboardingModal({
   lang,
   onSelectLanguage,
   onComplete,
+  onOpenPrivacy,
 }: OnboardingModalProps) {
   const [stepIndex, setStepIndex] = useState(0);
 
@@ -358,6 +360,19 @@ export function OnboardingModal({
             </button>
           </div>
         </div>
+
+        {onOpenPrivacy && (
+          <div className="shrink-0 border-t border-[#29203B]/90 bg-[#2C2540] px-4 py-2 text-center">
+            <button
+              type="button"
+              data-action="onboarding-privacy"
+              onClick={onOpenPrivacy}
+              className="cursor-pointer text-[11px] text-[#B8B0C8] underline decoration-[#6B6483]/80 underline-offset-2 transition-colors hover:text-[#EFEBF5]"
+            >
+              {t.privacyGuideHint}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

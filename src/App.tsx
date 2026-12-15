@@ -15,6 +15,7 @@ import { WorkChannelIcon } from './components/NightcordArt';
 import { NightcordStageSubpage } from './components/NightcordStageSubpage';
 import { OnboardingModal } from './components/OnboardingModal';
 import { PlaybackSetupModal } from './components/PlaybackSetupModal';
+import { PrivacyModal } from './components/PrivacyModal';
 import { Sidebar } from './components/Sidebar';
 import { SoftwareDownloadPage } from './components/SoftwareDownloadPage';
 import { UiTemplateSubpage } from './components/UiTemplateSubpage';
@@ -291,6 +292,7 @@ export default function App({ actions }: AppProps) {
     forcedKind?: FileMediaKind;
   } | null>(null);
   const [clearCacheOpen, setClearCacheOpen] = useState(false);
+  const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
   const [playbackModalOpen, setPlaybackModalOpen] = useState(false);
   const [playbackConfig, setPlaybackConfig] = useState<PlaybackConfig | null>(null);
   const [playbackCursor, setPlaybackCursor] = useState<number | null>(null);
@@ -599,6 +601,7 @@ export default function App({ actions }: AppProps) {
       setPlaybackModalOpen(false);
       setPendingUpload(null);
       setClearCacheOpen(false);
+      setPrivacyModalOpen(false);
       setServerMenuOpen(false);
       setMobileSidebarOpen(false);
       if (isAdminSubpageLocation(window.location)) {
@@ -3604,6 +3607,13 @@ export default function App({ actions }: AppProps) {
     }
   }, [recordAction, stopAiAutoChat, stopPlayback]);
 
+  const handleOpenPrivacy = useCallback(() => {
+    setServerMenuOpen(false);
+    setMobileSidebarOpen(false);
+    setPrivacyModalOpen(true);
+    recordAction('Open Privacy Policy');
+  }, [recordAction]);
+
   const handleChatHeaderClick = useCallback(() => {
     invokeAction(actionsRef.current, 'onChatHeaderClick', activeConversation.id);
   }, [activeConversation.id]);
@@ -4238,6 +4248,7 @@ export default function App({ actions }: AppProps) {
           onOpenTemplatePage={handleOpenTemplatePage}
           onOpenDownloadsPage={handleOpenDownloadsPage}
           onOpenStageMode={handleOpenStageMode}
+          onOpenPrivacy={handleOpenPrivacy}
           onOpenAiMode={handleOpenAiMode}
           onExitAiMode={handleExitAiMode}
           onCopyAiToMain={handleCopyAiToMain}
@@ -4323,6 +4334,7 @@ export default function App({ actions }: AppProps) {
         lang={lang}
         onSelectLanguage={setLang}
         onComplete={handleCompleteOnboarding}
+        onOpenPrivacy={handleOpenPrivacy}
       />
 
       <AiOnboardingModal
@@ -4330,6 +4342,7 @@ export default function App({ actions }: AppProps) {
         lang={lang}
         onComplete={handleCompleteAiOnboarding}
         onOpenGlobalSettings={() => setAiGlobalModalOpen(true)}
+        onOpenPrivacy={handleOpenPrivacy}
       />
 
       <CharacterAiModal
@@ -4460,6 +4473,12 @@ export default function App({ actions }: AppProps) {
         messageCount={pendingCopyAiToMain?.messages.length ?? 0}
         onCancel={() => setPendingCopyAiToMain(null)}
         onConfirm={handleConfirmCopyAiToMain}
+      />
+
+      <PrivacyModal
+        open={privacyModalOpen}
+        lang={lang}
+        onClose={() => setPrivacyModalOpen(false)}
       />
 
       <div

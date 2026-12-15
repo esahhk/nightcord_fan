@@ -66,6 +66,7 @@ interface SidebarProps {
   onOpenTemplatePage: () => void;
   onOpenDownloadsPage?: () => void;
   onOpenStageMode?: () => void;
+  onOpenPrivacy?: () => void;
   onOpenAiMode?: () => void;
   onExitAiMode?: () => void;
   onCopyAiToMain?: () => void;
@@ -116,6 +117,7 @@ export const Sidebar = memo(function Sidebar({
   onOpenTemplatePage,
   onOpenDownloadsPage,
   onOpenStageMode,
+  onOpenPrivacy,
   onOpenAiMode,
   onExitAiMode,
   onCopyAiToMain,
@@ -1030,7 +1032,33 @@ export const Sidebar = memo(function Sidebar({
                 </button>
               </div>
 
-              <div className="mt-3 grid grid-cols-2 gap-2">
+              <a
+                href="/downloads"
+                data-action="open-downloads"
+                onClick={(e) => {
+                  if (onOpenDownloadsPage) {
+                    e.preventDefault();
+                    onOpenDownloadsPage();
+                  }
+                }}
+                className="mt-2.5 flex min-h-[42px] w-full cursor-pointer items-center justify-between rounded-[9px] border border-[#635982] bg-[#362E50] px-3 py-2 text-[12.5px] font-semibold text-[#EFEBF5] transition-colors hover:border-[#7E74A3] hover:bg-[#493E66] hover:text-white"
+              >
+                <span className="flex items-center gap-2.5 truncate">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path
+                      d="M12 4V15M12 15L7.5 10.5M12 15L16.5 10.5M4.5 19.5H19.5"
+                      stroke="currentColor"
+                      strokeWidth="1.85"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                  <span className="truncate">{t.downloadsPageBtn}</span>
+                </span>
+                <span className="shrink-0 text-[12px] text-[#C5BED4]">→</span>
+              </a>
+
+              <div className="mt-2.5 grid grid-cols-2 gap-2">
                 <a
                   href="https://github.com/esahhk/nightcord_fan"
                   target="_blank"
@@ -1129,37 +1157,11 @@ export const Sidebar = memo(function Sidebar({
                 </button>
               </div>
 
-              <a
-                href="/downloads"
-                data-action="open-downloads"
-                onClick={(e) => {
-                  if (onOpenDownloadsPage) {
-                    e.preventDefault();
-                    onOpenDownloadsPage();
-                  }
-                }}
-                className="mt-2 flex h-[34px] w-full cursor-pointer items-center justify-between rounded-[8px] border border-[#52486E] bg-[#322B4A] px-2.5 text-[11.5px] font-medium text-[#EFEBF5] transition-colors hover:border-[#45DDFD]/65 hover:bg-[#51476A] hover:text-white"
-              >
-                <span className="flex items-center gap-2 truncate">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path
-                      d="M12 4V15M12 15L7.5 10.5M12 15L16.5 10.5M4.5 19.5H19.5"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                  <span className="truncate">{t.downloadsPageBtn}</span>
-                </span>
-                <span className="shrink-0 text-[11px] text-[#45DDFD]">→</span>
-              </a>
-
               <button
                 type="button"
                 data-action="open-ui-template"
                 onClick={onOpenTemplatePage}
-                className="mt-1.5 flex h-[34px] w-full cursor-pointer items-center justify-between rounded-[8px] border border-[#52486E] bg-[#322B4A] px-2.5 text-[11.5px] font-medium text-[#EFEBF5] transition-colors hover:border-[#45DDFD]/65 hover:bg-[#51476A] hover:text-white"
+                className="mt-2 flex h-[34px] w-full cursor-pointer items-center justify-between rounded-[8px] border border-[#52486E] bg-[#322B4A] px-2.5 text-[11.5px] font-medium text-[#EFEBF5] transition-colors hover:border-[#45DDFD]/65 hover:bg-[#51476A] hover:text-white"
               >
                 <span className="flex items-center gap-2 truncate">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -1203,6 +1205,19 @@ export const Sidebar = memo(function Sidebar({
                   esahhk@outlook.com
                 </a>
               </div>
+
+              {onOpenPrivacy && (
+                <div className="mt-1.5 flex items-center justify-center">
+                  <button
+                    type="button"
+                    data-action="dropdown-privacy"
+                    onClick={onOpenPrivacy}
+                    className="cursor-pointer text-[10.5px] text-[#A8A0B9] underline decoration-[#6B6483]/80 underline-offset-2 transition-colors hover:text-[#EFEBF5]"
+                  >
+                    {t.privacyLinkLabel}
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>

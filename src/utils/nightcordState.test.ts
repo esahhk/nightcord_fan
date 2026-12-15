@@ -1399,3 +1399,44 @@ test('public/_headers, public/favicon.ico, and version metadata separation valid
   const appUpdate = JSON.parse(appUpdateRaw) as { platforms?: Record<string, { latestVersion?: string }> };
   assert.ok(appUpdate.platforms?.android?.latestVersion);
 });
+
+test('privacy policy i18n, verbatim zh visit-count note, onboarding link, and sidebar downloads placement validate cleanly', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const rootDir = path.resolve(import.meta.dirname, '../..');
+
+  for (const lang of ['zh', 'ja', 'en'] as const) {
+    const t = getUiText(lang);
+    assert.ok(t.privacyLinkLabel.trim().length > 0);
+    assert.ok(t.privacyGuideHint.trim().length > 0);
+    assert.ok(t.privacyModalTitle.trim().length > 0);
+    assert.ok(t.privacyModalSubtitle.trim().length > 0);
+    assert.equal(t.privacySections.length, 5);
+    for (const sec of t.privacySections) {
+      assert.ok(sec.title.trim().length > 0);
+      assert.ok(sec.body.trim().length > 0);
+      assert.match(sec.dotColor, /^#[0-9A-Fa-f]{6}$/);
+    }
+  }
+
+  const zhCombined = getUiText('zh')
+    .privacySections.map((s) => `${s.title} ${s.body}`)
+    .join('\n');
+  assert.ok(zhCombined.includes('（为了统计来访数量嘛！这样很好玩儿）'));
+
+  const sidebarSrc = fs.readFileSync(path.join(rootDir, 'src/components/Sidebar.tsx'), 'utf-8');
+  const clearIdx = sidebarSrc.indexOf('data-action="clear-local-cache"');
+  const downloadsIdx = sidebarSrc.indexOf('data-action="open-downloads"');
+  const githubIdx = sidebarSrc.indexOf('data-action="link-github"');
+  const mailIdx = sidebarSrc.indexOf('mailto:esahhk@outlook.com');
+  const privacyDropdownIdx = sidebarSrc.indexOf('data-action="dropdown-privacy"');
+
+  assert.ok(clearIdx > -1 && downloadsIdx > clearIdx);
+  assert.ok(githubIdx > downloadsIdx);
+  assert.ok(mailIdx > githubIdx);
+  assert.ok(privacyDropdownIdx > mailIdx);
+
+  const onboardingSrc = fs.readFileSync(path.join(rootDir, 'src/components/OnboardingModal.tsx'), 'utf-8');
+  assert.ok(onboardingSrc.includes('data-action="onboarding-privacy"'));
+});
+

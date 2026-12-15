@@ -460,6 +460,15 @@ export interface UiText {
   downloadsSwitchToPrimaryBtn: string;
   downloadsBackupLinkLabel: string;
   downloadsPrimaryLinkLabel: string;
+  privacyLinkLabel: string;
+  privacyGuideHint: string;
+  privacyModalTitle: string;
+  privacyModalSubtitle: string;
+  privacySections: Array<{
+    title: string;
+    dotColor: string;
+    body: string;
+  }>;
 }
 
 const JA_TEXT: UiText = {
@@ -961,6 +970,37 @@ const JA_TEXT: UiText = {
   downloadsSwitchToPrimaryBtn: 'メイン回線 (download.esahhk.xyz) に戻す',
   downloadsBackupLinkLabel: 'GitHub 予備',
   downloadsPrimaryLinkLabel: 'メイン回線',
+  privacyLinkLabel: 'プライバシーポリシー',
+  privacyGuideHint: '個人情報の収集なし · プライバシーポリシー',
+  privacyModalTitle: 'プライバシーについて',
+  privacyModalSubtitle: '実際の動作に沿って、データの保存場所と通信内容をそのまま記載しています。',
+  privacySections: [
+    {
+      title: '個人情報は一切取得しません',
+      dotColor: '#45DDFD',
+      body: 'アカウント登録・ログインは不要で、氏名・メールアドレス・電話番号・端末IDの収集や、広告SDK・追跡用Cookieは使っていません。',
+    },
+    {
+      title: '会話やメディアはすべて端末内に保存',
+      dotColor: '#FFDD57',
+      body: '作成した会話・メッセージ・キャラ設定・表示言語や、AIモードで入力したAPI Key・接続先URL・トークン使用履歴はブラウザの localStorage / sessionStorage に、画像・動画・音声・録音・独自アイコンは IndexedDB にのみ保存されます。いつでも「書出し」でバックアップしたり、「ローカルキャッシュを全消去」で削除できます。',
+    },
+    {
+      title: '訪問回数だけのカウント通信',
+      dotColor: '#FE55A8',
+      body: 'オンラインでページを開いた際（管理ページやオフライン環境を除く）、来訪総数を数えるためだけに /api/hit へ通信し、D1 データベース上の合計カウントを 1 増やします（アクセス数を数えるだけでもちょっと楽しいので！）。個人の特定や行動記録は保存しません。',
+    },
+    {
+      title: 'AI チャットモード時の外部接続',
+      dotColor: '#45DDFD',
+      body: '通常の編集・没入・自動再生モードでは AI サーバーへ何も送信しません。AI チャットモードで自ら API Key を設定した場合のみ、ブラウザから指定した接続先（OpenAI互換・DeepSeek・Gemini・Claude・カスタムURL）へ直接送信されます。「Web 検索」を有効にした場合も、その提供元側で処理され、当サイトがキーや会話を中継・保存することはありません。',
+    },
+    {
+      title: 'ダウンロード・診断パネル・外部リンク',
+      dotColor: '#9A96E4',
+      body: 'アプリダウンロード画面は公開リリース一覧を読み込み、download.esahhk.xyz または GitHub Releases から取得します。エラー診断パネルでは API Key 等をマスク表示し、自動送信は行いません（メール等で手動共有した場合のみ送信されます）。外部リンクや Web フォントは各サービスの規約に従います。',
+    },
+  ],
 };
 
 const ZH_TEXT: UiText = {
@@ -1453,6 +1493,37 @@ const ZH_TEXT: UiText = {
   downloadsSwitchToPrimaryBtn: '切回主线路 (download.esahhk.xyz)',
   downloadsBackupLinkLabel: 'GitHub 备用',
   downloadsPrimaryLinkLabel: '主线路',
+  privacyLinkLabel: '隐私协议',
+  privacyGuideHint: '不收集个人信息 · 查看隐私协议',
+  privacyModalTitle: '隐私协议',
+  privacyModalSubtitle: '按现在代码里的真实实现，直接把哪些数据留本地、哪些会联网说清楚。',
+  privacySections: [
+    {
+      title: '不获取任何用户个人信息',
+      dotColor: '#45DDFD',
+      body: '这里没有账号体系，不用注册或登录，也不会采集你的姓名、手机号、邮箱、设备信息，没有广告 SDK，也没有用于跟踪用户的 Cookie。',
+    },
+    {
+      title: '所有内容和媒体都保存在本地',
+      dotColor: '#FFDD57',
+      body: '你的对话、消息、角色设定、状态时间线、界面语言，以及 AI 模式下的 API Key、接口地址和用量统计，都只保存在当前浏览器的 localStorage / sessionStorage 里；图片、视频、音频、录音和自定义头像只保存在浏览器的 IndexedDB（nightcord_local_media_v1）里。站方服务器不存这些内容，你可以随时点「导出」备份，或点「一键清空本地缓存」全部删掉。',
+    },
+    {
+      title: '只保留每次访问数据',
+      dotColor: '#FE55A8',
+      body: '在线打开主页面时（后台页和离线打包客户端除外），页面只会给 /api/hit 发一次轻量请求，让数据库里的总访问数加 1（为了统计来访数量嘛！这样很好玩儿）。除了这个累计数字外，不建用户档案，也不知道具体是谁在访问。',
+    },
+    {
+      title: 'AI 对话模式的接口直连',
+      dotColor: '#45DDFD',
+      body: '平时只用普通编辑、沉浸或自动播放模式时，不会向任何 AI 接口发请求。只有你自己切到「AI 对话模式」并填写了 API Key，聊天内容才会从你的浏览器直接发给你选的服务商（OpenAI 兼容接口、DeepSeek、Gemini、Claude 或自定义地址）；如果开启「允许联网搜索」，搜索也由你选的模型服务商执行。本站后端不中转、不读取也不保存你的 Key 和聊天记录。',
+    },
+    {
+      title: '软件下载、报错面板与外部链接',
+      dotColor: '#9A96E4',
+      body: '「下载软件」仅读取静态版本清单，并直接从 download.esahhk.xyz 或 GitHub Releases 获取安装包。报错诊断面板展示信息前会自动给 API Key 和令牌打码，且不会自动上传任何日志，只有你自己复制或截图发邮件反馈时才会发出去。页面上的 B站、YouTube、GitHub、个人主页与在线字体按各自服务规则处理。',
+    },
+  ],
 };
 
 const EN_TEXT: UiText = {
@@ -1945,6 +2016,37 @@ const EN_TEXT: UiText = {
   downloadsSwitchToPrimaryBtn: 'Switch back to download.esahhk.xyz',
   downloadsBackupLinkLabel: 'GitHub Backup',
   downloadsPrimaryLinkLabel: 'Primary Mirror',
+  privacyLinkLabel: 'Privacy Policy',
+  privacyGuideHint: 'No personal info collected · Privacy Policy',
+  privacyModalTitle: 'Privacy Policy',
+  privacyModalSubtitle: 'A plain-spoken rundown of what stays on your device and what tiny requests are actually sent.',
+  privacySections: [
+    {
+      title: 'No Personal Information Collected',
+      dotColor: '#45DDFD',
+      body: 'There are no user accounts, logins, emails, phone numbers, or device fingerprinting here, and no ad SDKs or cross-site tracking cookies.',
+    },
+    {
+      title: 'Everything User-Created Stays Local',
+      dotColor: '#FFDD57',
+      body: 'Conversations, messages, characters, scheduled statuses, UI language, and any AI API keys, endpoints, or token logs live strictly in your browser localStorage / sessionStorage. Uploaded images, videos, audio, voice recordings, and custom avatars live in browser IndexedDB (nightcord_local_media_v1). Nothing is synced to our servers—you can export a JSON backup or wipe everything anytime via Clear Local Cache.',
+    },
+    {
+      title: 'Total Visit Counter Only',
+      dotColor: '#FE55A8',
+      body: 'When opening the main page online (excluding /admin and offline app protocols), the site sends a tiny ping to /api/hit that simply increments a single aggregate counter in D1 (because counting total visits is fun!). No user profiles, cookies, or personal identifiers are stored.',
+    },
+    {
+      title: 'Direct Browser Calls in AI Chat Mode',
+      dotColor: '#45DDFD',
+      body: 'Normal Edit, Immersive, and Playback modes send zero AI requests. Only when you enable AI Chat Mode with your own API key does your browser talk straight to the provider you chose (OpenAI-compatible, DeepSeek, Gemini, Claude, or a custom URL). Optional Web Search also runs through that provider. This site never proxies, inspects, or stores your keys or chats.',
+    },
+    {
+      title: 'App Downloads, Diagnostics & External Links',
+      dotColor: '#9A96E4',
+      body: 'The Download App page reads static release manifests and fetches installers from download.esahhk.xyz or GitHub Releases. Error Diagnostics automatically masks API keys locally and never uploads reports—info is shared only if you manually copy or screenshot it. External links (GitHub, Bilibili, YouTube, homepage) and web fonts follow their own services.',
+    },
+  ],
 };
 
 export function getUiText(lang: UiLanguage): UiText {
