@@ -1020,6 +1020,40 @@ export function AiGlobalSettingsModal({
               </select>
             </div>
 
+            {kind === 'image' && (
+              <div className="space-y-1">
+                <div className="text-[11px] font-medium text-[#C7BED8]">
+                  {t.aiImageDisplayModeLabel}
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    data-action="global-ai-media-image-display-image"
+                    onClick={() => updateMediaConfig('image', { displayMode: 'image' })}
+                    className={`h-[32px] cursor-pointer rounded-[6px] border px-2 text-[11px] font-medium transition-colors ${
+                      (cfg.displayMode ?? 'image') === 'image'
+                        ? 'border-[#45DDFD] bg-[#51476A] text-white'
+                        : 'border-[#5E547A] bg-[#3E365B] text-[#DCD7E5] hover:bg-[#51476A]/65'
+                    }`}
+                  >
+                    {t.aiImageDisplayModeImage}
+                  </button>
+                  <button
+                    type="button"
+                    data-action="global-ai-media-image-display-card"
+                    onClick={() => updateMediaConfig('image', { displayMode: 'card' })}
+                    className={`h-[32px] cursor-pointer rounded-[6px] border px-2 text-[11px] font-medium transition-colors ${
+                      cfg.displayMode === 'card'
+                        ? 'border-[#45DDFD] bg-[#51476A] text-white'
+                        : 'border-[#5E547A] bg-[#3E365B] text-[#DCD7E5] hover:bg-[#51476A]/65'
+                    }`}
+                  >
+                    {t.aiImageDisplayModeCard}
+                  </button>
+                </div>
+              </div>
+            )}
+
             <label className="flex cursor-pointer items-center gap-2 text-[11px] text-[#DCD7E5]">
               <input
                 type="checkbox"
@@ -1736,48 +1770,62 @@ export function AiGlobalSettingsModal({
                 <p className="text-[11.5px] leading-[1.45] text-[#DCD7E5]">{t.aiMediaIntro}</p>
 
                 <div className="space-y-2.5 rounded-[8px] border border-[#5E547A] bg-[#29203B] p-3">
-                  <div>
-                    <div className="text-[12.5px] font-semibold text-[#EFEBF5]">
-                      {t.aiTextFileSectionTitle}
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[12.5px] font-semibold text-[#EFEBF5]">
+                        {t.aiTextFileSectionTitle}
+                      </div>
+                      <p className="mt-0.5 text-[11px] leading-[1.4] text-[#C7BED8]">
+                        {t.aiTextFileSectionDesc}
+                      </p>
                     </div>
-                    <p className="mt-0.5 text-[11px] leading-[1.4] text-[#C7BED8]">
-                      {t.aiTextFileSectionDesc}
-                    </p>
+                    <label className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[6px] border border-[#5E547A] bg-[#3E365B] px-2.5 py-1 text-[11px] font-medium text-[#EFEBF5]">
+                      <input
+                        type="checkbox"
+                        data-action="global-ai-txt-enable"
+                        checked={tf.enabled !== false}
+                        onChange={(e) => updateTextFileConfig({ enabled: e.target.checked })}
+                        className="h-3.5 w-3.5 accent-[#45DDFD]"
+                      />
+                      <span>{t.aiTextFileEnableToggle}</span>
+                    </label>
                   </div>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <button
-                      type="button"
-                      data-action="global-ai-txt-mode-chat"
-                      onClick={() => updateTextFileConfig({ mode: 'chat_api' })}
-                      className={`flex cursor-pointer flex-col items-start rounded-[7px] border px-3 py-2 text-left transition-colors ${
-                        tf.mode === 'chat_api'
-                          ? 'border-[#45DDFD] bg-[#51476A] text-white'
-                          : 'border-[#5E547A] bg-[#3E365B] text-[#DCD7E5] hover:bg-[#51476A]/65'
-                      }`}
-                    >
-                      <span className="text-[11.5px] font-semibold">{t.aiTextFileModeChatApi}</span>
-                      <span className="mt-0.5 text-[10.5px] leading-[1.35] text-[#C7BED8]">
-                        {t.aiTextFileModeChatApiSub}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      data-action="global-ai-txt-mode-custom"
-                      onClick={() => updateTextFileConfig({ mode: 'custom' })}
-                      className={`flex cursor-pointer flex-col items-start rounded-[7px] border px-3 py-2 text-left transition-colors ${
-                        tf.mode === 'custom'
-                          ? 'border-[#45DDFD] bg-[#51476A] text-white'
-                          : 'border-[#5E547A] bg-[#3E365B] text-[#DCD7E5] hover:bg-[#51476A]/65'
-                      }`}
-                    >
-                      <span className="text-[11.5px] font-semibold">{t.aiTextFileModeCustom}</span>
-                      <span className="mt-0.5 text-[10.5px] leading-[1.35] text-[#C7BED8]">
-                        {t.aiTextFileModeCustomSub}
-                      </span>
-                    </button>
-                  </div>
+                  {tf.enabled !== false && (
+                    <>
+                      <div className="grid grid-cols-1 gap-2 border-t border-[#3E365B] pt-2.5 sm:grid-cols-2">
+                        <button
+                          type="button"
+                          data-action="global-ai-txt-mode-chat"
+                          onClick={() => updateTextFileConfig({ mode: 'chat_api' })}
+                          className={`flex cursor-pointer flex-col items-start rounded-[7px] border px-3 py-2 text-left transition-colors ${
+                            tf.mode === 'chat_api'
+                              ? 'border-[#45DDFD] bg-[#51476A] text-white'
+                              : 'border-[#5E547A] bg-[#3E365B] text-[#DCD7E5] hover:bg-[#51476A]/65'
+                          }`}
+                        >
+                          <span className="text-[11.5px] font-semibold">{t.aiTextFileModeChatApi}</span>
+                          <span className="mt-0.5 text-[10.5px] leading-[1.35] text-[#C7BED8]">
+                            {t.aiTextFileModeChatApiSub}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          data-action="global-ai-txt-mode-custom"
+                          onClick={() => updateTextFileConfig({ mode: 'custom' })}
+                          className={`flex cursor-pointer flex-col items-start rounded-[7px] border px-3 py-2 text-left transition-colors ${
+                            tf.mode === 'custom'
+                              ? 'border-[#45DDFD] bg-[#51476A] text-white'
+                              : 'border-[#5E547A] bg-[#3E365B] text-[#DCD7E5] hover:bg-[#51476A]/65'
+                          }`}
+                        >
+                          <span className="text-[11.5px] font-semibold">{t.aiTextFileModeCustom}</span>
+                          <span className="mt-0.5 text-[10.5px] leading-[1.35] text-[#C7BED8]">
+                            {t.aiTextFileModeCustomSub}
+                          </span>
+                        </button>
+                      </div>
 
-                  {tf.mode === 'custom' && (
+                      {tf.mode === 'custom' && (
                     <div className="space-y-2 border-t border-[#3E365B] pt-2.5">
                       <select
                         data-action="global-ai-txt-preset"
@@ -1925,6 +1973,8 @@ export function AiGlobalSettingsModal({
                         </div>
                       )}
                     </div>
+                  )}
+                    </>
                   )}
                 </div>
 

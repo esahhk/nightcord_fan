@@ -59,7 +59,6 @@ interface SidebarProps {
   canRemoveCharacter: boolean;
   onRemoveCharacter: (member: VoiceMember) => void;
   onRemoveCharacterGlobally?: (member: VoiceMember) => void;
-  onOpenAddMember?: () => void;
   onOpenEditMember?: (member: VoiceMember) => void;
   onExportData: () => void;
   onTriggerImportData: () => void;
@@ -112,7 +111,6 @@ export const Sidebar = memo(function Sidebar({
   canRemoveCharacter,
   onRemoveCharacter,
   onRemoveCharacterGlobally,
-  onOpenAddMember,
   onOpenEditMember,
   onExportData,
   onTriggerImportData,
@@ -1256,28 +1254,6 @@ export const Sidebar = memo(function Sidebar({
               <span className="truncate">{activeChannelTitle}</span>
             </button>
           </div>
-
-          {aiMode && onOpenAddMember && (
-            <div className="mt-2 px-2.5">
-              <button
-                type="button"
-                data-action="ai-add-member"
-                onClick={() => {
-                  setMemberMenuId(null);
-                  onOpenAddMember();
-                }}
-                className="flex h-[30px] w-full cursor-pointer items-center justify-between gap-2 rounded-[6px] border border-[#52486E] bg-[#322B4A]/90 px-2.5 text-[11.5px] font-medium text-[#DCD7E5] transition-colors hover:border-[#45DDFD]/65 hover:bg-[#51476A] hover:text-white"
-              >
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <span className="text-[13px] font-bold text-[#45DDFD]" aria-hidden="true">+</span>
-                  <span className="truncate">{t.addMemberSidebarBtn}</span>
-                </span>
-                <span className="shrink-0 font-mono text-[10.5px] tabular-nums text-[#B8B0C8]">
-                  {members.length}
-                </span>
-              </button>
-            </div>
-          )}
 
           {onlineMembers.length > 0 && (
             <div className="mt-2.5 flex flex-col gap-0.5">

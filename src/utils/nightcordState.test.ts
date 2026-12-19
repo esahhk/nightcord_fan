@@ -1598,6 +1598,16 @@ test('AI settings naming, per-chat member management isolation, and README sync 
   assert.ok(readmeEn.includes('Settings (Cyan Dot) & Per-Chat Member Management'));
   assert.ok(readmeEn.includes('Apply to All AI Chats'));
   assert.equal(readmeEn.includes('AI Global Settings'), false);
+
+  const sidebarSrc = fs.readFileSync(path.join(rootDir, 'src/components/Sidebar.tsx'), 'utf-8');
+  const settingsSrc = fs.readFileSync(
+    path.join(rootDir, 'src/components/AiGlobalSettingsModal.tsx'),
+    'utf-8'
+  );
+  assert.equal(sidebarSrc.includes('data-action="ai-add-member"'), false);
+  assert.ok(settingsSrc.includes('data-action="settings-add-member"'));
+  assert.ok(settingsSrc.includes('data-action="global-ai-txt-enable"'));
+  assert.ok(settingsSrc.includes('data-action="global-ai-media-image-display-card"'));
 });
 
 test('computeVisualViewportLayout strictly clamps height and offsetTop within layout viewport bounds', () => {

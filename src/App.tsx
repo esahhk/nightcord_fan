@@ -42,7 +42,6 @@ import type {
   MemberStatusEvent,
   MessageDateTime,
   NightcordActions,
-  NightcordBackupPayload,
   PlaybackConfig,
   UiLanguage,
   VoiceMember,
@@ -82,10 +81,15 @@ import {
   sanitizeUrlForDiagnostics,
 } from './utils/errorDiagnostics';
 import { dispatchAnalyticsHit } from './utils/analyticsCount';
+import {
+  buildBackupZipBytes,
+  isZipMagicBytes,
+  parseBackupZipBytes,
+  type BackupZipMediaInput,
+} from './utils/backupArchive';
 import { getUiText } from './utils/i18n';
 import {
   base64ToBlob,
-  blobToBase64,
   clearLocalCacheData,
   isAiOnboardingCompleted,
   isOnboardingCompleted,
@@ -129,7 +133,7 @@ import {
   cloneAiCharacterConfigsMap,
   cloneCharacterProfiles,
   cloneVoiceMembers,
-  collectReferencedMediaIds,
+  collectReferencedMediaMeta,
   computeDisplayMessagesForPlayback,
   computePlaybackStepDelayMs,
   computePlaybackStepState,
@@ -2975,45 +2979,47 @@ export default function App({ actions }: AppProps) {
   );
 
   const handleExportData = async () => {
-    recordAction('Export JSON backup');
+    recordAction('Export ZIP backup');
     try {
-      const mediaIds = collectReferencedMediaIds(
+      const mediaMetaList = collectReferencedMediaMeta(
         [...conversations, ...aiConversations],
         characters,
         members,
         [aiGlobalConfig.userAvatarMediaId, effectiveAiGlobalConfig.userAvatarMediaId]
       );
-      const media: NightcordBackupPayload['media'] = {};
-      for (const mediaId of mediaIds) {
-        const blob = await loadLocalMediaBlob(mediaId);
+      const mediaEntries: BackupZipMediaInput[] = [];
+      for (const meta of mediaMetaList) {
+        const blob = await loadLocalMediaBlob(meta.mediaId);
         if (!blob) {
           continue;
         }
-        const dataBase64 = await blobToBase64(blob);
-        media[mediaId] = {
+        const buf = await blob.arrayBuffer();
+        mediaEntries.push({
+          mediaId: meta.mediaId,
           mimeType: blob.type || 'application/octet-stream',
-          dataBase64,
-        };
+          filename: meta.filename,
+          bytes: new Uint8Array(buf),
+        });
       }
-      const payload: NightcordBackupPayload = {
-        version: 1,
-        exportedAt: new Date().toISOString(),
-        conversations,
-        aiConversations,
-        characters,
-        members,
-        activeConversationId: mainActiveConversation.id,
-        activeAiConversationId: aiActiveConversation.id,
-        activeCharacterId: effectiveActiveCharacter.id,
-        aiCharacterConfigs,
-        aiGlobalConfig,
-        lang,
-        media,
-      };
-      const jsonBlob = new Blob([JSON.stringify(payload, null, 2)], {
-        type: 'application/json',
-      });
-      const url = URL.createObjectURL(jsonBlob);
+      const zipBytes = buildBackupZipBytes(
+        {
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          conversations,
+          aiConversations,
+          characters,
+          members,
+          activeConversationId: mainActiveConversation.id,
+          activeAiConversationId: aiActiveConversation.id,
+          activeCharacterId: effectiveActiveCharacter.id,
+          aiCharacterConfigs,
+          aiGlobalConfig,
+          lang,
+        },
+        mediaEntries
+      );
+      const zipBlob = new Blob([zipBytes.slice()], { type: 'application/zip' });
+      const url = URL.createObjectURL(zipBlob);
       const now = new Date();
       const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(
         now.getDate()
@@ -3022,7 +3028,7 @@ export default function App({ actions }: AppProps) {
       ).padStart(2, '0')}`;
       const a = document.createElement('a');
       a.href = url;
-      a.download = `nightcord-backup-${stamp}.json`;
+      a.download = `nightcord-backup-${stamp}.zip`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -3045,17 +3051,17 @@ export default function App({ actions }: AppProps) {
           summary,
           detail:
             lang === 'zh'
-              ? '序列化对话数据或从 IndexedDB 读取本地媒体时出错。'
+              ? '打包对话数据或从 IndexedDB 读取本地文件时出错。'
               : lang === 'ja'
-                ? '会話データの収集または IndexedDB メディア読込中にエラーが発生しました。'
-                : 'Failed collecting chat records or reading media blobs from IndexedDB.',
+                ? '会話データまたは添付ファイルの ZIP 書き出し中にエラーが発生しました。'
+                : 'Failed packing chat records or reading media blobs from IndexedDB into ZIP.',
           technicalMessage: rawMessage,
           whatHappened:
             lang === 'zh'
-              ? `导出 JSON 备份失败（普通对话 ${conversations.length} / AI 对话 ${aiConversations.length}）。`
+              ? `导出 ZIP 备份失败（普通对话 ${conversations.length} / AI 对话 ${aiConversations.length}）。`
               : lang === 'ja'
-                ? `JSON バックアップ書出し中に失敗（通常 ${conversations.length} / AI ${aiConversations.length}）。`
-                : `Exporting JSON backup failed (${conversations.length} main, ${aiConversations.length} AI chats).`,
+                ? `ZIP バックアップ書出し中に失敗（通常 ${conversations.length} / AI ${aiConversations.length}）。`
+                : `Exporting ZIP backup failed (${conversations.length} main, ${aiConversations.length} AI chats).`,
           uiLanguage: lang,
           code: 'EXPORT_FAILED',
           contextItems: [
@@ -3067,7 +3073,7 @@ export default function App({ actions }: AppProps) {
           recentActions: recentActionsRef.current,
           suggestions:
             lang === 'zh'
-              ? ['若内嵌音视频过大导致内存不足，删减大附件后再试。']
+              ? ['若音视频文件过大导致内存不足，可删减超大附件后再试。']
               : lang === 'ja'
                 ? ['大容量メディアが含まれる場合は減らしてからお試しください。']
                 : ['Remove oversized media attachments and retry if memory limit was hit.'],
@@ -3099,20 +3105,91 @@ export default function App({ actions }: AppProps) {
     }
     recordAction(`Import backup file (${file.name})`);
     try {
-      const text = await file.text();
+      const rawBuf = await file.arrayBuffer();
+      const rawBytes = new Uint8Array(rawBuf);
+      const isZip =
+        isZipMagicBytes(rawBytes) ||
+        /\.zip$/i.test(file.name) ||
+        file.type === 'application/zip' ||
+        file.type === 'application/x-zip-compressed';
+
+      let jsonText = '';
+      const zipMediaToSave: { mediaId: string; blob: Blob }[] = [];
+
+      if (isZip) {
+        let zipResult: ReturnType<typeof parseBackupZipBytes>;
+        try {
+          zipResult = parseBackupZipBytes(rawBytes);
+        } catch (zipErr) {
+          const reason = zipErr instanceof Error ? zipErr.message : 'Invalid ZIP archive';
+          const msgText =
+            lang === 'zh'
+              ? `导入失败：压缩包无法解析（${reason}）`
+              : lang === 'ja'
+                ? `読み込み失敗：ZIP ファイルを解析できませんでした（${reason}）`
+                : `Import failed: invalid ZIP archive (${reason})`;
+          showErrorToast(
+            msgText,
+            createErrorDiagnosticReport({
+              category: 'validation',
+              title: t.importDataBtn,
+              summary: msgText,
+              detail:
+                lang === 'zh'
+                  ? '所选 ZIP 文件损坏、缺少 backup.json 或包含不安全路径。'
+                  : lang === 'ja'
+                    ? '選択した ZIP ファイルが破損しているか backup.json が見つかりません。'
+                    : 'The selected ZIP archive is corrupted, missing backup.json, or contains unsafe paths.',
+              technicalMessage: `ZIP_PARSE_ERROR: ${reason}`,
+              whatHappened:
+                lang === 'zh'
+                  ? `解压备份文件「${file.name}」失败。`
+                  : lang === 'ja'
+                    ? `バックアップ ZIP「${file.name}」の展開に失敗しました。`
+                    : `Failed extracting ZIP backup "${file.name}".`,
+              uiLanguage: lang,
+              code: 'IMPORT_ZIP_INVALID',
+              contextItems: [
+                { label: 'File Name', value: file.name, group: 'storage' },
+                { label: 'File Size', value: `${file.size} bytes`, group: 'storage' },
+                { label: 'MIME Type', value: file.type || '(unknown)', group: 'storage' },
+                ...buildAppSnapshotContext(),
+              ],
+              recentActions: recentActionsRef.current,
+              suggestions:
+                lang === 'zh'
+                  ? ['确认选择的是本应用导出的 nightcord-backup-*.zip 或旧版 .json 备份文件。']
+                  : lang === 'ja'
+                    ? ['「書出し」で作成した nightcord-backup-*.zip または旧 .json を選択してください。']
+                    : ['Select a nightcord-backup-*.zip or legacy .json backup exported from this app.'],
+            })
+          );
+          return;
+        }
+        jsonText = zipResult.backupJsonText;
+        for (const [mediaId, entry] of Object.entries(zipResult.mediaFiles)) {
+          zipMediaToSave.push({
+            mediaId,
+            blob: new Blob([entry.bytes.slice()], { type: entry.mimeType }),
+          });
+        }
+      } else {
+        jsonText = new TextDecoder('utf-8').decode(rawBytes);
+      }
+
       let syntaxErr: string | null = null;
       try {
-        JSON.parse(text);
+        JSON.parse(jsonText);
       } catch (jsonErr) {
         syntaxErr = jsonErr instanceof Error ? jsonErr.message : 'Invalid JSON syntax';
       }
       if (syntaxErr) {
         const msgText =
           lang === 'zh'
-            ? `导入失败：不是合法的 JSON 文件（${syntaxErr}）`
+            ? `导入失败：不是合法的备份文件（${syntaxErr}）`
             : lang === 'ja'
-              ? `読み込み失敗：JSON 形式が不正です（${syntaxErr}）`
-              : `Import failed: invalid JSON (${syntaxErr})`;
+              ? `読み込み失敗：バックアップ内の JSON 形式が不正です（${syntaxErr}）`
+              : `Import failed: invalid backup JSON (${syntaxErr})`;
         showErrorToast(
           msgText,
           createErrorDiagnosticReport({
@@ -3121,10 +3198,10 @@ export default function App({ actions }: AppProps) {
             summary: msgText,
             detail:
               lang === 'zh'
-                ? '所选文件不是合法的 JSON（可能选错文件或下载不完整）。'
+                ? '所选文件不是合法的 ZIP 或 JSON 备份（可能选错文件或下载不完整）。'
                 : lang === 'ja'
-                  ? '選択ファイルを JSON として解析できませんでした。'
-                  : 'The selected file is not valid JSON or is truncated.',
+                  ? '選択ファイルをバックアップとして解析できませんでした。'
+                  : 'The selected file is not a valid ZIP or JSON backup or is truncated.',
             technicalMessage: `JSON_PARSE_ERROR: ${syntaxErr}`,
             whatHappened:
               lang === 'zh'
@@ -3143,16 +3220,16 @@ export default function App({ actions }: AppProps) {
             recentActions: recentActionsRef.current,
             suggestions:
               lang === 'zh'
-                ? ['确认选择的是「导出」生成的 nightcord-backup-*.json 文件。']
+                ? ['确认选择的是「导出」生成的 nightcord-backup-*.zip（或旧版 .json）文件。']
                 : lang === 'ja'
-                  ? ['「書出し」で生成した nightcord-backup-*.json を選択してください。']
-                  : ['Select a nightcord-backup-*.json file exported from this app.'],
+                  ? ['「書出し」で生成した nightcord-backup-*.zip（または旧 .json）を選択してください。']
+                  : ['Select a nightcord-backup-*.zip (or legacy .json) exported from this app.'],
           })
         );
         return;
       }
 
-      const parsed = parseNightcordBackup(text);
+      const parsed = parseNightcordBackup(jsonText);
       if (!parsed) {
         showErrorToast(
           t.toastImportInvalid,
@@ -3183,13 +3260,16 @@ export default function App({ actions }: AppProps) {
             recentActions: recentActionsRef.current,
             suggestions:
               lang === 'zh'
-                ? ['确认这是 Nightcord 导出备份，而非其他工具的 JSON 文件。']
+                ? ['确认这是 Nightcord 导出备份，而非其他工具的文件。']
                 : lang === 'ja'
-                  ? ['Nightcord のバックアップ JSON かご確認ください。']
+                  ? ['Nightcord のバックアップファイルかご確認ください。']
                   : ['Verify the file was exported from Nightcord rather than another app.'],
           })
         );
         return;
+      }
+      for (const item of zipMediaToSave) {
+        await saveLocalMediaBlob(item.mediaId, item.blob);
       }
       for (const [mediaId, entry] of Object.entries(parsed.media)) {
         const blob = base64ToBlob(entry.dataBase64, entry.mimeType);
@@ -4447,7 +4527,7 @@ export default function App({ actions }: AppProps) {
       <input
         ref={importInputRef}
         type="file"
-        accept="application/json,.json"
+        accept=".zip,.json,application/zip,application/x-zip-compressed,application/json"
         onChange={handleImportFileChange}
         className="hidden"
       />
@@ -4554,7 +4634,6 @@ export default function App({ actions }: AppProps) {
           canRemoveCharacter={effectiveCharacters.length > 1 && effectiveMembers.length > 1}
           onRemoveCharacter={handleRemoveCharacter}
           onRemoveCharacterGlobally={handleRemoveCharacterGlobally}
-          onOpenAddMember={handleOpenAddMemberModal}
           onOpenEditMember={handleOpenEditMemberModal}
           onExportData={handleExportData}
           onTriggerImportData={handleTriggerImportData}

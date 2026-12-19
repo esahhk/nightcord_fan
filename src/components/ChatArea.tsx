@@ -5,6 +5,7 @@ import type {
   AvatarType,
   CharacterProfile,
   ChatAttachment,
+  ChatFileMedia,
   ChatMessage,
   CustomMessageTime,
   ErrorDiagnosticReport,
@@ -128,6 +129,7 @@ export const ChatArea = memo(function ChatArea({
     filename: string;
     url?: string;
   } | null>(null);
+  const [previewFileInfo, setPreviewFileInfo] = useState<ChatFileMedia | null>(null);
   const [mentionPickerOpen, setMentionPickerOpen] = useState(false);
   const [avatarMenuMsgId, setAvatarMenuMsgId] = useState<string | null>(null);
   const [avatarMenuFlipUp, setAvatarMenuFlipUp] = useState(false);
@@ -541,6 +543,7 @@ export const ChatArea = memo(function ChatArea({
                         onPreviewText={(text, filename, url) =>
                           setPreviewText({ text, filename, url })
                         }
+                        onOpenShellFile={(media) => setPreviewFileInfo(media)}
                       />
                     )}
 
@@ -1126,6 +1129,78 @@ export const ChatArea = memo(function ChatArea({
                   {t.downloadsBtnLabel}
                 </a>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {previewFileInfo && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={previewFileInfo.filename}
+          onClick={() => setPreviewFileInfo(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="nc-modal-enter flex max-h-[85dvh] w-full max-w-[480px] flex-col overflow-hidden rounded-[10px] border border-[#6B6483] bg-[#3E365B] shadow-[0_24px_60px_rgba(0,0,0,0.68)]"
+          >
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#29203B] bg-[#322B4A] px-3.5 py-2.5 text-[12.5px] text-[#EFEBF5]">
+              <span className="truncate font-semibold">{previewFileInfo.filename}</span>
+              <button
+                type="button"
+                aria-label={t.cancel}
+                onClick={() => setPreviewFileInfo(null)}
+                className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded px-1 py-0.5 transition-opacity hover:opacity-85"
+              >
+                <span className="h-2.5 w-2.5 rounded-full bg-[#45DDFD]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[#FFDD57]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[#FE55A8]" />
+              </button>
+            </div>
+            <div className="nc-scroll space-y-3 bg-[#29203B] p-4 text-[12.5px] leading-[1.6] text-[#EFEBF5]">
+              <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#C7BED8]">
+                <span className="rounded border border-[#5E547A] bg-[#3E365B] px-2 py-0.5 font-semibold text-[#EFEBF5]">
+                  {previewFileInfo.fileType || previewFileInfo.kind.toUpperCase()}
+                </span>
+                <span>{previewFileInfo.sizeLabel}</span>
+                <span className="rounded border border-[#FE55A8]/45 bg-[#3E365B] px-2 py-0.5 text-[#FFD8EC]">
+                  {t.aiShellFileStatusNotGenerated}
+                </span>
+              </div>
+              <p className="text-[12px] text-[#DCD7E5]">{t.aiShellFileNoDataHint}</p>
+              {previewFileInfo.mediaPrompt && (
+                <div className="space-y-1.5 rounded-[7px] border border-[#5E547A] bg-[#3E365B]/75 p-3">
+                  <div className="text-[11px] font-semibold text-[#45DDFD]">
+                    {t.aiShellFilePromptLabel}
+                  </div>
+                  <pre className="nc-selectable-text whitespace-pre-wrap break-words font-sans text-[12px] leading-[1.55] text-[#EFEBF5]">
+                    {previewFileInfo.mediaPrompt}
+                  </pre>
+                  <p className="text-[10.5px] text-[#B8B0C8]">{t.aiShellFileActionHint}</p>
+                </div>
+              )}
+            </div>
+            <div className="flex shrink-0 items-center justify-end gap-2 border-t border-[#2C2946] bg-[#322B4A] px-4 py-2.5">
+              {previewFileInfo.mediaPrompt && onCopyMessage && (
+                <button
+                  type="button"
+                  data-action="shell-file-copy-prompt"
+                  onClick={() => onCopyMessage(previewFileInfo.mediaPrompt!)}
+                  className="h-[32px] cursor-pointer rounded-[6px] border border-[#7D7694] bg-[#3E365B] px-3 text-[11.5px] font-medium text-[#EFEBF5] hover:bg-[#51476A]"
+                >
+                  {t.copyMessageBtn}
+                </button>
+              )}
+              <button
+                type="button"
+                data-action="shell-file-close"
+                onClick={() => setPreviewFileInfo(null)}
+                className="h-[32px] cursor-pointer rounded-[6px] bg-[#45DDFD] px-3.5 text-[11.5px] font-bold text-[#29203B] hover:bg-[#6BE6FF]"
+              >
+                {t.cancel}
+              </button>
             </div>
           </div>
         </div>

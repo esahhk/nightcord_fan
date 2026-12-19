@@ -509,6 +509,16 @@ export interface UiText {
   aiMediaTestingBtn: string;
   aiMediaTestOk: (latencyMs: number, detail: string) => string;
   aiMediaTestFail: (detail: string) => string;
+  aiTextFileEnableToggle: string;
+  aiImageDisplayModeLabel: string;
+  aiImageDisplayModeImage: string;
+  aiImageDisplayModeCard: string;
+  aiShellFileStatusNotGenerated: string;
+  aiShellFilePromptLabel: string;
+  aiShellFileNoDataHint: string;
+  aiShellFileActionHint: string;
+  aiAudioPlayLabel: string;
+  aiAudioPauseLabel: string;
 }
 
 const JA_TEXT: UiText = {
@@ -613,7 +623,7 @@ const JA_TEXT: UiText = {
   clearStep2Heading: '本当にすべて削除しますか？',
   clearStep2Desc: '消去後は元に戻せません。',
   clearStep2Confirm: '完全に消去する',
-  toastExportSuccess: 'バックアップファイルを書き出しました',
+  toastExportSuccess: '会話と添付ファイルを ZIP で書き出しました',
   toastImportSuccess: (count, aiCount = 0) =>
     aiCount > 0
       ? `ローカルデータを読み込みました（通常 ${count}件 / AI ${aiCount}件）`
@@ -1081,6 +1091,16 @@ const JA_TEXT: UiText = {
   aiMediaTestingBtn: '確認中...',
   aiMediaTestOk: (latencyMs, detail) => `接続できました（${latencyMs}ms · ${detail}）`,
   aiMediaTestFail: (detail) => `接続できませんでした：${detail}`,
+  aiTextFileEnableToggle: '有効にする',
+  aiImageDisplayModeLabel: '表示形式',
+  aiImageDisplayModeImage: '画像を表示',
+  aiImageDisplayModeCard: 'ファイル名カードのみ',
+  aiShellFileStatusNotGenerated: '実ファイル未生成',
+  aiShellFilePromptLabel: '生成プロンプト / 指示',
+  aiShellFileNoDataHint: 'この添付はプレースホルダーのため実データはまだ保存されていません。設定の「メディア・TXT」から対応する API を有効にすると、次回から自動で実ファイルが生成されます。',
+  aiShellFileActionHint: 'プロンプトをコピーして再利用できます。',
+  aiAudioPlayLabel: '再生',
+  aiAudioPauseLabel: '一時停止',
 };
 
 const ZH_TEXT: UiText = {
@@ -1177,7 +1197,7 @@ const ZH_TEXT: UiText = {
   clearStep2Heading: '再次确认：彻底清空全部缓存？',
   clearStep2Desc: '清空后无法恢复。',
   clearStep2Confirm: '确认清空',
-  toastExportSuccess: '已将对话、AI 设定与本地媒体完整导出为文件',
+  toastExportSuccess: '已将对话、设定与全部附件打包导出为 ZIP',
   toastImportSuccess: (count, aiCount = 0) =>
     aiCount > 0
       ? `已导入本地备份（普通对话 ${count} 个 / AI 对话 ${aiCount} 个）`
@@ -1644,6 +1664,16 @@ const ZH_TEXT: UiText = {
   aiMediaTestingBtn: '测试中...',
   aiMediaTestOk: (latencyMs, detail) => `接口可用（${latencyMs}ms · ${detail}）`,
   aiMediaTestFail: (detail) => `测试失败：${detail}`,
+  aiTextFileEnableToggle: '启用文本生成',
+  aiImageDisplayModeLabel: '显示方式',
+  aiImageDisplayModeImage: '显示图片',
+  aiImageDisplayModeCard: '仅显示文件名卡片',
+  aiShellFileStatusNotGenerated: '未生成实际文件',
+  aiShellFilePromptLabel: '生成提示词',
+  aiShellFileNoDataHint: '这条消息目前只有文件占位卡片，没有实际文件数据。前往「设置 → 媒体与文件」开启对应的生成接口（或检查 API 连接）后，下次发送即可生成可打开的真实文件。',
+  aiShellFileActionHint: '你可以复制上面的提示词手动使用。',
+  aiAudioPlayLabel: '播放',
+  aiAudioPauseLabel: '暂停',
 };
 
 const EN_TEXT: UiText = {
@@ -1740,7 +1770,7 @@ const EN_TEXT: UiText = {
   clearStep2Heading: 'Are you sure you want to delete everything?',
   clearStep2Desc: 'This cannot be undone.',
   clearStep2Confirm: 'Confirm & Clear',
-  toastExportSuccess: 'Exported chats, AI settings & media backup',
+  toastExportSuccess: 'Exported chats, settings & all files as ZIP',
   toastImportSuccess: (count, aiCount = 0) =>
     aiCount > 0
       ? `Imported backup (${count} chats, ${aiCount} AI chats)`
@@ -2207,6 +2237,16 @@ const EN_TEXT: UiText = {
   aiMediaTestingBtn: 'Testing...',
   aiMediaTestOk: (latencyMs, detail) => `Reachable (${latencyMs}ms · ${detail})`,
   aiMediaTestFail: (detail) => `Test failed: ${detail}`,
+  aiTextFileEnableToggle: 'Enable text files',
+  aiImageDisplayModeLabel: 'Display mode',
+  aiImageDisplayModeImage: 'Show image',
+  aiImageDisplayModeCard: 'Filename card only',
+  aiShellFileStatusNotGenerated: 'File not generated yet',
+  aiShellFilePromptLabel: 'Generation prompt',
+  aiShellFileNoDataHint: 'This attachment is currently a placeholder card with no local file data. Enable the matching generator API under Settings → Media & Files to generate real openable files.',
+  aiShellFileActionHint: 'You can copy the prompt above to reuse it.',
+  aiAudioPlayLabel: 'Play',
+  aiAudioPauseLabel: 'Pause',
 };
 
 export function getUiText(lang: UiLanguage): UiText {

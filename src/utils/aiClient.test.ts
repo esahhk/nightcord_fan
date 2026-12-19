@@ -9,6 +9,7 @@ import {
   buildAiChatPayload,
   buildDedicatedTimeAnalyzerPrompt,
   buildFileFrequencyDirective,
+  buildMediaPromptFromContext,
   buildTimeFrequencyDirective,
   computeAiAutoChatDelayMs,
   createDefaultAiCharacterConfig,
@@ -51,6 +52,8 @@ import {
   sanitizeAiCharacterConfigs,
   sanitizeAiFileFrequency,
   sanitizeAiGlobalConfig,
+  sanitizeAiMediaEndpointConfig,
+  sanitizeAiTextFileConfig,
   sanitizeAiUsageState,
   sanitizeGeneratedFilename,
   shapeAiReplyText,
@@ -2139,6 +2142,112 @@ test('generateAiMediaAttachment materializes txt, image, music (async poll & PCM
   } finally {
     globalThis.fetch = originalFetch;
     (globalThis as unknown as { setTimeout: typeof setTimeout }).setTimeout = originalSetTimeout;
+  }
+});
+
+test('textFileConfig.enabled toggle, imageGenConfig.displayMode, and contextual media prompt generation', async () => {
+  assert.equal(sanitizeAiTextFileConfig({ enabled: false }).enabled, false);
+  assert.equal(sanitizeAiTextFileConfig({}).enabled, true);
+  assert.equal(sanitizeAiMediaEndpointConfig('image', { displayMode: 'card' }).displayMode, 'card');
+  assert.equal(sanitizeAiMediaEndpointConfig('image', {}).displayMode, 'image');
+
+  const disabledTextDirective = buildFileFrequencyDirective({
+    fileFrequency: 'normal',
+    replyLength: 'normal',
+    enabledMediaKinds: ['image'],
+  });
+  assert.match(disabledTextDirective, /character-specific/i);
+  assert.match(disabledTextDirective, /text-file generation is currently disabled/i);
+
+  const builtPrompt = buildMediaPromptFromContext({
+    kind: 'image',
+    filename: 'rain_window.png',
+    replyText: 'just sketched the window reflection from the MV bridge',
+    speaker: { id: 'ena', name: 'Ena', avatarType: 'enanan' },
+    history: [
+      {
+        id: 'h1',
+        memberId: 'k',
+        username: 'K',
+        avatar: 'k',
+        timestamp: '25:01',
+        text: 'Try cooler violet tones on the glass',
+      },
+    ],
+    characterSystemPrompt: 'blunt digital illustrator obsessed with lighting and shadow contrast',
+    worldviewPrompt: 'Empty SEKAI inspired midnight creative room',
+  });
+  assert.match(builtPrompt, /Ena/);
+  assert.match(builtPrompt, /blunt digital illustrator/);
+  assert.match(builtPrompt, /Empty SEKAI/);
+  assert.match(builtPrompt, /cooler violet tones/);
+
+  const skippedTxt = await generateAiMediaAttachment({
+    fileMedia: {
+      mediaId: '',
+      kind: 'text',
+      filename: 'memo.txt',
+      sizeLabel: '1 KB',
+      fileType: 'TXT',
+      displayMode: 'card',
+    },
+    replyText: 'draft note',
+    speaker: { id: 'k', name: 'K', avatarType: 'k' },
+    history: [],
+    allCharacters: [{ id: 'k', name: 'K', avatarType: 'k' }],
+    charConfig: { ...createDefaultAiCharacterConfig(), apiKey: 'sk-test' },
+    globalConfig: {
+      ...DEFAULT_AI_GLOBAL_CONFIG,
+      textFileConfig: {
+        ...createDefaultTextFileConfig(),
+        enabled: false,
+      },
+    },
+  });
+  assert.equal(skippedTxt, null);
+
+  const originalFetch = globalThis.fetch;
+  const fakePng = btoa('\x89PNG\r\n\x1a\nfake');
+  try {
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify({ data: [{ b64_json: fakePng }] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+    const cardImgRes = await generateAiMediaAttachment({
+      fileMedia: {
+        mediaId: '',
+        kind: 'image',
+        filename: 'cover_card.png',
+        sizeLabel: '1 MB',
+        fileType: 'PNG',
+        displayMode: 'image',
+        mediaPrompt: 'pastel dusk window',
+      },
+      replyText: 'here is the cover sketch',
+      speaker: { id: 'ena', name: 'Ena', avatarType: 'enanan' },
+      history: [],
+      allCharacters: [{ id: 'ena', name: 'Ena', avatarType: 'enanan' }],
+      charConfig: { ...createDefaultAiCharacterConfig(), systemPrompt: 'art student painter' },
+      globalConfig: {
+        ...DEFAULT_AI_GLOBAL_CONFIG,
+        worldviewPrompt: 'late night atelier',
+        imageGenConfig: {
+          ...createDefaultMediaEndpointConfig('image'),
+          enabled: true,
+          apiKey: 'img-key',
+          displayMode: 'card',
+        },
+      },
+    });
+    assert.ok(cardImgRes);
+    assert.equal(cardImgRes.updatedFileMedia.displayMode, 'card');
+    assert.match(cardImgRes.updatedFileMedia.mediaPrompt ?? '', /pastel dusk window/);
+    assert.match(cardImgRes.updatedFileMedia.mediaPrompt ?? '', /art student painter/);
+    assert.match(cardImgRes.updatedFileMedia.mediaPrompt ?? '', /late night atelier/);
+  } finally {
+    globalThis.fetch = originalFetch;
   }
 });
 

@@ -516,11 +516,13 @@ export function createDefaultMediaEndpointConfig(kind: AiMediaKind): AiMediaEndp
     apiKey: '',
     model: first.defaultModel,
     ...(first.voices?.[0] ? { voice: first.voices[0] } : {}),
+    ...(kind === 'image' ? { displayMode: 'image' as const } : {}),
   };
 }
 
 export function createDefaultTextFileConfig(): AiTextFileConfig {
   return {
+    enabled: true,
     mode: 'chat_api',
     protocol: 'openai',
     baseUrl: AI_PROTOCOL_METAS.openai.defaultBaseUrl,
@@ -827,6 +829,9 @@ export function sanitizeAiMediaEndpointConfig(
       : def.voice
         ? { voice: def.voice }
         : {}),
+    ...(kind === 'image'
+      ? { displayMode: raw.displayMode === 'card' ? 'card' : 'image' }
+      : {}),
   };
 }
 
@@ -839,6 +844,7 @@ export function sanitizeAiTextFileConfig(
   }
   const protocol = sanitizeAiProtocol(raw.protocol);
   return {
+    enabled: raw.enabled !== false,
     mode: raw.mode === 'custom' ? 'custom' : 'chat_api',
     protocol,
     baseUrl:
@@ -1703,27 +1709,32 @@ export function buildFileFrequencyDirective(params: {
   if (freq === 'off') {
     return 'File attachments disabled: Do NOT include [[FILE:...]] tags or file attachments in your reply.';
   }
+  const textEnabled =
+    !params.enabledMediaKinds || params.enabledMediaKinds.includes('text');
   const enabledList =
     params.enabledMediaKinds && params.enabledMediaKinds.length > 0
-      ? ` Live generation APIs connected for: ${params.enabledMediaKinds.join(', ')}. When generating visual/audio/video/lyrics files, include a concise 3rd segment prompt after a second "|" like [[FILE:nightcord_sketch.png|2MB PNG|pastel late-night room sketch by warm monitor light]].`
+      ? ` Live generation APIs connected for: ${params.enabledMediaKinds.join(', ')}. You MUST craft a concrete, character-specific, scenario-aware, and conversation-context-grounded generation prompt in the 3rd segment after the second "|" (or in attach_file.media_prompt)—specify mood, setting, subject/details matching the active character's aesthetic, current story situation, and recent messages (for images: subject/composition/lighting/palette/style; for audio: genre/instruments/tempo/mood/vocals; for video: camera movement/scene/atmosphere; for text files: exact topic/tone/structure).`
       : '';
+  const textNote = !textEnabled
+    ? ' Note: automatic .txt/.md text-file generation is currently disabled—prefer connected media kinds or brief placeholder files only when explicitly requested.'
+    : '';
   const tagSpec =
-    'Format: append [[FILE:filename.ext|sizeLabel|short content/visual cue]] at the very end of your message (e.g. [[FILE:demo_v3.mp3|4MB MP3|melancholic lo-fi synth piano loop at 92bpm]], [[FILE:lyrics_draft.txt|2KB テキスト|chorus draft about fading dusk]], [[FILE:rough_bg.png|3MB PNG|night window rain reflections]], or [[FILE:mv_cut02.mp4|18MB MP4|slow camera pan over blue silhouette]]).';
+    'Format: append [[FILE:filename.ext|sizeLabel|detailed prompt grounded in character, scenario, and recent context]] at the very end of your message (e.g. [[FILE:demo_v3.mp3|4MB MP3|melancholic lo-fi synth piano loop at 92bpm recorded late at night reflecting the chorus mood just discussed]], [[FILE:lyrics_draft.txt|2KB テキスト|Kanade-style fragile chorus draft about fading rain and staying up past 25:00]], [[FILE:rough_bg.png|3MB PNG|Ena late-night desk sketch of a rain-streaked window, cool violet room lighting, warm monitor glow, expressive anime rough lineart]], or [[FILE:mv_cut02.mp4|18MB MP4|slow cinematic pan past a glowing tablet showing blue dusk skyline silhouettes matching Mizuki MV notes]]).';
 
   if (freq === 'low') {
-    return `Contextual file sharing (LOW): Keep attachments rare—attach a file ONLY when sharing a finished milestone or directly fulfilling an explicit file request. ${tagSpec}${enabledList}`;
+    return `Contextual file sharing (LOW): Keep attachments rare—attach a file ONLY when sharing a finished milestone or directly fulfilling an explicit file request. ${tagSpec}${enabledList}${textNote}`;
   }
   if (freq === 'high') {
-    return `Contextual file sharing (HIGH): You are actively collaborating on tracks, sketches, lyrics, and MV cuts—frequently attach a fitting file (~40–55% of work-related turns, even in short replies when handing over a file) with a meaningful short cue. ${tagSpec}${enabledList}`;
+    return `Contextual file sharing (HIGH): You are actively collaborating on tracks, sketches, lyrics, and MV cuts—frequently attach a fitting file (~40–55% of work-related turns, even in short replies when handing over a file) with a meaningful contextual prompt. ${tagSpec}${enabledList}${textNote}`;
   }
   if (freq === 'frequent') {
-    return `Contextual file sharing (FREQUENT): Treat this room as an active live handoff session—attach a relevant work-in-progress file (.mp3, .png/.jpg, .mp4, or .txt) in most replies unless it would feel completely out of place. ${tagSpec}${enabledList}`;
+    return `Contextual file sharing (FREQUENT): Treat this room as an active live handoff session—attach a relevant work-in-progress file (.mp3, .png/.jpg, .mp4, or .txt) in most replies unless it would feel completely out of place. ${tagSpec}${enabledList}${textNote}`;
   }
   const shortNote =
     params.replyLength === 'short' && !params.isLengthException
       ? ' Even in brief IM mode, drop a concise line plus a [[FILE:...]] tag whenever handing off a sketch, audio rough, lyric note, or clip fits naturally.'
       : '';
-  return `Contextual file sharing (NORMAL): Naturally share Nightcord creative files (.mp3 audio roughs, .png/.jpg sketches, .mp4 MV cuts, or .txt lyrics/notes) every few turns whenever the topic touches music, art, editing, or brainstorming—you do not need to wait to be asked.${shortNote} ${tagSpec}${enabledList}`;
+  return `Contextual file sharing (NORMAL): Naturally share Nightcord creative files (.mp3 audio roughs, .png/.jpg sketches, .mp4 MV cuts, or .txt lyrics/notes) every few turns whenever the topic touches music, art, editing, or brainstorming—you do not need to wait to be asked.${shortNote} ${tagSpec}${enabledList}${textNote}`;
 }
 
 export function buildTimeFrequencyDirective(frequency: AiTimeFrequency): string {
@@ -3250,7 +3261,10 @@ export async function requestAiCompletion(params: {
     };
   };
 
-  const enabledMediaKinds: FileMediaKind[] = ['text'];
+  const enabledMediaKinds: FileMediaKind[] = [];
+  if (params.globalConfig.textFileConfig?.enabled !== false) {
+    enabledMediaKinds.push('text');
+  }
   if (params.globalConfig.imageGenConfig?.enabled) {
     enabledMediaKinds.push('image');
   }
@@ -4542,35 +4556,66 @@ function findMediaFieldDeep(obj: unknown, depth: number = 0): {
   return out;
 }
 
-function buildMediaPromptFromContext(params: {
+export function buildMediaPromptFromContext(params: {
   kind: FileMediaKind;
   filename: string;
   explicitPrompt?: string;
   replyText: string;
   speaker: CharacterProfile;
   history: ChatMessage[];
+  characterSystemPrompt?: string;
+  worldviewPrompt?: string;
 }): string {
-  const basePrompt = params.explicitPrompt?.trim();
-  if (basePrompt) {
-    return basePrompt.slice(0, 600);
-  }
+  const personaCue = (params.characterSystemPrompt ?? '').trim().replace(/\s+/g, ' ').slice(0, 180);
+  const worldCue = (params.worldviewPrompt ?? '').trim().replace(/\s+/g, ' ').slice(0, 140);
   const recentSnippet = params.history
-    .slice(-3)
+    .slice(-6)
     .map((m) => `${m.username}: ${(m.text ?? '').trim()}`)
-    .filter(Boolean)
+    .filter((line) => line.length > 3)
     .join(' | ')
-    .slice(0, 220);
-  const replyCue = params.replyText.trim().slice(0, 180);
+    .slice(0, 320);
+  const replyCue = params.replyText.trim().slice(0, 220);
+  const basePrompt = params.explicitPrompt?.trim();
+
+  if (basePrompt) {
+    const extras: string[] = [];
+    if (basePrompt.length < 48) {
+      if (personaCue) {
+        extras.push(`Character style (${params.speaker.name}): ${personaCue}`);
+      }
+      if (worldCue) {
+        extras.push(`Scenario: ${worldCue}`);
+      }
+      if (replyCue || recentSnippet) {
+        extras.push(`Context: ${replyCue || recentSnippet}`);
+      }
+    }
+    return [basePrompt, ...extras].join(' — ').slice(0, 900);
+  }
+
+  const parts: string[] = [];
   if (params.kind === 'image') {
-    return `Anime-inspired digital illustration / rough sketch ("${params.filename}") by Nightcord artist ${params.speaker.name}. Mood & context: ${replyCue || recentSnippet || 'late night pastel creative desk aesthetic'}`;
+    parts.push(`Anime-inspired digital illustration / rough sketch ("${params.filename}") by ${params.speaker.name}`);
+  } else if (params.kind === 'audio') {
+    parts.push(`Late-night emotional music demo rough ("${params.filename}") composed by ${params.speaker.name}`);
+  } else if (params.kind === 'video') {
+    parts.push(`Atmospheric MV cut preview ("${params.filename}") edited by ${params.speaker.name}`);
+  } else {
+    parts.push(`In-character file "${params.filename}" written by ${params.speaker.name}`);
   }
-  if (params.kind === 'audio') {
-    return `Late-night emotional electronic / piano demo rough ("${params.filename}") composed by ${params.speaker.name}. Context: ${replyCue || recentSnippet || 'soft ambient synth piano groove'}`;
+  if (personaCue) {
+    parts.push(`Character persona: ${personaCue}`);
   }
-  if (params.kind === 'video') {
-    return `Atmospheric Nightcord MV cut preview ("${params.filename}") edited by ${params.speaker.name}. Context: ${replyCue || recentSnippet || 'subtle pastel city lights and motion graphics'}`;
+  if (worldCue) {
+    parts.push(`Setting/worldview: ${worldCue}`);
   }
-  return replyCue || recentSnippet || params.filename;
+  if (recentSnippet) {
+    parts.push(`Recent conversation: ${recentSnippet}`);
+  }
+  if (replyCue) {
+    parts.push(`Current message: ${replyCue}`);
+  }
+  return parts.join('. ').slice(0, 900);
 }
 
 async function generateTextFileViaChatApi(params: {
@@ -4771,9 +4816,14 @@ export async function generateAiMediaAttachment(params: {
     replyText: params.replyText,
     speaker: params.speaker,
     history: params.history,
+    characterSystemPrompt: params.charConfig.systemPrompt,
+    worldviewPrompt: params.globalConfig.worldviewPrompt,
   });
 
   if (fileMedia.kind === 'text') {
+    if (params.globalConfig.textFileConfig?.enabled === false) {
+      return null;
+    }
     const res = await generateTextFileViaChatApi({
       filename: fileMedia.filename,
       promptCue,
@@ -4797,6 +4847,7 @@ export async function generateAiMediaAttachment(params: {
         fileType: meta.fileType,
         displayMode: 'card',
         textPreview: res.preview,
+        mediaPrompt: promptCue,
       },
     };
   }
@@ -4927,7 +4978,9 @@ export async function generateAiMediaAttachment(params: {
           ...fileMedia,
           sizeLabel: meta.sizeLabel,
           fileType: meta.fileType,
-          displayMode: 'image',
+          displayMode:
+            params.globalConfig.imageGenConfig?.displayMode === 'card' ? 'card' : 'image',
+          mediaPrompt: promptCue,
         },
       };
     }
@@ -5103,6 +5156,7 @@ export async function generateAiMediaAttachment(params: {
           sizeLabel: meta.sizeLabel,
           fileType: meta.fileType,
           displayMode: 'card',
+          mediaPrompt: promptCue,
         },
       };
     }
@@ -5280,6 +5334,7 @@ export async function generateAiMediaAttachment(params: {
         sizeLabel: meta.sizeLabel,
         fileType: meta.fileType,
         displayMode: 'card',
+        mediaPrompt: promptCue,
       },
     };
   } catch (err) {

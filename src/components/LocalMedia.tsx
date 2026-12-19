@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import type {
   AvatarType,
   ChatFileMedia,
@@ -161,7 +161,8 @@ export const LocalImageCard = memo(function LocalImageCard({ media, onPreview }:
   const url = useLocalMediaUrl(media.mediaId);
 
   if (media.displayMode === 'card') {
-    const handleDownload = () => {
+    const handleDownload = (e: ReactMouseEvent<HTMLButtonElement>) => {
+      e.stopPropagation();
       if (!url) {
         return;
       }
@@ -175,14 +176,19 @@ export const LocalImageCard = memo(function LocalImageCard({ media, onPreview }:
 
     return (
       <div className="mt-1.5">
-        <button
-          type="button"
-          data-action={`download-local-${media.mediaId}`}
-          aria-label={`${media.filename}をダウンロード`}
-          onClick={handleDownload}
-          className="flex h-[54px] w-full max-w-[310px] cursor-pointer items-center justify-between rounded-[6px] border border-[#7D7694] bg-[#6B6483] px-3.5 text-left transition-all hover:bg-[#766F8E] active:scale-[0.99]"
-        >
-          <span className="flex min-w-0 items-center gap-3">
+        <div className="flex h-[54px] w-full max-w-[310px] items-center justify-between rounded-[6px] border border-[#7D7694] bg-[#6B6483] px-3.5 transition-all hover:bg-[#766F8E]">
+          <button
+            type="button"
+            data-action={`open-local-image-${media.mediaId}`}
+            aria-label={`${media.filename}を拡大表示`}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (url) {
+                onPreview(url, media.filename);
+              }
+            }}
+            className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 bg-transparent text-left active:scale-[0.99]"
+          >
             <NightcordFileGlyph kind="image" fileType={media.fileType || 'JPG'} />
             <span className="flex min-w-0 flex-col">
               <span className="truncate text-[13.5px] leading-[1.25] font-bold text-white">
@@ -192,14 +198,20 @@ export const LocalImageCard = memo(function LocalImageCard({ media, onPreview }:
                 {media.sizeLabel}
               </span>
             </span>
-          </span>
-          <span className="flex shrink-0 items-center justify-center p-1 text-[#EFEBF5]">
+          </button>
+          <button
+            type="button"
+            data-action={`download-local-${media.mediaId}`}
+            aria-label={`${media.filename}をダウンロード`}
+            onClick={handleDownload}
+            className="flex shrink-0 cursor-pointer items-center justify-center rounded p-1 text-[#EFEBF5] hover:bg-[#7D7694]"
+          >
             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
               <path d="M3.5 3.5H12.5L8 9.5L3.5 3.5Z" />
               <rect x="3" y="11" width="10" height="1.7" rx="0.5" />
             </svg>
-          </span>
-        </button>
+          </button>
+        </div>
       </div>
     );
   }
@@ -218,7 +230,10 @@ export const LocalImageCard = memo(function LocalImageCard({ media, onPreview }:
         type="button"
         data-action={`preview-image-${media.mediaId}`}
         aria-label={`${media.filename}を拡大表示`}
-        onClick={() => onPreview(url, media.filename)}
+        onClick={(e) => {
+          e.stopPropagation();
+          onPreview(url, media.filename);
+        }}
         className="group block w-full max-w-[280px] cursor-pointer overflow-hidden rounded-[8px] border border-[#7D7694] bg-[#3E365B] text-left transition-colors hover:border-[#9B92B8]"
       >
         <img
@@ -240,6 +255,7 @@ interface LocalFileMediaCardProps {
   onPreviewImage: (url: string, filename: string) => void;
   onPreviewVideo: (url: string, filename: string) => void;
   onPreviewText?: (text: string, filename: string, url?: string) => void;
+  onOpenShellFile?: (media: ChatFileMedia) => void;
 }
 
 export const LocalFileMediaCard = memo(function LocalFileMediaCard({
@@ -247,6 +263,7 @@ export const LocalFileMediaCard = memo(function LocalFileMediaCard({
   onPreviewImage,
   onPreviewVideo,
   onPreviewText,
+  onOpenShellFile,
 }: LocalFileMediaCardProps) {
   const url = useLocalMediaUrl(media.mediaId);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -256,7 +273,7 @@ export const LocalFileMediaCard = memo(function LocalFileMediaCard({
     setPlayingAudio(false);
   }, [media.mediaId, url]);
 
-  if (media.kind === 'image' && media.displayMode === 'image') {
+  if (media.kind === 'image' && media.displayMode === 'image' && url) {
     return (
       <LocalImageCard
         media={{
@@ -273,7 +290,8 @@ export const LocalFileMediaCard = memo(function LocalFileMediaCard({
 
   const isShell = !media.mediaId && !(media.kind === 'text' && media.textPreview);
 
-  const triggerDownload = () => {
+  const triggerDownload = (e?: ReactMouseEvent<HTMLButtonElement>) => {
+    e?.stopPropagation();
     if (!url && media.kind === 'text' && media.textPreview) {
       const tempBlob = new Blob([media.textPreview], { type: 'text/plain;charset=utf-8' });
       const tempUrl = URL.createObjectURL(tempBlob);
@@ -287,6 +305,9 @@ export const LocalFileMediaCard = memo(function LocalFileMediaCard({
       return;
     }
     if (!media.mediaId || !url) {
+      if (onOpenShellFile) {
+        onOpenShellFile(media);
+      }
       return;
     }
     const link = document.createElement('a');
@@ -297,7 +318,8 @@ export const LocalFileMediaCard = memo(function LocalFileMediaCard({
     document.body.removeChild(link);
   };
 
-  const handleCardClick = async () => {
+  const handleCardClick = async (e: ReactMouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
     if (media.kind === 'text' && onPreviewText) {
       if (media.textPreview) {
         onPreviewText(media.textPreview, media.filename, url ?? undefined);
@@ -309,11 +331,18 @@ export const LocalFileMediaCard = memo(function LocalFileMediaCard({
           onPreviewText(textRes, media.filename, url);
           return;
         } catch {
-          // Fall back to download below
+          // Fall back to info modal or download below
         }
       }
     }
     if (isShell || !url) {
+      if (onOpenShellFile) {
+        onOpenShellFile(media);
+      }
+      return;
+    }
+    if (media.kind === 'image') {
+      onPreviewImage(url, media.filename);
       return;
     }
     if (media.kind === 'video') {
@@ -354,9 +383,7 @@ export const LocalFileMediaCard = memo(function LocalFileMediaCard({
           data-action={isShell ? `shell-file-${media.filename}` : `open-local-file-${media.mediaId}`}
           aria-label={media.filename}
           onClick={handleCardClick}
-          className={`flex min-w-0 flex-1 items-center gap-3 bg-transparent text-left ${
-            isShell ? 'cursor-default' : 'cursor-pointer'
-          }`}
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 bg-transparent text-left active:scale-[0.99]"
         >
           <NightcordFileGlyph kind={media.kind} fileType={media.fileType} />
           <span className="flex min-w-0 flex-col">
@@ -365,8 +392,10 @@ export const LocalFileMediaCard = memo(function LocalFileMediaCard({
             </span>
             <span className="mt-0.5 flex items-center gap-1.5 text-[10.5px] font-normal text-[#D8D2E3]">
               <span>{media.sizeLabel}</span>
-              {media.kind === 'audio' && playingAudio && (
-                <span className="text-[#45DDFD]">▶</span>
+              {media.kind === 'audio' && url && (
+                <span className={playingAudio ? 'text-[#45DDFD]' : 'text-[#C2B8D3]'}>
+                  {playingAudio ? '⏸' : '▶'}
+                </span>
               )}
             </span>
           </span>
@@ -376,8 +405,8 @@ export const LocalFileMediaCard = memo(function LocalFileMediaCard({
           data-action={isShell ? `shell-download-${media.filename}` : `download-local-${media.mediaId}`}
           aria-label={`${media.filename}をダウンロード`}
           onClick={triggerDownload}
-          className={`flex shrink-0 items-center justify-center rounded p-1 text-[#EFEBF5] ${
-            isShell ? 'cursor-default opacity-80' : 'cursor-pointer hover:bg-[#7D7694]'
+          className={`flex shrink-0 cursor-pointer items-center justify-center rounded p-1 text-[#EFEBF5] hover:bg-[#7D7694] ${
+            isShell ? 'opacity-80' : ''
           }`}
         >
           <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">

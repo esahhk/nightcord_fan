@@ -147,9 +147,11 @@ export interface AiMediaEndpointConfig {
   apiKey: string;
   model: string;
   voice?: string;
+  displayMode?: 'image' | 'card';
 }
 
 export interface AiTextFileConfig {
+  enabled?: boolean;
   mode: 'chat_api' | 'custom';
   protocol: AiProtocol;
   baseUrl: string;
@@ -258,6 +260,12 @@ export interface NightcordBackupMediaEntry {
   dataBase64: string;
 }
 
+export interface NightcordBackupManifestEntry {
+  path: string;
+  mimeType: string;
+  filename?: string;
+}
+
 export interface NightcordBackupPayload {
   version: 1;
   exportedAt: string;
@@ -272,6 +280,7 @@ export interface NightcordBackupPayload {
   aiCharacterConfigs?: Record<string, AiCharacterConfig>;
   aiGlobalConfig?: AiGlobalConfig;
   media: Record<string, NightcordBackupMediaEntry>;
+  mediaManifest?: Record<string, NightcordBackupManifestEntry>;
 }
 
 export interface Conversation {

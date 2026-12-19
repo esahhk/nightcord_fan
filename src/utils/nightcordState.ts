@@ -920,56 +920,65 @@ export function collectReferencedMediaIds(
   members: VoiceMember[] = [],
   extraMediaIds: (string | undefined)[] = []
 ): string[] {
-  const ids = new Set<string>();
-  for (const extraId of extraMediaIds) {
-    if (extraId) {
-      ids.add(extraId);
+  return collectReferencedMediaMeta(conversations, characters, members, extraMediaIds).map(
+    (item) => item.mediaId
+  );
+}
+
+export function collectReferencedMediaMeta(
+  conversations: Conversation[],
+  characters: CharacterProfile[],
+  members: VoiceMember[] = [],
+  extraMediaIds: (string | undefined)[] = []
+): { mediaId: string; filename?: string }[] {
+  const map = new Map<string, string | undefined>();
+  const record = (mediaId?: string, filename?: string) => {
+    if (!mediaId) {
+      return;
     }
+    const existing = map.get(mediaId);
+    const cleaned = filename?.trim() || undefined;
+    if (!map.has(mediaId) || (!existing && cleaned)) {
+      map.set(mediaId, cleaned);
+    }
+  };
+  for (const extraId of extraMediaIds) {
+    record(extraId);
   }
   for (const char of characters) {
-    if (char.customAvatarMediaId) {
-      ids.add(char.customAvatarMediaId);
-    }
+    record(char.customAvatarMediaId, `avatar_${char.id}`);
   }
   for (const member of members) {
-    if (member.customAvatarMediaId) {
-      ids.add(member.customAvatarMediaId);
-    }
+    record(member.customAvatarMediaId, `avatar_${member.id}`);
   }
   for (const conv of conversations) {
     if (conv.characters) {
       for (const char of conv.characters) {
-        if (char.customAvatarMediaId) {
-          ids.add(char.customAvatarMediaId);
-        }
+        record(char.customAvatarMediaId, `avatar_${char.id}`);
       }
     }
     if (conv.members) {
       for (const member of conv.members) {
-        if (member.customAvatarMediaId) {
-          ids.add(member.customAvatarMediaId);
-        }
+        record(member.customAvatarMediaId, `avatar_${member.id}`);
       }
     }
-    if (conv.aiGlobalConfig?.userAvatarMediaId) {
-      ids.add(conv.aiGlobalConfig.userAvatarMediaId);
-    }
+    record(conv.aiGlobalConfig?.userAvatarMediaId, 'avatar_user');
     for (const msg of conv.messages) {
-      if (msg.customAvatarMediaId) {
-        ids.add(msg.customAvatarMediaId);
-      }
+      record(msg.customAvatarMediaId, `avatar_${msg.memberId}`);
       if (msg.imageMedia?.mediaId) {
-        ids.add(msg.imageMedia.mediaId);
+        record(msg.imageMedia.mediaId, msg.imageMedia.filename);
       }
       if (msg.voiceMedia?.mediaId) {
-        ids.add(msg.voiceMedia.mediaId);
+        record(msg.voiceMedia.mediaId, `voice_${msg.id}.webm`);
       }
       if (msg.fileMedia?.mediaId) {
-        ids.add(msg.fileMedia.mediaId);
+        record(msg.fileMedia.mediaId, msg.fileMedia.filename);
       }
     }
   }
-  return Array.from(ids);
+  return Array.from(map.entries()).map(([mediaId, filename]) =>
+    filename ? { mediaId, filename } : { mediaId }
+  );
 }
 
 function parseStatusEventsList(rawEvents: unknown): MemberStatusEvent[] {
