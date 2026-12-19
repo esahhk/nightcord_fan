@@ -59,6 +59,8 @@ interface SidebarProps {
   canRemoveCharacter: boolean;
   onRemoveCharacter: (member: VoiceMember) => void;
   onRemoveCharacterGlobally?: (member: VoiceMember) => void;
+  onOpenAddMember?: () => void;
+  onOpenEditMember?: (member: VoiceMember) => void;
   onExportData: () => void;
   onTriggerImportData: () => void;
   onRequestClearCache: () => void;
@@ -110,6 +112,8 @@ export const Sidebar = memo(function Sidebar({
   canRemoveCharacter,
   onRemoveCharacter,
   onRemoveCharacterGlobally,
+  onOpenAddMember,
+  onOpenEditMember,
   onExportData,
   onTriggerImportData,
   onRequestClearCache,
@@ -239,6 +243,7 @@ export const Sidebar = memo(function Sidebar({
     if (!canManageMembers) {
       return;
     }
+    window.getSelection?.()?.removeAllRanges();
     clearLongPress();
     longPressTriggeredRef.current = false;
     pressOriginRef.current = { x, y };
@@ -247,7 +252,7 @@ export const Sidebar = memo(function Sidebar({
       longPressTriggeredRef.current = true;
       openMemberMenu(memberId, rowEl);
       pressOriginRef.current = null;
-    }, 450);
+    }, 360);
   };
 
   const handleCreateSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -573,6 +578,22 @@ export const Sidebar = memo(function Sidebar({
         )}
 
         <div className="my-1 h-px w-full bg-[#3E365B]" />
+        {onOpenEditMember && (
+          <button
+            type="button"
+            data-action="edit-member-character"
+            onClick={() => {
+              onOpenEditMember(member);
+              setMemberMenuId(null);
+            }}
+            className="flex w-full cursor-pointer items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[12px] font-medium text-[#E2DCEB] transition-colors hover:bg-[#3E365B] hover:text-white"
+          >
+            <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" className="shrink-0 text-[#C5BED4]" aria-hidden="true">
+              <path d="M11.3 2.5 13.5 4.7 5.4 12.8 2.6 13.4 3.2 10.6Z" strokeLinejoin="round" />
+            </svg>
+            <span className="truncate">{t.editCharMenuBtn}</span>
+          </button>
+        )}
         <button
           type="button"
           data-action="remove-member-character"
@@ -1236,6 +1257,28 @@ export const Sidebar = memo(function Sidebar({
             </button>
           </div>
 
+          {aiMode && onOpenAddMember && (
+            <div className="mt-2 px-2.5">
+              <button
+                type="button"
+                data-action="ai-add-member"
+                onClick={() => {
+                  setMemberMenuId(null);
+                  onOpenAddMember();
+                }}
+                className="flex h-[30px] w-full cursor-pointer items-center justify-between gap-2 rounded-[6px] border border-[#52486E] bg-[#322B4A]/90 px-2.5 text-[11.5px] font-medium text-[#DCD7E5] transition-colors hover:border-[#45DDFD]/65 hover:bg-[#51476A] hover:text-white"
+              >
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="text-[13px] font-bold text-[#45DDFD]" aria-hidden="true">+</span>
+                  <span className="truncate">{t.addMemberSidebarBtn}</span>
+                </span>
+                <span className="shrink-0 font-mono text-[10.5px] tabular-nums text-[#B8B0C8]">
+                  {members.length}
+                </span>
+              </button>
+            </div>
+          )}
+
           {onlineMembers.length > 0 && (
             <div className="mt-2.5 flex flex-col gap-0.5">
               {onlineMembers.map((member) => (
@@ -1258,7 +1301,7 @@ export const Sidebar = memo(function Sidebar({
                     }
                   }}
                   className={`group relative mx-1.5 flex h-[36px] touch-manipulation select-none items-center justify-between rounded-[6px] pl-4 pr-3 ${
-                    mode === 'studio' && !aiMode ? 'hover:bg-[#51476A]/45' : ''
+                    canManageMembers ? 'hover:bg-[#51476A]/45' : ''
                   } ${memberMenuId === member.id ? 'z-40' : ''}`}
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-2.5 py-1">
@@ -1273,11 +1316,11 @@ export const Sidebar = memo(function Sidebar({
                       {member.name}
                     </span>
                   </div>
-                  {mode === 'studio' && !aiMode && (
+                  {canManageMembers && (
                     <button
                       type="button"
                       data-action={`member-menu-${member.id}`}
-                      aria-label={`${member.name} status`}
+                      aria-label={`${member.name} menu`}
                       onPointerDown={(e) => e.stopPropagation()}
                       onClick={(e) => {
                         e.stopPropagation();
@@ -1348,7 +1391,7 @@ export const Sidebar = memo(function Sidebar({
                     }
                   }}
                   className={`group relative mx-1.5 flex h-[36px] touch-manipulation select-none items-center justify-between rounded-[6px] pl-4 pr-3 ${
-                    mode === 'studio' && !aiMode ? 'hover:bg-[#51476A]/45' : ''
+                    canManageMembers ? 'hover:bg-[#51476A]/45' : ''
                   } ${memberMenuId === member.id ? 'z-40' : ''}`}
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-2.5 py-1">
@@ -1364,11 +1407,11 @@ export const Sidebar = memo(function Sidebar({
                     </span>
                   </div>
                   <div className="flex shrink-0 items-center gap-0.5">
-                    {mode === 'studio' && !aiMode && (
+                    {canManageMembers && (
                       <button
                         type="button"
                         data-action={`member-menu-${member.id}`}
-                        aria-label={`${member.name} status`}
+                        aria-label={`${member.name} menu`}
                         onPointerDown={(e) => e.stopPropagation()}
                         onClick={(e) => {
                           e.stopPropagation();
@@ -1492,7 +1535,7 @@ export const Sidebar = memo(function Sidebar({
                     }
                   }}
                   className={`group relative mx-1.5 flex h-[36px] touch-manipulation select-none items-center justify-between rounded-[6px] pl-4 pr-3 ${
-                    mode === 'studio' && !aiMode ? 'hover:bg-[#51476A]/45' : ''
+                    canManageMembers ? 'hover:bg-[#51476A]/45' : ''
                   } ${memberMenuId === member.id ? 'z-40' : ''}`}
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-2.5 py-1">
@@ -1508,11 +1551,11 @@ export const Sidebar = memo(function Sidebar({
                       {member.name}
                     </span>
                   </div>
-                  {mode === 'studio' && !aiMode && (
+                  {canManageMembers && (
                     <button
                       type="button"
                       data-action={`member-menu-${member.id}`}
-                      aria-label={`${member.name} status`}
+                      aria-label={`${member.name} menu`}
                       onPointerDown={(e) => e.stopPropagation()}
                       onClick={(e) => {
                         e.stopPropagation();

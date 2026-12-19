@@ -51,7 +51,8 @@ export function sanitizeTextSecrets(rawText: string): string {
   return rawText
     .replace(/([?&](?:key|api_key|apikey|token|access_token|secret|auth|password)=)[^&\s"'<>]+/gi, '$1***')
     .replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}/gi, '$1***')
-    .replace(/\b(sk-[A-Za-z0-9_-]{8,}|AIza[A-Za-z0-9_-]{12,}|xai-[A-Za-z0-9_-]{8,})\b/g, (token) =>
+    .replace(/((?:x-api-key|x-goog-api-key|api-key|authorization)\s*[:=]\s*["']?)[A-Za-z0-9._~+/=-]{8,}/gi, '$1***')
+    .replace(/\b(sk-[A-Za-z0-9_-]{8,}|AIza[A-Za-z0-9_-]{12,}|xai-[A-Za-z0-9_-]{8,}|sf-[A-Za-z0-9_-]{8,})\b/g, (token) =>
       maskSecretValue(token)
     );
 }
@@ -157,24 +158,66 @@ export function analyzeAiError(params: {
             : 'Missing API Key (character and shared keys are both empty)',
       detail:
         lang === 'zh'
-          ? '当前成员和全局共享设置里都没有填 API Key，请求没法发出去。'
+          ? '当前成员和共享设置里都没有填 API Key，请求没法发出去。'
           : lang === 'ja'
             ? 'このメンバーにも共通設定にも API Key が入力されていないため送信できません。'
-            : 'Neither this character nor Global AI Settings has an API Key.',
+            : 'Neither this character nor chat Settings has an API Key.',
       suggestions:
         lang === 'zh'
           ? [
-              '在「AI 全局设置 → 接口与成员」开启共享 API Key 并填入密钥。',
-              '或者长按（右键）左侧成员头像，给该成员单独填一个 API Key。',
+              '在「设置 → 接口与成员」开启共享 API Key 并填入密钥。',
+              '或者点击（长按/右键）左侧成员的「···」，给该成员单独填一个 API Key。',
             ]
           : lang === 'ja'
             ? [
-                '「AI チャット設定 → 接続・メンバー」で共通 API Key を有効にして入力してください。',
-                'または左側のメンバーを長押し（右クリック）して個別キーを設定してください。',
+                '「設定 → 接続・メンバー」で共通 API Key を有効にして入力してください。',
+                'または左側のメンバーの「···」（長押し・右クリック）から個別キーを設定してください。',
               ]
             : [
-                'Turn on the shared API Key in AI Settings -> API & Members and paste a key.',
-                'Or long-press / right-click a member in the sidebar to set a per-member key.',
+                'Turn on the shared API Key in Settings -> API & Members and paste a key.',
+                'Or click "···" / long-press a member in the sidebar to set a per-member key.',
+              ],
+    };
+  }
+
+  if (
+    msg === 'INVALID_ENDPOINT_URL' ||
+    lower.includes('invalid_endpoint_url') ||
+    msg === 'UNSAFE_MEDIA_SOURCE' ||
+    lower.includes('unsafe_media_source') ||
+    msg === 'MEDIA_TOO_LARGE' ||
+    lower.includes('media_too_large')
+  ) {
+    const isMedia = lower.includes('media');
+    return {
+      code: msg.includes('MEDIA') ? 'UNSAFE_MEDIA_SOURCE' : 'INVALID_ENDPOINT_URL',
+      category: 'validation',
+      summary: isMedia
+        ? lang === 'zh'
+          ? '生成的媒体地址或内容格式不符合安全要求'
+          : lang === 'ja'
+            ? '生成されたメディア URL またはデータ形式が安全基準を満たしていません'
+            : 'Generated media URL or format failed safety validation'
+        : lang === 'zh'
+          ? '接口地址格式无效，仅支持 https:// 或 http:// 地址'
+          : lang === 'ja'
+            ? '接続先 URL が無効です（https:// または http:// のみ対応）'
+            : 'Invalid endpoint URL (only https:// or http:// URLs are allowed)',
+      detail: msg,
+      suggestions:
+        lang === 'zh'
+          ? [
+              '确认接口地址以 https://（或本地调试 http://）开头，且不含多余空格或非法字符。',
+              '确认媒体生成接口返回的是图片 / 音频 / 视频文件或标准 https 地址。',
+            ]
+          : lang === 'ja'
+            ? [
+                'URL が https://（またはローカル用の http://）で始まっているか確認してください。',
+                'メディア API の返却形式が画像・音声・動画データであるか確認してください。',
+              ]
+            : [
+                'Ensure the endpoint URL starts with https:// (or http://) without stray characters.',
+                'Ensure the media API returns a valid image, audio, or video asset.',
               ],
     };
   }

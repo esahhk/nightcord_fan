@@ -67,6 +67,10 @@ function getPurposeLabel(purpose: AiUsagePurpose, t: ReturnType<typeof getUiText
       return t.aiUsagePurposeRegenerate;
     case 'time_analysis':
       return t.aiUsagePurposeTimeAnalysis;
+    case 'media_gen':
+      return t.aiUsagePurposeMediaGen;
+    case 'text_file':
+      return t.aiUsagePurposeTextFile;
     case 'test':
       return t.aiUsagePurposeTest;
     case 'chat':

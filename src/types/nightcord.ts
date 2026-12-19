@@ -55,6 +55,7 @@ export interface ChatFileMedia {
   kind: FileMediaKind;
   displayMode?: 'card' | 'image';
   textPreview?: string;
+  mediaPrompt?: string;
 }
 
 export interface ChatImageMedia {
@@ -121,6 +122,41 @@ export type AiOutputLanguage = 'auto' | 'zh-CN' | 'zh-TW' | 'en' | 'ja';
 
 export type AiReplyLength = 'short' | 'normal' | 'detailed';
 
+export type AiFileFrequency = 'off' | 'low' | 'normal' | 'high' | 'frequent';
+
+export type AiMediaKind = 'image' | 'music' | 'video';
+
+export type AiMediaProtocol =
+  | 'openai_images'
+  | 'gemini_imagen'
+  | 'siliconflow_image'
+  | 'suno_music'
+  | 'gemini_lyria'
+  | 'openai_tts'
+  | 'openai_video'
+  | 'gemini_veo'
+  | 'siliconflow_video'
+  | 'custom_json';
+
+export interface AiMediaEndpointConfig {
+  enabled: boolean;
+  reuseChatApi?: boolean;
+  presetId: string;
+  protocol: AiMediaProtocol;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  voice?: string;
+}
+
+export interface AiTextFileConfig {
+  mode: 'chat_api' | 'custom';
+  protocol: AiProtocol;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+}
+
 export interface AiCharacterConfig {
   protocol: AiProtocol;
   baseUrl: string;
@@ -148,6 +184,11 @@ export interface AiGlobalConfig {
   outputLanguage: AiOutputLanguage;
   replyLength: AiReplyLength;
   detailedMaxChars: number;
+  fileFrequency: AiFileFrequency;
+  imageGenConfig: AiMediaEndpointConfig;
+  musicGenConfig: AiMediaEndpointConfig;
+  videoGenConfig: AiMediaEndpointConfig;
+  textFileConfig: AiTextFileConfig;
   temperature: number;
   webSearchEnabled: boolean;
   thinkingEnabled: boolean;
@@ -170,6 +211,8 @@ export type AiUsagePurpose =
   | 'continue'
   | 'regenerate'
   | 'time_analysis'
+  | 'media_gen'
+  | 'text_file'
   | 'test';
 
 export interface AiUsageRecord {

@@ -4,12 +4,16 @@ import {
   AI_OFFICIAL_PROVIDER_PRESETS,
   AI_PROTOCOL_METAS,
   DEFAULT_AI_GLOBAL_CONFIG,
+  MAX_GENERATED_MEDIA_BYTES,
   appendUsageRecordToState,
   buildAiChatPayload,
   buildDedicatedTimeAnalyzerPrompt,
+  buildFileFrequencyDirective,
   buildTimeFrequencyDirective,
   computeAiAutoChatDelayMs,
   createDefaultAiCharacterConfig,
+  createDefaultMediaEndpointConfig,
+  createDefaultTextFileConfig,
   createEmptyUsageState,
   describeMemberPresenceStatus,
   detectOfficialProviderPresetId,
@@ -19,6 +23,7 @@ import {
   extractMentionedCharacters,
   extractProviderUsage,
   formatAiConversationTranscript,
+  generateAiMediaAttachment,
   getAiCharacterConfig,
   getEligibleAiCharacters,
   getNightcordCharacterPresetPrompt,
@@ -41,13 +46,20 @@ import {
   resolveAiResponders,
   resolveCompanionMessageSentAt,
   resolveEffectiveAiCredentials,
+  resolveEffectiveReplyCadence,
   sanitizeAiAutoChatConfig,
   sanitizeAiCharacterConfigs,
+  sanitizeAiFileFrequency,
   sanitizeAiGlobalConfig,
   sanitizeAiUsageState,
+  sanitizeGeneratedFilename,
+  shapeAiReplyText,
   stripSpeakerPrefix,
   stripThinkingTags,
   testAiConnection,
+  testAiMediaConnection,
+  validateSafeHttpUrl,
+  validateSafeMediaSource,
 } from './aiClient';
 import {
   INITIAL_CHARACTERS,
@@ -1778,6 +1790,358 @@ test('anti-clustering time pacing guardrail activates on dense clusters in low a
   });
   assert.match(balancedPayload.systemInstruction, /ANTI-CLUSTERING HINT/);
 });
+
+test('file frequency presets and occasional long/short reply cadence exceptions work as designed', () => {
+  assert.equal(sanitizeAiFileFrequency('invalid'), 'normal');
+  assert.equal(sanitizeAiFileFrequency('frequent'), 'frequent');
+  assert.match(buildFileFrequencyDirective({ fileFrequency: 'off', replyLength: 'normal' }), /File attachments disabled/);
+  assert.match(
+    buildFileFrequencyDirective({ fileFrequency: 'normal', replyLength: 'short', enabledMediaKinds: ['image', 'audio'] }),
+    /even in brief IM mode|Even in brief IM mode/i
+  );
+  assert.match(buildFileFrequencyDirective({ fileFrequency: 'high', replyLength: 'short' }), /HIGH/);
+  assert.match(buildFileFrequencyDirective({ fileFrequency: 'frequent', replyLength: 'normal' }), /FREQUENT/);
+
+  const k = INITIAL_CHARACTERS[0];
+  const baseDate = new Date(2026, 11, 17, 1, 0, 0);
+  const shortHistory: ChatMessage[] = [
+    createOutgoingMessage('うん', k, baseDate)!,
+    createOutgoingMessage('了解', k, baseDate)!,
+    createOutgoingMessage('まだかかる？', k, baseDate)!,
+    createOutgoingMessage('もう少し', k, baseDate)!,
+  ];
+
+  const triggeredShortLong = resolveEffectiveReplyCadence({
+    replyLength: 'short',
+    history: shortHistory,
+    randomFn: () => 0.05,
+  });
+  assert.equal(triggeredShortLong.isLengthException, true);
+  assert.equal(
+    shapeAiReplyText(
+      '実はさっきピアノのコード進行を少し組み直して、Bメロからサビへの繋がりがやっとしっくりきた気がするんだ。あとで書き出して送るね。',
+      'short',
+      200,
+      true
+    ).length > 36,
+    true
+  );
+
+  const normalShort = resolveEffectiveReplyCadence({
+    replyLength: 'short',
+    history: shortHistory,
+    randomFn: () => 0.9,
+  });
+  assert.equal(normalShort.isLengthException, false);
+
+  const longHistory: ChatMessage[] = [1, 2, 3, 4].map(
+    (n) =>
+      createOutgoingMessage(
+        `第${n}条比较长的深夜工作讨论消息，这里面写了不少关于旋律编曲、人声混音还有画面节奏的想法和修改意见。`,
+        k,
+        baseDate
+      )!
+  );
+  const triggeredDetailedShort = resolveEffectiveReplyCadence({
+    replyLength: 'detailed',
+    history: longHistory,
+    randomFn: () => 0.05,
+  });
+  assert.equal(triggeredDetailedShort.isLengthException, true);
+
+  const exceptionPayload = buildAiChatPayload(k, longHistory, '', INITIAL_CHARACTERS, {
+    replyLength: 'detailed',
+    replyLengthException: true,
+    fileFrequency: 'high',
+    enabledMediaKinds: ['image', 'audio', 'video'],
+  });
+  assert.match(exceptionPayload.systemInstruction, /OCCASIONAL CRISP REACTION/);
+  assert.match(exceptionPayload.systemInstruction, /Live generation APIs connected for: image, audio, video/);
+});
+
+test('URL, media source, and filename security validators block XSS/SSRF-unsafe schemes and oversized data URIs', () => {
+  assert.equal(validateSafeHttpUrl('https://api.openai.com/v1'), 'https://api.openai.com/v1');
+  assert.equal(validateSafeHttpUrl('http://localhost:11434/v1'), 'http://localhost:11434/v1');
+  assert.equal(validateSafeHttpUrl('javascript:alert(1)'), null);
+  assert.equal(validateSafeHttpUrl('data:text/html,<script>alert(1)</script>'), null);
+  assert.equal(validateSafeHttpUrl('https://bad host/v1'), null);
+
+  assert.equal(validateSafeMediaSource('javascript:alert(1)', 'image'), null);
+  assert.equal(validateSafeMediaSource('data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=', 'image'), null);
+  assert.equal(validateSafeMediaSource('data:text/html;base64,PGh0bWw+PC9odG1sPg==', 'image'), null);
+  const okPng = validateSafeMediaSource('data:image/png;base64,iVBORw0KGgo=', 'image');
+  assert.ok(okPng && okPng.type === 'base64' && okPng.mimeType === 'image/png');
+  const hugeB64 = 'A'.repeat(Math.ceil(((MAX_GENERATED_MEDIA_BYTES + 1024) * 4) / 3));
+  assert.equal(validateSafeMediaSource(`data:image/png;base64,${hugeB64}`, 'image'), null);
+  assert.equal(validateSafeMediaSource('https://cdn.example.com/song.mp3', 'audio')?.type, 'url');
+
+  assert.equal(sanitizeGeneratedFilename('../../etc/passwd'), 'etc_passwd');
+  assert.equal(sanitizeGeneratedFilename('...///', 'image'), 'nightcord_file.png');
+  assert.equal(sanitizeGeneratedFilename('rough_sketch.png', 'image'), 'rough_sketch.png');
+});
+
+test('generateAiMediaAttachment materializes txt, image, music (async poll & PCM->WAV), and video attachments cleanly', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalSetTimeout = globalThis.setTimeout;
+  const k = INITIAL_CHARACTERS[0];
+  const baseGlobal: AiGlobalConfig = {
+    ...DEFAULT_AI_GLOBAL_CONFIG,
+    useGlobalApi: true,
+    apiKey: 'sk-chat',
+    model: 'gpt-4o-mini',
+  };
+
+  try {
+    (globalThis as unknown as { setTimeout: typeof setTimeout }).setTimeout = ((
+      fn: (...args: unknown[]) => void
+    ) => {
+      queueMicrotask(() => fn());
+      return 0 as unknown as ReturnType<typeof setTimeout>;
+    }) as typeof setTimeout;
+
+    // 1. TXT generation via custom chat API + usage tracking
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({
+          usage: { prompt_tokens: 20, completion_tokens: 40, total_tokens: 60 },
+          choices: [{ message: { content: '夜明けのコード\n[Chorus]\n消えない音を追いかけて' } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )) as typeof fetch;
+
+    const usageEvents: AiUsageRecord[] = [];
+    const txtRes = await generateAiMediaAttachment({
+      fileMedia: {
+        mediaId: '',
+        kind: 'text',
+        filename: 'lyrics_v2.txt',
+        sizeLabel: '2KB テキスト',
+        fileType: 'TXT',
+        displayMode: 'card',
+        mediaPrompt: 'draft chorus lyrics',
+      },
+      replyText: '仮歌詞書いたよ',
+      speaker: k,
+      history: [],
+      allCharacters: INITIAL_CHARACTERS,
+      charConfig: createDefaultAiCharacterConfig(),
+      globalConfig: {
+        ...baseGlobal,
+        textFileConfig: {
+          ...createDefaultTextFileConfig(),
+          mode: 'custom',
+          protocol: 'deepseek',
+          baseUrl: 'https://api.deepseek.com/v1',
+          apiKey: 'ds-txt-key',
+          model: 'deepseek-chat',
+        },
+      },
+      onUsageRecord: (rec) => usageEvents.push(rec),
+    });
+    assert.ok(txtRes);
+    assert.ok((await txtRes.blob.text()).includes('消えない音を追いかけて'));
+    assert.ok(txtRes.updatedFileMedia.textPreview?.includes('夜明けのコード'));
+    assert.equal(usageEvents[0]?.purpose, 'text_file');
+
+    // 2. Image generation via OpenAI b64_json
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ data: [{ b64_json: 'iVBORw0KGgo=' }] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })) as typeof fetch;
+
+    const imgRes = await generateAiMediaAttachment({
+      fileMedia: {
+        mediaId: '',
+        kind: 'image',
+        filename: 'sketch.png',
+        sizeLabel: '3MB PNG',
+        fileType: 'PNG',
+        displayMode: 'card',
+      },
+      replyText: 'ラフ描いた',
+      speaker: k,
+      history: [],
+      allCharacters: INITIAL_CHARACTERS,
+      charConfig: createDefaultAiCharacterConfig(),
+      globalConfig: {
+        ...baseGlobal,
+        imageGenConfig: {
+          ...createDefaultMediaEndpointConfig('image'),
+          enabled: true,
+          reuseChatApi: true,
+        },
+      },
+      onUsageRecord: (rec) => usageEvents.push(rec),
+    });
+    assert.ok(imgRes);
+    assert.equal(imgRes.updatedFileMedia.displayMode, 'image');
+    assert.ok(usageEvents.some((u) => u.purpose === 'media_gen' && u.status === 'ok'));
+
+    // 3. Music generation via Suno async poll + binary download + Gemini Lyria PCM->WAV wrap
+    let sunoCalls = 0;
+    globalThis.fetch = (async (input) => {
+      sunoCalls += 1;
+      const u = String(input);
+      if (u.endsWith('/generate')) {
+        return new Response(JSON.stringify({ data: { taskId: 'suno-task-1' } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (u.includes('record-info')) {
+        return new Response(JSON.stringify({ data: { audio_url: 'https://cdn.example.com/demo.mp3' } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(new Uint8Array([0x49, 0x44, 0x33, 0x03]), {
+        status: 200,
+        headers: { 'Content-Type': 'audio/mpeg' },
+      });
+    }) as typeof fetch;
+
+    const sunoRes = await generateAiMediaAttachment({
+      fileMedia: {
+        mediaId: '',
+        kind: 'audio',
+        filename: 'night_demo.mp3',
+        sizeLabel: '4MB MP3',
+        fileType: 'MP3',
+        displayMode: 'card',
+      },
+      replyText: '新曲デモ',
+      speaker: k,
+      history: [],
+      allCharacters: INITIAL_CHARACTERS,
+      charConfig: createDefaultAiCharacterConfig(),
+      globalConfig: {
+        ...baseGlobal,
+        musicGenConfig: {
+          ...createDefaultMediaEndpointConfig('music'),
+          enabled: true,
+          presetId: 'suno_music',
+          protocol: 'suno_music',
+          baseUrl: 'https://api.sunoapi.org/api/v1',
+          apiKey: 'suno-key',
+          model: 'chirp-v4',
+        },
+      },
+    });
+    assert.ok(sunoRes);
+    assert.equal(sunoCalls, 3);
+    assert.equal(sunoRes.blob.size, 4);
+
+    // Gemini L16 PCM wrapped with RIFF/WAVE header
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [{ inlineData: { mimeType: 'audio/L16;rate=24000', data: 'AAAAAA==' } }],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )) as typeof fetch;
+
+    const wavRes = await generateAiMediaAttachment({
+      fileMedia: {
+        mediaId: '',
+        kind: 'audio',
+        filename: 'voice_take.wav',
+        sizeLabel: '1MB WAV',
+        fileType: 'WAV',
+        displayMode: 'card',
+      },
+      replyText: 'ボーカル試し録り',
+      speaker: k,
+      history: [],
+      allCharacters: INITIAL_CHARACTERS,
+      charConfig: createDefaultAiCharacterConfig(),
+      globalConfig: {
+        ...baseGlobal,
+        musicGenConfig: {
+          ...createDefaultMediaEndpointConfig('music'),
+          enabled: true,
+          presetId: 'gemini_lyria',
+          protocol: 'gemini_lyria',
+          baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+          apiKey: 'gem-key',
+          model: 'gemini-2.5-flash-preview-tts',
+        },
+      },
+    });
+    assert.ok(wavRes);
+    const wavHeader = new Uint8Array(await wavRes.blob.slice(0, 4).arrayBuffer());
+    assert.equal(String.fromCharCode(...wavHeader), 'RIFF');
+
+    // 4. Video generation via SiliconFlow async poll + endpoint test URL check
+    globalThis.fetch = (async (input) => {
+      const u = String(input);
+      if (u.endsWith('/video/submit')) {
+        return new Response(JSON.stringify({ requestId: 'sf-vid-1' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (u.endsWith('/video/status')) {
+        return new Response(
+          JSON.stringify({ status: 'Succeed', results: { videos: [{ url: 'https://cdn.example.com/mv.mp4' }] } }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response(new Uint8Array([0x00, 0x00, 0x00, 0x18]), {
+        status: 200,
+        headers: { 'Content-Type': 'video/mp4' },
+      });
+    }) as typeof fetch;
+
+    const vidRes = await generateAiMediaAttachment({
+      fileMedia: {
+        mediaId: '',
+        kind: 'video',
+        filename: 'mv_cut01.mp4',
+        sizeLabel: '12MB MP4',
+        fileType: 'MP4',
+        displayMode: 'card',
+      },
+      replyText: 'MVカット',
+      speaker: k,
+      history: [],
+      allCharacters: INITIAL_CHARACTERS,
+      charConfig: createDefaultAiCharacterConfig(),
+      globalConfig: {
+        ...baseGlobal,
+        videoGenConfig: {
+          ...createDefaultMediaEndpointConfig('video'),
+          enabled: true,
+          presetId: 'siliconflow_video',
+          protocol: 'siliconflow_video',
+          baseUrl: 'https://api.siliconflow.cn/v1',
+          apiKey: 'sf-key',
+          model: 'Wan-AI/Wan2.1-T2V-14B',
+        },
+      },
+    });
+    assert.ok(vidRes);
+    assert.equal(vidRes.blob.size, 4);
+
+    const badTest = await testAiMediaConnection('image', {
+      ...createDefaultMediaEndpointConfig('image'),
+      baseUrl: 'javascript:alert(1)',
+      apiKey: 'k',
+    });
+    assert.equal(badTest.ok, false);
+    assert.equal(badTest.detail, 'INVALID_ENDPOINT_URL');
+  } finally {
+    globalThis.fetch = originalFetch;
+    (globalThis as unknown as { setTimeout: typeof setTimeout }).setTimeout = originalSetTimeout;
+  }
+});
+
 
 
 

@@ -1,10 +1,15 @@
 import type {
   AiAutoChatConfig,
   AiCharacterConfig,
+  AiFileFrequency,
   AiGlobalConfig,
+  AiMediaEndpointConfig,
+  AiMediaKind,
+  AiMediaProtocol,
   AiOutputLanguage,
   AiProtocol,
   AiReplyLength,
+  AiTextFileConfig,
   AiTimeFrequency,
   AiTimeMode,
   AiUsagePurpose,
@@ -16,6 +21,7 @@ import type {
   ChatFileMedia,
   ChatMessage,
   Conversation,
+  FileMediaKind,
   MemberPresenceStatus,
   MessageDateTime,
   UiLanguage,
@@ -35,7 +41,10 @@ import {
   setMemberPresenceStatus,
   toggleMemberMute,
 } from './nightcordState';
-import { extractProviderHttpErrorDetail, sanitizeUrlForDiagnostics } from './errorDiagnostics';
+import {
+  extractProviderHttpErrorDetail,
+  sanitizeUrlForDiagnostics,
+} from './errorDiagnostics';
 
 export type AiRequestStage =
   | AiUsagePurpose
@@ -357,6 +366,169 @@ export function getPresetModelsForEndpoint(protocol: AiProtocol, rawBaseUrl: str
   return [...AI_PROTOCOL_METAS[protocol].presetModels];
 }
 
+export interface AiMediaProviderPreset {
+  id: string;
+  kind: AiMediaKind;
+  label: string;
+  protocol: AiMediaProtocol;
+  baseUrl: string;
+  defaultModel: string;
+  models: string[];
+  voices?: string[];
+}
+
+export const AI_IMAGE_PROVIDER_PRESETS: AiMediaProviderPreset[] = [
+  {
+    id: 'openai_images',
+    kind: 'image',
+    label: 'OpenAI Images (GPT Image / DALL·E)',
+    protocol: 'openai_images',
+    baseUrl: 'https://api.openai.com/v1',
+    defaultModel: 'gpt-image-1',
+    models: ['gpt-image-1', 'dall-e-3', 'dall-e-2'],
+  },
+  {
+    id: 'gemini_imagen',
+    kind: 'image',
+    label: 'Google Gemini / Imagen',
+    protocol: 'gemini_imagen',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+    defaultModel: 'gemini-2.5-flash-image',
+    models: ['gemini-2.5-flash-image', 'imagen-3.0-generate-002'],
+  },
+  {
+    id: 'siliconflow_image',
+    kind: 'image',
+    label: '硅基流动 (SiliconFlow FLUX)',
+    protocol: 'siliconflow_image',
+    baseUrl: 'https://api.siliconflow.cn/v1',
+    defaultModel: 'black-forest-labs/FLUX.1-schnell',
+    models: ['black-forest-labs/FLUX.1-schnell', 'black-forest-labs/FLUX.1-dev', 'Kwai-Kolors/Kolors'],
+  },
+  {
+    id: 'custom_image',
+    kind: 'image',
+    label: '自定义生图接口 (OpenAI 兼容)',
+    protocol: 'openai_images',
+    baseUrl: 'https://api.openai.com/v1',
+    defaultModel: 'gpt-image-1',
+    models: ['gpt-image-1', 'dall-e-3'],
+  },
+];
+
+export const AI_MUSIC_PROVIDER_PRESETS: AiMediaProviderPreset[] = [
+  {
+    id: 'suno_music',
+    kind: 'music',
+    label: 'Suno API (音乐生成兼容)',
+    protocol: 'suno_music',
+    baseUrl: 'https://api.sunoapi.org/api/v1',
+    defaultModel: 'chirp-v4',
+    models: ['chirp-v4', 'chirp-v3-5', 'V4'],
+  },
+  {
+    id: 'gemini_lyria',
+    kind: 'music',
+    label: 'Google Lyria / Gemini 音频',
+    protocol: 'gemini_lyria',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+    defaultModel: 'lyria-002',
+    models: ['lyria-002', 'gemini-2.5-flash-preview-tts'],
+  },
+  {
+    id: 'openai_tts',
+    kind: 'music',
+    label: 'OpenAI Audio / TTS',
+    protocol: 'openai_tts',
+    baseUrl: 'https://api.openai.com/v1',
+    defaultModel: 'tts-1',
+    models: ['tts-1', 'tts-1-hd', 'gpt-4o-mini-tts'],
+    voices: ['nova', 'alloy', 'shimmer', 'echo', 'fable', 'onyx'],
+  },
+  {
+    id: 'custom_music',
+    kind: 'music',
+    label: '自定义音乐 / 音频接口 (JSON)',
+    protocol: 'custom_json',
+    baseUrl: 'https://api.openai.com/v1',
+    defaultModel: 'music-gen',
+    models: ['music-gen'],
+  },
+];
+
+export const AI_VIDEO_PROVIDER_PRESETS: AiMediaProviderPreset[] = [
+  {
+    id: 'openai_video',
+    kind: 'video',
+    label: 'OpenAI Sora Videos',
+    protocol: 'openai_video',
+    baseUrl: 'https://api.openai.com/v1',
+    defaultModel: 'sora-2',
+    models: ['sora-2', 'sora-2-pro'],
+  },
+  {
+    id: 'gemini_veo',
+    kind: 'video',
+    label: 'Google Gemini Veo',
+    protocol: 'gemini_veo',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+    defaultModel: 'veo-2.0-generate-001',
+    models: ['veo-2.0-generate-001', 'veo-3.0-generate-preview'],
+  },
+  {
+    id: 'siliconflow_video',
+    kind: 'video',
+    label: '硅基流动 (SiliconFlow Wan2.1)',
+    protocol: 'siliconflow_video',
+    baseUrl: 'https://api.siliconflow.cn/v1',
+    defaultModel: 'Wan-AI/Wan2.1-T2V-14B',
+    models: ['Wan-AI/Wan2.1-T2V-14B', 'Wan-AI/Wan2.1-T2V-14B-Turbo'],
+  },
+  {
+    id: 'custom_video',
+    kind: 'video',
+    label: '自定义视频生成接口 (JSON)',
+    protocol: 'custom_json',
+    baseUrl: 'https://api.openai.com/v1',
+    defaultModel: 'video-gen',
+    models: ['video-gen'],
+  },
+];
+
+export function getMediaPresetsForKind(kind: AiMediaKind): AiMediaProviderPreset[] {
+  if (kind === 'image') {
+    return AI_IMAGE_PROVIDER_PRESETS;
+  }
+  if (kind === 'music') {
+    return AI_MUSIC_PROVIDER_PRESETS;
+  }
+  return AI_VIDEO_PROVIDER_PRESETS;
+}
+
+export function createDefaultMediaEndpointConfig(kind: AiMediaKind): AiMediaEndpointConfig {
+  const first = getMediaPresetsForKind(kind)[0];
+  return {
+    enabled: false,
+    reuseChatApi: kind === 'image',
+    presetId: first.id,
+    protocol: first.protocol,
+    baseUrl: first.baseUrl,
+    apiKey: '',
+    model: first.defaultModel,
+    ...(first.voices?.[0] ? { voice: first.voices[0] } : {}),
+  };
+}
+
+export function createDefaultTextFileConfig(): AiTextFileConfig {
+  return {
+    mode: 'chat_api',
+    protocol: 'openai',
+    baseUrl: AI_PROTOCOL_METAS.openai.defaultBaseUrl,
+    apiKey: '',
+    model: AI_PROTOCOL_METAS.openai.defaultModel,
+  };
+}
+
 export const DEFAULT_AI_GLOBAL_CONFIG: AiGlobalConfig = {
   useGlobalApi: false,
   protocol: 'openai',
@@ -375,6 +547,11 @@ export const DEFAULT_AI_GLOBAL_CONFIG: AiGlobalConfig = {
   outputLanguage: 'auto',
   replyLength: 'normal',
   detailedMaxChars: 200,
+  fileFrequency: 'normal',
+  imageGenConfig: createDefaultMediaEndpointConfig('image'),
+  musicGenConfig: createDefaultMediaEndpointConfig('music'),
+  videoGenConfig: createDefaultMediaEndpointConfig('video'),
+  textFileConfig: createDefaultTextFileConfig(),
   temperature: 0.85,
   webSearchEnabled: false,
   thinkingEnabled: false,
@@ -590,9 +767,101 @@ export function sanitizeAiOutputLanguage(raw: unknown): AiOutputLanguage {
   return 'auto';
 }
 
+export function sanitizeAiFileFrequency(raw: unknown): AiFileFrequency {
+  if (
+    raw === 'off' ||
+    raw === 'low' ||
+    raw === 'normal' ||
+    raw === 'high' ||
+    raw === 'frequent'
+  ) {
+    return raw;
+  }
+  return 'normal';
+}
+
+const VALID_MEDIA_PROTOCOLS: ReadonlySet<AiMediaProtocol> = new Set<AiMediaProtocol>([
+  'openai_images',
+  'gemini_imagen',
+  'siliconflow_image',
+  'suno_music',
+  'gemini_lyria',
+  'openai_tts',
+  'openai_video',
+  'gemini_veo',
+  'siliconflow_video',
+  'custom_json',
+]);
+
+export function sanitizeAiMediaEndpointConfig(
+  kind: AiMediaKind,
+  raw?: Partial<AiMediaEndpointConfig> | null
+): AiMediaEndpointConfig {
+  const def = createDefaultMediaEndpointConfig(kind);
+  if (!raw || typeof raw !== 'object') {
+    return def;
+  }
+  const presets = getMediaPresetsForKind(kind);
+  const preset = presets.find((p) => p.id === raw.presetId) ?? presets[0];
+  const protocol: AiMediaProtocol =
+    typeof raw.protocol === 'string' && VALID_MEDIA_PROTOCOLS.has(raw.protocol as AiMediaProtocol)
+      ? (raw.protocol as AiMediaProtocol)
+      : preset.protocol;
+  return {
+    enabled: Boolean(raw.enabled),
+    reuseChatApi:
+      typeof raw.reuseChatApi === 'boolean' ? raw.reuseChatApi : Boolean(def.reuseChatApi),
+    presetId: preset.id,
+    protocol,
+    baseUrl:
+      typeof raw.baseUrl === 'string' && raw.baseUrl.trim()
+        ? raw.baseUrl.trim()
+        : preset.baseUrl,
+    apiKey: typeof raw.apiKey === 'string' ? raw.apiKey : '',
+    model:
+      typeof raw.model === 'string' && raw.model.trim()
+        ? raw.model.trim()
+        : preset.defaultModel,
+    ...(typeof raw.voice === 'string' && raw.voice.trim()
+      ? { voice: raw.voice.trim() }
+      : def.voice
+        ? { voice: def.voice }
+        : {}),
+  };
+}
+
+export function sanitizeAiTextFileConfig(
+  raw?: Partial<AiTextFileConfig> | null
+): AiTextFileConfig {
+  const def = createDefaultTextFileConfig();
+  if (!raw || typeof raw !== 'object') {
+    return def;
+  }
+  const protocol = sanitizeAiProtocol(raw.protocol);
+  return {
+    mode: raw.mode === 'custom' ? 'custom' : 'chat_api',
+    protocol,
+    baseUrl:
+      typeof raw.baseUrl === 'string' && raw.baseUrl.trim()
+        ? raw.baseUrl.trim()
+        : AI_PROTOCOL_METAS[protocol].defaultBaseUrl,
+    apiKey: typeof raw.apiKey === 'string' ? raw.apiKey : '',
+    model:
+      typeof raw.model === 'string' && raw.model.trim()
+        ? raw.model.trim()
+        : AI_PROTOCOL_METAS[protocol].defaultModel,
+  };
+}
+
 export function sanitizeAiGlobalConfig(raw?: Partial<AiGlobalConfig> | null): AiGlobalConfig {
   if (!raw || typeof raw !== 'object') {
-    return { ...DEFAULT_AI_GLOBAL_CONFIG };
+    return {
+      ...DEFAULT_AI_GLOBAL_CONFIG,
+      imageGenConfig: createDefaultMediaEndpointConfig('image'),
+      musicGenConfig: createDefaultMediaEndpointConfig('music'),
+      videoGenConfig: createDefaultMediaEndpointConfig('video'),
+      textFileConfig: createDefaultTextFileConfig(),
+    };
   }
   const protocol = sanitizeAiProtocol(raw.protocol);
   const timeMode: AiTimeMode =
@@ -605,6 +874,7 @@ export function sanitizeAiGlobalConfig(raw?: Partial<AiGlobalConfig> | null): Ai
   const outputLanguage = sanitizeAiOutputLanguage(raw.outputLanguage);
   const replyLength: AiReplyLength =
     raw.replyLength === 'short' || raw.replyLength === 'detailed' ? raw.replyLength : 'normal';
+  const fileFrequency = sanitizeAiFileFrequency(raw.fileFrequency);
   const userAvatar: AvatarType =
     raw.userAvatar === 'k-pink' ||
     raw.userAvatar === 'yuki' ||
@@ -648,6 +918,11 @@ export function sanitizeAiGlobalConfig(raw?: Partial<AiGlobalConfig> | null): Ai
       raw.detailedMaxChars,
       DEFAULT_AI_GLOBAL_CONFIG.detailedMaxChars
     ),
+    fileFrequency,
+    imageGenConfig: sanitizeAiMediaEndpointConfig('image', raw.imageGenConfig),
+    musicGenConfig: sanitizeAiMediaEndpointConfig('music', raw.musicGenConfig),
+    videoGenConfig: sanitizeAiMediaEndpointConfig('video', raw.videoGenConfig),
+    textFileConfig: sanitizeAiTextFileConfig(raw.textFileConfig),
     temperature: clampAiTemperature(raw.temperature, DEFAULT_AI_GLOBAL_CONFIG.temperature),
     webSearchEnabled: Boolean(raw.webSearchEnabled),
     thinkingEnabled: Boolean(raw.thinkingEnabled),
@@ -1128,6 +1403,115 @@ export function pickRandomMemberPresenceTransition(
   };
 }
 
+export const MAX_GENERATED_MEDIA_BYTES = 25 * 1024 * 1024;
+
+export function validateSafeHttpUrl(rawUrl: string): string | null {
+  const trimmed = rawUrl.trim();
+  if (!trimmed || /[\u0000-\u001F\u007F\s]/.test(trimmed)) {
+    return null;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return null;
+    }
+    return trimmed;
+  } catch {
+    return null;
+  }
+}
+
+const ALLOWED_IMAGE_DATA_MIMES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/jpg',
+  'image/webp',
+  'image/gif',
+  'image/avif',
+]);
+
+const ALLOWED_AUDIO_DATA_MIMES = new Set([
+  'audio/mpeg',
+  'audio/mp3',
+  'audio/wav',
+  'audio/x-wav',
+  'audio/ogg',
+  'audio/aac',
+  'audio/flac',
+  'audio/mp4',
+  'audio/webm',
+]);
+
+const ALLOWED_VIDEO_DATA_MIMES = new Set([
+  'video/mp4',
+  'video/webm',
+  'video/quicktime',
+]);
+
+export function validateSafeMediaSource(
+  rawSource: string,
+  expectedKind: 'image' | 'audio' | 'video'
+):
+  | { type: 'url'; url: string }
+  | { type: 'base64'; mimeType: string; dataBase64: string }
+  | null {
+  const trimmed = rawSource.trim();
+  if (!trimmed) {
+    return null;
+  }
+  if (/^data:/i.test(trimmed)) {
+    const match = /^data:([a-z0-9.+\-\/]+);base64,([A-Za-z0-9+/=\s]+)$/i.exec(trimmed);
+    if (!match) {
+      return null;
+    }
+    const mime = match[1].toLowerCase();
+    const allowedSet =
+      expectedKind === 'image'
+        ? ALLOWED_IMAGE_DATA_MIMES
+        : expectedKind === 'audio'
+          ? ALLOWED_AUDIO_DATA_MIMES
+          : ALLOWED_VIDEO_DATA_MIMES;
+    if (!allowedSet.has(mime)) {
+      return null;
+    }
+    const cleanB64 = match[2].replace(/\s+/g, '');
+    const approxBytes = Math.floor((cleanB64.length * 3) / 4);
+    if (!cleanB64 || approxBytes > MAX_GENERATED_MEDIA_BYTES) {
+      return null;
+    }
+    return {
+      type: 'base64',
+      mimeType: mime === 'image/jpg' ? 'image/jpeg' : mime,
+      dataBase64: cleanB64,
+    };
+  }
+  const safeUrl = validateSafeHttpUrl(trimmed);
+  return safeUrl ? { type: 'url', url: safeUrl } : null;
+}
+
+export function sanitizeGeneratedFilename(
+  rawFilename: string,
+  fallbackKind: FileMediaKind = 'text'
+): string {
+  const cleaned = rawFilename
+    .replace(/[\u0000-\u001F\u007F]/g, '')
+    .replace(/[/\\]+/g, '_')
+    .replace(/\.\.+/g, '.')
+    .replace(/^[._]+/, '')
+    .trim()
+    .slice(0, 96);
+  const extByKind: Record<FileMediaKind, string> = {
+    image: '.png',
+    audio: '.mp3',
+    video: '.mp4',
+    text: '.txt',
+  };
+  if (!cleaned) {
+    return `nightcord_file${extByKind[fallbackKind]}`;
+  }
+  return cleaned;
+}
+
 export function normalizeAiEndpoint(
   protocol: AiProtocol,
   rawBaseUrl: string,
@@ -1135,7 +1519,16 @@ export function normalizeAiEndpoint(
   apiKey: string
 ): { url: string; baseRoot: string } {
   const fallback = AI_PROTOCOL_METAS[protocol].defaultBaseUrl;
-  const trimmed = (rawBaseUrl.trim() || fallback).replace(/\/+$/, '');
+  const candidate = (rawBaseUrl.trim() || fallback).replace(/\/+$/, '');
+  const trimmed = validateSafeHttpUrl(candidate);
+  if (!trimmed) {
+    throw new AiRequestError('INVALID_ENDPOINT_URL', {
+      code: 'INVALID_ENDPOINT_URL',
+      protocol,
+      model,
+      endpointUrl: sanitizeUrlForDiagnostics(candidate),
+    });
+  }
 
   if (protocol === 'openai' || protocol === 'deepseek') {
     if (/\/chat\/completions$/i.test(trimmed)) {
@@ -1219,12 +1612,118 @@ export interface BuildAiPayloadOptions {
   timeFrequency?: AiTimeFrequency;
   outputLanguage?: AiOutputLanguage;
   replyLength?: AiReplyLength;
+  replyLengthException?: boolean;
   detailedMaxChars?: number;
+  fileFrequency?: AiFileFrequency;
+  enabledMediaKinds?: FileMediaKind[];
   companionTargetDt?: MessageDateTime | null;
   lastMessageDateTime?: MessageDateTime | null;
   now?: Date;
   members?: VoiceMember[];
   webSearchEnabled?: boolean;
+}
+
+export function resolveEffectiveReplyCadence(params: {
+  replyLength: AiReplyLength;
+  history: ChatMessage[];
+  randomFn?: () => number;
+}): {
+  replyLength: AiReplyLength;
+  isLengthException: boolean;
+} {
+  const { replyLength, history, randomFn = Math.random } = params;
+  if (replyLength !== 'short' && replyLength !== 'detailed') {
+    return { replyLength, isLengthException: false };
+  }
+  const aiTexts = history
+    .filter((m) => m.memberId !== '__user__' && Boolean(m.text?.trim()))
+    .map((m) => (m.text ?? '').trim());
+  if (aiTexts.length < 4) {
+    return { replyLength, isLengthException: false };
+  }
+
+  if (replyLength === 'short') {
+    let shortStreak = 0;
+    for (let i = aiTexts.length - 1; i >= 0; i -= 1) {
+      if (Array.from(aiTexts[i]).length <= 42) {
+        shortStreak += 1;
+      } else {
+        break;
+      }
+    }
+    if (shortStreak >= 3 && randomFn() < 0.2) {
+      return { replyLength: 'short', isLengthException: true };
+    }
+    return { replyLength: 'short', isLengthException: false };
+  }
+
+  let detailedStreak = 0;
+  for (let i = aiTexts.length - 1; i >= 0; i -= 1) {
+    if (Array.from(aiTexts[i]).length >= 46) {
+      detailedStreak += 1;
+    } else {
+      break;
+    }
+  }
+  if (detailedStreak >= 3 && randomFn() < 0.2) {
+    return { replyLength: 'detailed', isLengthException: true };
+  }
+  return { replyLength: 'detailed', isLengthException: false };
+}
+
+export function shapeAiReplyText(
+  rawText: string,
+  replyLength: AiReplyLength,
+  detailedMaxChars: number,
+  isLengthException: boolean = false
+): string {
+  const trimmed = rawText.trim();
+  if (!trimmed) {
+    return '';
+  }
+  if (replyLength === 'short') {
+    if (isLengthException) {
+      return enforceDetailedCharLimit(trimmed, 240);
+    }
+    return enforceShortReplyLength(trimmed);
+  }
+  if (replyLength === 'detailed') {
+    return enforceDetailedCharLimit(trimmed, detailedMaxChars);
+  }
+  return trimmed;
+}
+
+export function buildFileFrequencyDirective(params: {
+  fileFrequency: AiFileFrequency;
+  replyLength: AiReplyLength;
+  isLengthException?: boolean;
+  enabledMediaKinds?: FileMediaKind[];
+}): string {
+  const freq = sanitizeAiFileFrequency(params.fileFrequency);
+  if (freq === 'off') {
+    return 'File attachments disabled: Do NOT include [[FILE:...]] tags or file attachments in your reply.';
+  }
+  const enabledList =
+    params.enabledMediaKinds && params.enabledMediaKinds.length > 0
+      ? ` Live generation APIs connected for: ${params.enabledMediaKinds.join(', ')}. When generating visual/audio/video/lyrics files, include a concise 3rd segment prompt after a second "|" like [[FILE:nightcord_sketch.png|2MB PNG|pastel late-night room sketch by warm monitor light]].`
+      : '';
+  const tagSpec =
+    'Format: append [[FILE:filename.ext|sizeLabel|short content/visual cue]] at the very end of your message (e.g. [[FILE:demo_v3.mp3|4MB MP3|melancholic lo-fi synth piano loop at 92bpm]], [[FILE:lyrics_draft.txt|2KB テキスト|chorus draft about fading dusk]], [[FILE:rough_bg.png|3MB PNG|night window rain reflections]], or [[FILE:mv_cut02.mp4|18MB MP4|slow camera pan over blue silhouette]]).';
+
+  if (freq === 'low') {
+    return `Contextual file sharing (LOW): Keep attachments rare—attach a file ONLY when sharing a finished milestone or directly fulfilling an explicit file request. ${tagSpec}${enabledList}`;
+  }
+  if (freq === 'high') {
+    return `Contextual file sharing (HIGH): You are actively collaborating on tracks, sketches, lyrics, and MV cuts—frequently attach a fitting file (~40–55% of work-related turns, even in short replies when handing over a file) with a meaningful short cue. ${tagSpec}${enabledList}`;
+  }
+  if (freq === 'frequent') {
+    return `Contextual file sharing (FREQUENT): Treat this room as an active live handoff session—attach a relevant work-in-progress file (.mp3, .png/.jpg, .mp4, or .txt) in most replies unless it would feel completely out of place. ${tagSpec}${enabledList}`;
+  }
+  const shortNote =
+    params.replyLength === 'short' && !params.isLengthException
+      ? ' Even in brief IM mode, drop a concise line plus a [[FILE:...]] tag whenever handing off a sketch, audio rough, lyric note, or clip fits naturally.'
+      : '';
+  return `Contextual file sharing (NORMAL): Naturally share Nightcord creative files (.mp3 audio roughs, .png/.jpg sketches, .mp4 MV cuts, or .txt lyrics/notes) every few turns whenever the topic touches music, art, editing, or brainstorming—you do not need to wait to be asked.${shortNote} ${tagSpec}${enabledList}`;
 }
 
 export function buildTimeFrequencyDirective(frequency: AiTimeFrequency): string {
@@ -1354,17 +1853,25 @@ export function buildAiChatPayload(
           .join('\n')
       : '';
 
+  const fileFrequency = sanitizeAiFileFrequency(opts.fileFrequency);
+  const lengthException = Boolean(opts.replyLengthException);
   const lengthRule =
     replyLength === 'short'
-      ? 'Length rule (ULTRA-BRIEF): Output ONLY 1 tiny phrase, reaction, fragment, or single word (e.g. "うん", "まじ？", "了解", "眠い…", "おつ", "嗯", "先睡了", "yeah", "got it")—typically 1–14 CJK/Japanese characters (or 1–6 English words), STRICTLY 1 sentence/fragment max. NEVER tack on a second sentence or follow-up question. Even if hours or days passed since the previous message, do NOT write a recap or explain where you were—just drop a crisp late-night ping.'
+      ? lengthException
+        ? 'Length rule (OCCASIONAL LONGER EXCEPTION): Normally you type ultra-briefly, but right now take a moment to send a slightly fuller 2–4 sentence thought (around 45–150 characters) because you have something specific to share—keep the natural late-night IM feel without writing an essay.'
+        : 'Length rule (ULTRA-BRIEF): Output ONLY 1 tiny phrase, reaction, fragment, or single word (e.g. "うん", "まじ？", "了解", "眠い…", "おつ", "嗯", "先睡了", "yeah", "got it")—typically 1–14 CJK/Japanese characters (or 1–6 English words), STRICTLY 1 sentence/fragment max. NEVER tack on a second sentence or follow-up question. Even if hours or days passed since the previous message, do NOT write a recap or explain where you were—just drop a crisp late-night ping.'
       : replyLength === 'detailed'
-        ? `Length rule (RICH & VARIED WITH STRICT CAP): Favor detailed, expressive messages most of the time, while occasionally mixing in a brief/snappy reaction so pacing never feels uniform. Use concrete details from the task/feelings instead of padded filler, and keep your spoken reply strictly at or below ${detailedMaxChars} characters (never exceed ${detailedMaxChars}).`
+        ? lengthException
+          ? 'Length rule (OCCASIONAL CRISP REACTION): Normally you write richly detailed messages, but for JUST this single turn drop a crisp, punchy 1-line IM reaction (5–25 characters) to keep group rhythm alive and natural.'
+          : `Length rule (RICH & VARIED WITH STRICT CAP): Favor detailed, expressive messages most of the time, while occasionally mixing in a brief/snappy reaction so pacing never feels uniform. Use concrete details from the task/feelings instead of padded filler, and keep your spoken reply strictly at or below ${detailedMaxChars} characters (never exceed ${detailedMaxChars}).`
         : 'Length rule (DYNAMIC VARIED RHYTHM): Keep messages feeling like real Nightcord IM chat, NOT polished paragraphs. Intentionally vary lengths across turns—freely alternate between crisp 1-line pings ("うん", "聴いたよ", "マジで？") and medium 2–4 sentence thoughts rather than repeating uniform 2-sentence replies.';
 
-  const fileRule =
-    replyLength === 'short'
-      ? `Contextual file sharing: ONLY attach a file in short mode when you are directly handing off a specific track, sketch, MV, or lyric sheet requested right now—almost always skip file attachments. When sharing, append [[FILE:filename.ext|sizeLabel]] at the end.`
-      : `Contextual file sharing: judge naturally from the conversation context and your Nightcord role whether and what file to share (e.g. audio rough .mp3, rough MV .mp4, illustration/sketch .jpg, or lyrics/notes .txt). You do not have to wait for someone to explicitly ask; when sharing a file fits the moment, append [[FILE:filename.ext|sizeLabel]] (e.g. [[FILE:nightcord_demo_01.mp3|4MB MP3]] or [[FILE:lyrics_draft.txt|2KB テキスト]]) at the very end of your message. Do NOT attach a file on every message—only occasionally when it feels genuinely fitting.`;
+  const fileRule = buildFileFrequencyDirective({
+    fileFrequency,
+    replyLength,
+    isLengthException: lengthException,
+    enabledMediaKinds: opts.enabledMediaKinds,
+  });
 
   const rules: string[] = [
     `You are roleplaying as "${targetCharacter.name}" in a Nightcord-style group chat.`,
@@ -1556,17 +2063,23 @@ export interface ParsedAiResponse {
   fileMedia?: ChatFileMedia;
 }
 
-function createStructuredFileMedia(rawFilename: string, customSizeLabel?: string): ChatFileMedia | undefined {
-  const safeName = rawFilename.trim().replace(/[/\\]+/g, '_');
-  if (!safeName) {
+function createStructuredFileMedia(
+  rawFilename: string,
+  customSizeLabel?: string,
+  rawPrompt?: string
+): ChatFileMedia | undefined {
+  if (!rawFilename.trim()) {
     return undefined;
   }
+  const preliminaryKind = detectFileMediaKind(rawFilename, '');
+  const safeName = sanitizeGeneratedFilename(rawFilename, preliminaryKind);
   const kind = detectFileMediaKind(safeName, '');
   const fallbackMeta = formatNightcordFileMeta(
     buildDefaultDummySizeBytes(kind),
     safeName,
     kind
   );
+  const mediaPrompt = rawPrompt?.trim();
   return {
     mediaId: '',
     filename: safeName,
@@ -1574,6 +2087,7 @@ function createStructuredFileMedia(rawFilename: string, customSizeLabel?: string
     sizeLabel: customSizeLabel?.trim() || fallbackMeta.sizeLabel,
     fileType: extractFileType(safeName) || fallbackMeta.fileType,
     displayMode: 'card',
+    ...(mediaPrompt ? { mediaPrompt: mediaPrompt.slice(0, 400) } : {}),
   };
 }
 
@@ -1630,13 +2144,22 @@ export function parseStructuredJsonReply(
     if (rawFile && typeof rawFile === 'object' && !Array.isArray(rawFile)) {
       const fileObj = rawFile as Record<string, unknown>;
       if (typeof fileObj.filename === 'string') {
+        const mediaPrompt =
+          typeof fileObj.media_prompt === 'string'
+            ? fileObj.media_prompt
+            : typeof fileObj.mediaPrompt === 'string'
+              ? fileObj.mediaPrompt
+              : typeof fileObj.prompt === 'string'
+                ? fileObj.prompt
+                : undefined;
         fileMedia = createStructuredFileMedia(
           fileObj.filename,
           typeof fileObj.size_label === 'string'
             ? fileObj.size_label
             : typeof fileObj.sizeLabel === 'string'
               ? fileObj.sizeLabel
-              : undefined
+              : undefined,
+          mediaPrompt
         );
       }
     } else if (typeof rawFile === 'string' && rawFile.trim()) {
@@ -1659,10 +2182,10 @@ export function parseAiModelOutput(
   let working = stripSpeakerPrefix(rawText, characterName);
   let fileMedia: ChatFileMedia | undefined;
 
-  const filePattern = /\[\[FILE:([^|\]]+)(?:\|([^\]]*))?\]\]/i;
+  const filePattern = /\[\[FILE:([^|\]]+)(?:\|([^|\]]*))?(?:\|([^\]]*))?\]\]/i;
   const fileMatch = filePattern.exec(working);
   if (fileMatch) {
-    fileMedia = createStructuredFileMedia(fileMatch[1], fileMatch[2]);
+    fileMedia = createStructuredFileMedia(fileMatch[1], fileMatch[2], fileMatch[3]);
     working = working.replace(filePattern, '').trim();
   }
 
@@ -2189,6 +2712,8 @@ function sanitizeUsageRecords(raw: unknown): AiUsageRecord[] {
       r.purpose === 'continue' ||
       r.purpose === 'regenerate' ||
       r.purpose === 'time_analysis' ||
+      r.purpose === 'media_gen' ||
+      r.purpose === 'text_file' ||
       r.purpose === 'test'
         ? r.purpose
         : 'chat';
@@ -2650,6 +3175,7 @@ export async function requestAiCompletion(params: {
   signal?: AbortSignal;
   purpose?: AiUsagePurpose;
   companionTargetDt?: MessageDateTime | null;
+  replyLengthException?: boolean;
   onUsageRecord?: (record: AiUsageRecord) => void;
 }): Promise<AiCompletionResult> {
   const creds = resolveEffectiveAiCredentials(params.charConfig, params.globalConfig);
@@ -2724,6 +3250,17 @@ export async function requestAiCompletion(params: {
     };
   };
 
+  const enabledMediaKinds: FileMediaKind[] = ['text'];
+  if (params.globalConfig.imageGenConfig?.enabled) {
+    enabledMediaKinds.push('image');
+  }
+  if (params.globalConfig.musicGenConfig?.enabled) {
+    enabledMediaKinds.push('audio');
+  }
+  if (params.globalConfig.videoGenConfig?.enabled) {
+    enabledMediaKinds.push('video');
+  }
+
   const { systemInstruction, turns } = buildAiChatPayload(
     params.targetCharacter,
     params.history,
@@ -2737,7 +3274,10 @@ export async function requestAiCompletion(params: {
       timeFrequency: params.globalConfig.timeFrequency,
       outputLanguage: params.globalConfig.outputLanguage,
       replyLength: params.globalConfig.replyLength,
+      replyLengthException: params.replyLengthException,
       detailedMaxChars: params.globalConfig.detailedMaxChars,
+      fileFrequency: params.globalConfig.fileFrequency,
+      enabledMediaKinds,
       companionTargetDt: params.companionTargetDt,
       lastMessageDateTime: prevDt,
       now,
@@ -2745,7 +3285,7 @@ export async function requestAiCompletion(params: {
       webSearchEnabled: needWebSearch,
     }
   );
-  const requestSummary = `turns=${turns.length}, sys=${systemInstruction.length}ch, temp=${creds.temperature}, time=${needTimeTool ? 'ai' : 'local'}, search=${needWebSearch ? 'on' : 'off'}, think=${wantThinking ? 'on' : 'off'}`;
+  const requestSummary = `turns=${turns.length}, sys=${systemInstruction.length}ch, temp=${creds.temperature}, time=${needTimeTool ? 'ai' : 'local'}, files=${params.globalConfig.fileFrequency}, search=${needWebSearch ? 'on' : 'off'}, think=${wantThinking ? 'on' : 'off'}`;
 
   if (creds.protocol === 'openai' || creds.protocol === 'deepseek') {
     const tools: Record<string, unknown>[] = [];
@@ -3756,3 +4296,1086 @@ export function prepareRegenerateTarget(
     triggerText: msg.text ?? '',
   };
 }
+
+function base64ToUint8Array(b64: string): Uint8Array {
+  const clean = b64.replace(/\s+/g, '');
+  const bin = atob(clean);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return bytes;
+}
+
+function wrapPcmL16AsWavBlob(pcmBytes: Uint8Array, sampleRate: number = 24000): Blob {
+  const header = new ArrayBuffer(44);
+  const view = new DataView(header);
+  const writeAscii = (offset: number, str: string) => {
+    for (let i = 0; i < str.length; i += 1) {
+      view.setUint8(offset + i, str.charCodeAt(i));
+    }
+  };
+  writeAscii(0, 'RIFF');
+  view.setUint32(4, 36 + pcmBytes.byteLength, true);
+  writeAscii(8, 'WAVE');
+  writeAscii(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeAscii(36, 'data');
+  view.setUint32(40, pcmBytes.byteLength, true);
+  return new Blob([header, pcmBytes.slice().buffer], { type: 'audio/wav' });
+}
+
+function sleepAbortable(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'));
+      return;
+    }
+    const timer = globalThis.setTimeout(() => {
+      cleanup();
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      globalThis.clearTimeout(timer);
+      cleanup();
+      reject(new DOMException('Aborted', 'AbortError'));
+    };
+    const cleanup = () => {
+      signal?.removeEventListener('abort', onAbort);
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+function normalizeMediaRootUrl(rawBaseUrl: string, fallbackUrl: string): string {
+  const candidate = (rawBaseUrl.trim() || fallbackUrl).replace(/\/+$/, '');
+  const safe = validateSafeHttpUrl(candidate);
+  if (!safe) {
+    throw new AiRequestError('INVALID_ENDPOINT_URL', {
+      code: 'INVALID_ENDPOINT_URL',
+      endpointUrl: sanitizeUrlForDiagnostics(candidate),
+      stage: 'media_gen',
+    });
+  }
+  return safe;
+}
+
+export function resolveEffectiveMediaCredentials(
+  kind: AiMediaKind,
+  endpointConfig: AiMediaEndpointConfig,
+  charConfig: AiCharacterConfig,
+  globalConfig: AiGlobalConfig
+): {
+  enabled: boolean;
+  ready: boolean;
+  protocol: AiMediaProtocol;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  voice?: string;
+} {
+  const preset =
+    getMediaPresetsForKind(kind).find((p) => p.id === endpointConfig.presetId) ??
+    getMediaPresetsForKind(kind)[0];
+  let apiKey = endpointConfig.apiKey.trim();
+  let baseUrl = endpointConfig.baseUrl.trim() || preset.baseUrl;
+
+  if (!apiKey && endpointConfig.reuseChatApi) {
+    const chatCreds = resolveEffectiveAiCredentials(charConfig, globalConfig);
+    if (chatCreds.ready) {
+      apiKey = chatCreds.apiKey;
+      if (!endpointConfig.baseUrl.trim() && chatCreds.baseUrl) {
+        baseUrl = chatCreds.baseUrl;
+      }
+    }
+  }
+
+  return {
+    enabled: Boolean(endpointConfig.enabled),
+    ready: Boolean(endpointConfig.enabled && apiKey),
+    protocol: endpointConfig.protocol || preset.protocol,
+    baseUrl,
+    apiKey,
+    model: endpointConfig.model.trim() || preset.defaultModel,
+    voice: endpointConfig.voice,
+  };
+}
+
+async function fetchValidatedMediaBlob(
+  source: string,
+  expectedKind: 'image' | 'audio' | 'video',
+  extraHeaders?: Record<string, string>,
+  signal?: AbortSignal
+): Promise<Blob> {
+  const validated = validateSafeMediaSource(source, expectedKind);
+  if (!validated) {
+    throw new AiRequestError('UNSAFE_MEDIA_SOURCE', {
+      code: 'UNSAFE_MEDIA_SOURCE',
+      stage: 'media_gen',
+    });
+  }
+  if (validated.type === 'base64') {
+    const bytes = base64ToUint8Array(validated.dataBase64);
+    if (bytes.byteLength > MAX_GENERATED_MEDIA_BYTES) {
+      throw new AiRequestError('MEDIA_TOO_LARGE', {
+        code: 'MEDIA_TOO_LARGE',
+        stage: 'media_gen',
+      });
+    }
+    return new Blob([bytes.slice().buffer], { type: validated.mimeType });
+  }
+
+  const res = await safeFetch(
+    validated.url,
+    {
+      method: 'GET',
+      signal,
+      ...(extraHeaders ? { headers: extraHeaders } : {}),
+    },
+    { method: 'GET', stage: 'media_gen', requestSummary: `download ${expectedKind}` }
+  );
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw buildHttpAiError({
+      status: res.status,
+      rawText: errText,
+      endpointUrl: validated.url,
+      protocol: 'openai',
+      stage: 'media_gen',
+      response: res,
+      method: 'GET',
+    });
+  }
+  const lenHeader = Number(res.headers.get('content-length') ?? 0);
+  if (Number.isFinite(lenHeader) && lenHeader > MAX_GENERATED_MEDIA_BYTES) {
+    throw new AiRequestError('MEDIA_TOO_LARGE', {
+      code: 'MEDIA_TOO_LARGE',
+      stage: 'media_gen',
+      endpointUrl: validated.url,
+    });
+  }
+  const ctype = (res.headers.get('content-type') ?? '').toLowerCase();
+  if (
+    ctype.includes('text/html') ||
+    ctype.includes('image/svg+xml') ||
+    ctype.includes('javascript')
+  ) {
+    throw new AiRequestError('UNSAFE_MEDIA_SOURCE', {
+      code: 'UNSAFE_MEDIA_SOURCE',
+      stage: 'media_gen',
+      endpointUrl: validated.url,
+    });
+  }
+  const blob = await res.blob();
+  if (blob.size > MAX_GENERATED_MEDIA_BYTES || blob.size === 0) {
+    throw new AiRequestError(blob.size === 0 ? 'EMPTY_RESPONSE' : 'MEDIA_TOO_LARGE', {
+      code: blob.size === 0 ? 'EMPTY_RESPONSE' : 'MEDIA_TOO_LARGE',
+      stage: 'media_gen',
+      endpointUrl: validated.url,
+    });
+  }
+  return blob;
+}
+
+function findMediaFieldDeep(obj: unknown, depth: number = 0): {
+  b64?: string;
+  mimeType?: string;
+  url?: string;
+  taskId?: string;
+  status?: string;
+} {
+  if (!obj || typeof obj !== 'object' || depth > 5) {
+    return {};
+  }
+  const rec = obj as Record<string, unknown>;
+  const out: { b64?: string; mimeType?: string; url?: string; taskId?: string; status?: string } = {};
+
+  if (typeof rec.b64_json === 'string' && rec.b64_json.trim()) {
+    out.b64 = rec.b64_json.trim();
+  } else if (typeof rec.bytesBase64Encoded === 'string' && rec.bytesBase64Encoded.trim()) {
+    out.b64 = rec.bytesBase64Encoded.trim();
+  }
+  if (typeof rec.mimeType === 'string' && rec.mimeType.trim()) {
+    out.mimeType = rec.mimeType.trim();
+  }
+  for (const key of ['audio_url', 'video_url', 'image_url', 'url', 'uri']) {
+    const val = rec[key];
+    if (typeof val === 'string' && val.trim()) {
+      out.url = val.trim();
+      break;
+    }
+  }
+  for (const idKey of ['requestId', 'task_id', 'taskId', 'operationName', 'name', 'id']) {
+    const val = rec[idKey];
+    if (typeof val === 'string' && val.trim() && !out.url && !out.b64) {
+      out.taskId = val.trim();
+      break;
+    }
+  }
+  if (typeof rec.status === 'string') {
+    out.status = rec.status.trim();
+  }
+  if (out.b64 || out.url) {
+    return out;
+  }
+
+  for (const nestedKey of ['data', 'images', 'videos', 'predictions', 'results', 'output', 'response']) {
+    const nested = rec[nestedKey];
+    if (Array.isArray(nested) && nested.length > 0) {
+      const sub = findMediaFieldDeep(nested[0], depth + 1);
+      if (sub.b64 || sub.url || sub.taskId) {
+        return { ...out, ...sub };
+      }
+    } else if (nested && typeof nested === 'object') {
+      const sub = findMediaFieldDeep(nested, depth + 1);
+      if (sub.b64 || sub.url || sub.taskId) {
+        return { ...out, ...sub };
+      }
+    }
+  }
+  return out;
+}
+
+function buildMediaPromptFromContext(params: {
+  kind: FileMediaKind;
+  filename: string;
+  explicitPrompt?: string;
+  replyText: string;
+  speaker: CharacterProfile;
+  history: ChatMessage[];
+}): string {
+  const basePrompt = params.explicitPrompt?.trim();
+  if (basePrompt) {
+    return basePrompt.slice(0, 600);
+  }
+  const recentSnippet = params.history
+    .slice(-3)
+    .map((m) => `${m.username}: ${(m.text ?? '').trim()}`)
+    .filter(Boolean)
+    .join(' | ')
+    .slice(0, 220);
+  const replyCue = params.replyText.trim().slice(0, 180);
+  if (params.kind === 'image') {
+    return `Anime-inspired digital illustration / rough sketch ("${params.filename}") by Nightcord artist ${params.speaker.name}. Mood & context: ${replyCue || recentSnippet || 'late night pastel creative desk aesthetic'}`;
+  }
+  if (params.kind === 'audio') {
+    return `Late-night emotional electronic / piano demo rough ("${params.filename}") composed by ${params.speaker.name}. Context: ${replyCue || recentSnippet || 'soft ambient synth piano groove'}`;
+  }
+  if (params.kind === 'video') {
+    return `Atmospheric Nightcord MV cut preview ("${params.filename}") edited by ${params.speaker.name}. Context: ${replyCue || recentSnippet || 'subtle pastel city lights and motion graphics'}`;
+  }
+  return replyCue || recentSnippet || params.filename;
+}
+
+async function generateTextFileViaChatApi(params: {
+  filename: string;
+  promptCue: string;
+  speaker: CharacterProfile;
+  history: ChatMessage[];
+  allCharacters: CharacterProfile[];
+  charConfig: AiCharacterConfig;
+  globalConfig: AiGlobalConfig;
+  signal?: AbortSignal;
+  onUsageRecord?: (record: AiUsageRecord) => void;
+}): Promise<{ blob: Blob; textContent: string; preview: string } | null> {
+  const tf = params.globalConfig.textFileConfig ?? createDefaultTextFileConfig();
+  let creds: { protocol: AiProtocol; baseUrl: string; apiKey: string; model: string; ready: boolean };
+  if (tf.mode === 'custom') {
+    const protocol = sanitizeAiProtocol(tf.protocol);
+    const key = tf.apiKey.trim();
+    creds = {
+      protocol,
+      baseUrl: tf.baseUrl.trim() || AI_PROTOCOL_METAS[protocol].defaultBaseUrl,
+      apiKey: key,
+      model: tf.model.trim() || AI_PROTOCOL_METAS[protocol].defaultModel,
+      ready: Boolean(key),
+    };
+  } else {
+    const chatCreds = resolveEffectiveAiCredentials(params.charConfig, params.globalConfig);
+    creds = {
+      protocol: chatCreds.protocol,
+      baseUrl: chatCreds.baseUrl,
+      apiKey: chatCreds.apiKey,
+      model: chatCreds.model,
+      ready: chatCreds.ready,
+    };
+  }
+
+  if (!creds.ready) {
+    return null;
+  }
+
+  const { url } = normalizeAiEndpoint(creds.protocol, creds.baseUrl, creds.model, creds.apiKey);
+  const recentLines = params.history
+    .slice(-5)
+    .map((m) => `[${m.username}]: ${(m.text ?? '').trim()}`)
+    .filter(Boolean)
+    .join('\n');
+  const sys = `You are "${params.speaker.name}" writing the raw contents of a text attachment named "${params.filename}". Write authentic in-universe file content (lyrics draft, chord sheet, work memo, mix timestamps, or story outline) matching the file extension and conversation context. ${buildOutputLanguageDirective(params.globalConfig.outputLanguage)} Output ONLY the raw file text content without markdown code fences or assistant chatter.`;
+  const usr = `Filename: ${params.filename}\nTopic cue: ${params.promptCue}\nRecent chat:\n${recentLines || '(none)'}`;
+
+  const startedAt = Date.now();
+  const emitTxtUsage = (status: 'ok' | 'error', rawData?: unknown) => {
+    params.onUsageRecord?.(
+      buildUsageRecord({
+        protocol: creds.protocol,
+        model: creds.model,
+        characterId: params.speaker.id,
+        characterName: params.speaker.name,
+        purpose: 'text_file',
+        status,
+        rawData,
+        latencyMs: Math.max(1, Date.now() - startedAt),
+      })
+    );
+  };
+
+  let response: Response;
+  if (creds.protocol === 'gemini') {
+    response = await safeFetch(
+      url,
+      {
+        method: 'POST',
+        signal: params.signal,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: sys }] },
+          generationConfig: { temperature: 0.85, maxOutputTokens: 900 },
+          contents: [{ role: 'user', parts: [{ text: usr }] }],
+        }),
+      },
+      { protocol: creds.protocol, model: creds.model, stage: 'text_file', method: 'POST' }
+    );
+  } else if (creds.protocol === 'anthropic') {
+    response = await safeFetch(
+      url,
+      {
+        method: 'POST',
+        signal: params.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': creds.apiKey,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true',
+        },
+        body: JSON.stringify({
+          model: creds.model,
+          max_tokens: 900,
+          temperature: 0.85,
+          system: sys,
+          messages: [{ role: 'user', content: usr }],
+        }),
+      },
+      { protocol: creds.protocol, model: creds.model, stage: 'text_file', method: 'POST' }
+    );
+  } else {
+    response = await safeFetch(
+      url,
+      {
+        method: 'POST',
+        signal: params.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${creds.apiKey}`,
+        },
+        body: JSON.stringify({
+          model: creds.model,
+          temperature: 0.85,
+          max_tokens: 900,
+          messages: [
+            { role: 'system', content: sys },
+            { role: 'user', content: usr },
+          ],
+        }),
+      },
+      { protocol: creds.protocol, model: creds.model, stage: 'text_file', method: 'POST' }
+    );
+  }
+
+  if (!response.ok) {
+    const errText = await response.text().catch(() => '');
+    emitTxtUsage('error');
+    throw buildHttpAiError({
+      status: response.status,
+      rawText: errText,
+      endpointUrl: url,
+      protocol: creds.protocol,
+      model: creds.model,
+      stage: 'text_file',
+      response,
+      method: 'POST',
+      latencyMs: Math.max(1, Date.now() - startedAt),
+    });
+  }
+
+  const data = (await response.json()) as Record<string, unknown>;
+  emitTxtUsage('ok', data);
+  let generated = '';
+  if (creds.protocol === 'gemini') {
+    const cands = data.candidates as { content?: { parts?: { text?: string; thought?: boolean }[] } }[] | undefined;
+    generated = (cands?.[0]?.content?.parts ?? [])
+      .filter((p) => typeof p.text === 'string' && !p.thought)
+      .map((p) => p.text ?? '')
+      .join('');
+  } else if (creds.protocol === 'anthropic') {
+    const blocks = data.content as { type?: string; text?: string }[] | undefined;
+    generated = (blocks ?? [])
+      .filter((b) => b.type === 'text' && typeof b.text === 'string')
+      .map((b) => b.text ?? '')
+      .join('');
+  } else {
+    const choices = data.choices as { message?: { content?: string | { text?: string }[] } }[] | undefined;
+    const rawContent = choices?.[0]?.message?.content;
+    generated =
+      typeof rawContent === 'string'
+        ? rawContent
+        : Array.isArray(rawContent)
+          ? rawContent.map((p) => p.text ?? '').join('')
+          : '';
+  }
+
+  const cleanContent = stripThinkingTags(generated).replace(/^```[^\n]*\n([\s\S]*?)\n```$/i, '$1').trim();
+  if (!cleanContent) {
+    return null;
+  }
+  const blob = new Blob([cleanContent], { type: 'text/plain;charset=utf-8' });
+  const preview = cleanContent.length > 4000 ? `${cleanContent.slice(0, 4000)}...` : cleanContent;
+  return { blob, textContent: cleanContent, preview };
+}
+
+export async function generateAiMediaAttachment(params: {
+  fileMedia: ChatFileMedia;
+  replyText: string;
+  speaker: CharacterProfile;
+  history: ChatMessage[];
+  allCharacters: CharacterProfile[];
+  charConfig: AiCharacterConfig;
+  globalConfig: AiGlobalConfig;
+  signal?: AbortSignal;
+  onUsageRecord?: (record: AiUsageRecord) => void;
+}): Promise<{
+  blob: Blob;
+  updatedFileMedia: ChatFileMedia;
+} | null> {
+  const { fileMedia } = params;
+  const promptCue = buildMediaPromptFromContext({
+    kind: fileMedia.kind,
+    filename: fileMedia.filename,
+    explicitPrompt: fileMedia.mediaPrompt,
+    replyText: params.replyText,
+    speaker: params.speaker,
+    history: params.history,
+  });
+
+  if (fileMedia.kind === 'text') {
+    const res = await generateTextFileViaChatApi({
+      filename: fileMedia.filename,
+      promptCue,
+      speaker: params.speaker,
+      history: params.history,
+      allCharacters: params.allCharacters,
+      charConfig: params.charConfig,
+      globalConfig: params.globalConfig,
+      signal: params.signal,
+      onUsageRecord: params.onUsageRecord,
+    });
+    if (!res) {
+      return null;
+    }
+    const meta = formatNightcordFileMeta(res.blob.size, fileMedia.filename, 'text');
+    return {
+      blob: res.blob,
+      updatedFileMedia: {
+        ...fileMedia,
+        sizeLabel: meta.sizeLabel,
+        fileType: meta.fileType,
+        displayMode: 'card',
+        textPreview: res.preview,
+      },
+    };
+  }
+
+  const mediaKind: AiMediaKind =
+    fileMedia.kind === 'image' ? 'image' : fileMedia.kind === 'audio' ? 'music' : 'video';
+  const rawEndpointCfg =
+    mediaKind === 'image'
+      ? params.globalConfig.imageGenConfig
+      : mediaKind === 'music'
+        ? params.globalConfig.musicGenConfig
+        : params.globalConfig.videoGenConfig;
+
+  const creds = resolveEffectiveMediaCredentials(
+    mediaKind,
+    rawEndpointCfg,
+    params.charConfig,
+    params.globalConfig
+  );
+  if (!creds.enabled || !creds.ready) {
+    return null;
+  }
+
+  const presetFallback = getMediaPresetsForKind(mediaKind)[0].baseUrl;
+  const baseRoot = normalizeMediaRootUrl(creds.baseUrl, presetFallback).replace(/\/+$/, '');
+  const startedAt = Date.now();
+  const emitMediaUsage = (status: 'ok' | 'error') => {
+    params.onUsageRecord?.(
+      buildUsageRecord({
+        protocol: creds.protocol.startsWith('gemini') ? 'gemini' : 'openai',
+        model: creds.model,
+        characterId: params.speaker.id,
+        characterName: params.speaker.name,
+        purpose: 'media_gen',
+        status,
+        latencyMs: Math.max(1, Date.now() - startedAt),
+      })
+    );
+  };
+
+  try {
+    let blob: Blob | null = null;
+
+    if (mediaKind === 'image') {
+      if (creds.protocol === 'gemini_imagen') {
+        const root = /\/v\d+(?:alpha|beta)?$/i.test(baseRoot) ? baseRoot : `${baseRoot}/v1beta`;
+        const isPredictModel = /imagen/i.test(creds.model);
+        const endpoint = isPredictModel
+          ? `${root}/models/${encodeURIComponent(creds.model)}:predict?key=${encodeURIComponent(creds.apiKey)}`
+          : `${root}/models/${encodeURIComponent(creds.model)}:generateContent?key=${encodeURIComponent(creds.apiKey)}`;
+        const body = isPredictModel
+          ? { instances: [{ prompt: promptCue }], parameters: { sampleCount: 1 } }
+          : {
+              contents: [{ role: 'user', parts: [{ text: promptCue }] }],
+              generationConfig: { responseModalities: ['TEXT', 'IMAGE'] },
+            };
+        const res = await safeFetch(
+          endpoint,
+          {
+            method: 'POST',
+            signal: params.signal,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          },
+          { protocol: 'gemini', model: creds.model, stage: 'media_gen', method: 'POST' }
+        );
+        if (!res.ok) {
+          const errText = await res.text().catch(() => '');
+          throw buildHttpAiError({ status: res.status, rawText: errText, endpointUrl: endpoint, protocol: 'gemini', model: creds.model, stage: 'media_gen', response: res, method: 'POST' });
+        }
+        const data = (await res.json()) as Record<string, unknown>;
+        const cands = data.candidates as { content?: { parts?: { inlineData?: { mimeType?: string; data?: string } }[] } }[] | undefined;
+        const imgPart = cands?.[0]?.content?.parts?.find((p) => Boolean(p.inlineData?.data));
+        if (imgPart?.inlineData?.data) {
+          const mime = imgPart.inlineData.mimeType || 'image/png';
+          blob = await fetchValidatedMediaBlob(`data:${mime};base64,${imgPart.inlineData.data}`, 'image', undefined, params.signal);
+        } else {
+          const deep = findMediaFieldDeep(data);
+          if (deep.b64) {
+            blob = await fetchValidatedMediaBlob(`data:${deep.mimeType || 'image/png'};base64,${deep.b64}`, 'image', undefined, params.signal);
+          } else if (deep.url) {
+            blob = await fetchValidatedMediaBlob(deep.url, 'image', undefined, params.signal);
+          }
+        }
+      } else {
+        const endpoint = /\/images\/generations$/i.test(baseRoot)
+          ? baseRoot
+          : `${/\/v\d+$/i.test(baseRoot) ? baseRoot : `${baseRoot}/v1`}/images/generations`;
+        const payload =
+          creds.protocol === 'siliconflow_image'
+            ? { model: creds.model, prompt: promptCue, image_size: '1024x1024' }
+            : { model: creds.model, prompt: promptCue, n: 1, size: '1024x1024' };
+        const res = await safeFetch(
+          endpoint,
+          {
+            method: 'POST',
+            signal: params.signal,
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${creds.apiKey}`,
+            },
+            body: JSON.stringify(payload),
+          },
+          { protocol: 'openai', model: creds.model, stage: 'media_gen', method: 'POST' }
+        );
+        if (!res.ok) {
+          const errText = await res.text().catch(() => '');
+          throw buildHttpAiError({ status: res.status, rawText: errText, endpointUrl: endpoint, protocol: 'openai', model: creds.model, stage: 'media_gen', response: res, method: 'POST' });
+        }
+        const data = (await res.json()) as Record<string, unknown>;
+        const deep = findMediaFieldDeep(data);
+        if (deep.b64) {
+          blob = await fetchValidatedMediaBlob(`data:${deep.mimeType || 'image/png'};base64,${deep.b64}`, 'image', undefined, params.signal);
+        } else if (deep.url) {
+          blob = await fetchValidatedMediaBlob(deep.url, 'image', undefined, params.signal);
+        }
+      }
+
+      if (!blob) {
+        emitMediaUsage('error');
+        return null;
+      }
+      emitMediaUsage('ok');
+      const meta = formatNightcordFileMeta(blob.size, fileMedia.filename, 'image');
+      return {
+        blob,
+        updatedFileMedia: {
+          ...fileMedia,
+          sizeLabel: meta.sizeLabel,
+          fileType: meta.fileType,
+          displayMode: 'image',
+        },
+      };
+    }
+
+    if (mediaKind === 'music') {
+      if (creds.protocol === 'openai_tts') {
+        const endpoint = /\/audio\/speech$/i.test(baseRoot)
+          ? baseRoot
+          : `${/\/v\d+$/i.test(baseRoot) ? baseRoot : `${baseRoot}/v1`}/audio/speech`;
+        const res = await safeFetch(
+          endpoint,
+          {
+            method: 'POST',
+            signal: params.signal,
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${creds.apiKey}`,
+            },
+            body: JSON.stringify({
+              model: creds.model,
+              input: promptCue.slice(0, 1500),
+              voice: creds.voice || 'nova',
+              response_format: 'mp3',
+            }),
+          },
+          { protocol: 'openai', model: creds.model, stage: 'media_gen', method: 'POST' }
+        );
+        if (!res.ok) {
+          const errText = await res.text().catch(() => '');
+          throw buildHttpAiError({ status: res.status, rawText: errText, endpointUrl: endpoint, protocol: 'openai', model: creds.model, stage: 'media_gen', response: res, method: 'POST' });
+        }
+        const ctype = (res.headers.get('content-type') ?? '').toLowerCase();
+        if (ctype.includes('application/json')) {
+          const json = await res.json();
+          const deep = findMediaFieldDeep(json);
+          if (deep.b64) {
+            blob = await fetchValidatedMediaBlob(`data:${deep.mimeType || 'audio/mpeg'};base64,${deep.b64}`, 'audio', undefined, params.signal);
+          } else if (deep.url) {
+            blob = await fetchValidatedMediaBlob(deep.url, 'audio', undefined, params.signal);
+          }
+        } else {
+          const rawBlob = await res.blob();
+          if (rawBlob.size > 0 && rawBlob.size <= MAX_GENERATED_MEDIA_BYTES && !ctype.includes('text/html')) {
+            blob = rawBlob;
+          }
+        }
+      } else if (creds.protocol === 'gemini_lyria') {
+        const root = /\/v\d+(?:alpha|beta)?$/i.test(baseRoot) ? baseRoot : `${baseRoot}/v1beta`;
+        const isTts = /tts/i.test(creds.model);
+        const endpoint = isTts
+          ? `${root}/models/${encodeURIComponent(creds.model)}:generateContent?key=${encodeURIComponent(creds.apiKey)}`
+          : `${root}/models/${encodeURIComponent(creds.model)}:predict?key=${encodeURIComponent(creds.apiKey)}`;
+        const body = isTts
+          ? {
+              contents: [{ role: 'user', parts: [{ text: promptCue }] }],
+              generationConfig: { responseModalities: ['AUDIO'] },
+            }
+          : { instances: [{ prompt: promptCue }] };
+        const res = await safeFetch(
+          endpoint,
+          {
+            method: 'POST',
+            signal: params.signal,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          },
+          { protocol: 'gemini', model: creds.model, stage: 'media_gen', method: 'POST' }
+        );
+        if (!res.ok) {
+          const errText = await res.text().catch(() => '');
+          throw buildHttpAiError({ status: res.status, rawText: errText, endpointUrl: endpoint, protocol: 'gemini', model: creds.model, stage: 'media_gen', response: res, method: 'POST' });
+        }
+        const data = (await res.json()) as Record<string, unknown>;
+        const cands = data.candidates as { content?: { parts?: { inlineData?: { mimeType?: string; data?: string } }[] } }[] | undefined;
+        const audioPart = cands?.[0]?.content?.parts?.find((p) => Boolean(p.inlineData?.data));
+        if (audioPart?.inlineData?.data) {
+          const mime = (audioPart.inlineData.mimeType || 'audio/wav').toLowerCase();
+          if (mime.includes('l16') || mime.includes('pcm')) {
+            blob = wrapPcmL16AsWavBlob(base64ToUint8Array(audioPart.inlineData.data));
+          } else {
+            blob = await fetchValidatedMediaBlob(`data:${mime};base64,${audioPart.inlineData.data}`, 'audio', undefined, params.signal);
+          }
+        } else {
+          const deep = findMediaFieldDeep(data);
+          if (deep.b64) {
+            blob = await fetchValidatedMediaBlob(`data:${deep.mimeType || 'audio/wav'};base64,${deep.b64}`, 'audio', undefined, params.signal);
+          } else if (deep.url) {
+            blob = await fetchValidatedMediaBlob(deep.url, 'audio', undefined, params.signal);
+          }
+        }
+      } else {
+        const submitEndpoint =
+          creds.protocol === 'custom_json' || /\/generate$/i.test(baseRoot)
+            ? baseRoot
+            : `${baseRoot}/generate`;
+        const res = await safeFetch(
+          submitEndpoint,
+          {
+            method: 'POST',
+            signal: params.signal,
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${creds.apiKey}`,
+            },
+            body: JSON.stringify({
+              model: creds.model,
+              mv: creds.model,
+              prompt: promptCue,
+              customMode: false,
+              make_instrumental: false,
+            }),
+          },
+          { protocol: 'openai', model: creds.model, stage: 'media_gen', method: 'POST' }
+        );
+        if (!res.ok) {
+          const errText = await res.text().catch(() => '');
+          throw buildHttpAiError({ status: res.status, rawText: errText, endpointUrl: submitEndpoint, protocol: 'openai', model: creds.model, stage: 'media_gen', response: res, method: 'POST' });
+        }
+        const ctype = (res.headers.get('content-type') ?? '').toLowerCase();
+        if (ctype.startsWith('audio/')) {
+          const rawBlob = await res.blob();
+          if (rawBlob.size > 0 && rawBlob.size <= MAX_GENERATED_MEDIA_BYTES) {
+            blob = rawBlob;
+          }
+        } else {
+          const data = (await res.json()) as Record<string, unknown>;
+          let deep = findMediaFieldDeep(data);
+          if (!deep.url && !deep.b64 && deep.taskId && creds.protocol === 'suno_music') {
+            const sunoTaskId = deep.taskId;
+            for (let poll = 0; poll < 24; poll += 1) {
+              await sleepAbortable(2500, params.signal);
+              const pollUrl = `${baseRoot}/generate/record-info?taskId=${encodeURIComponent(sunoTaskId)}`;
+              const pollRes = await safeFetch(
+                pollUrl,
+                {
+                  method: 'GET',
+                  signal: params.signal,
+                  headers: { Authorization: `Bearer ${creds.apiKey}` },
+                },
+                { protocol: 'openai', model: creds.model, stage: 'media_gen', method: 'GET' }
+              );
+              if (!pollRes.ok) {
+                continue;
+              }
+              const pollJson = (await pollRes.json()) as Record<string, unknown>;
+              deep = findMediaFieldDeep(pollJson);
+              if (deep.url || deep.b64) {
+                break;
+              }
+              if (deep.status && /fail|error/i.test(deep.status)) {
+                break;
+              }
+            }
+          }
+          if (deep.b64) {
+            blob = await fetchValidatedMediaBlob(`data:${deep.mimeType || 'audio/mpeg'};base64,${deep.b64}`, 'audio', undefined, params.signal);
+          } else if (deep.url) {
+            blob = await fetchValidatedMediaBlob(deep.url, 'audio', undefined, params.signal);
+          }
+        }
+      }
+
+      if (!blob) {
+        emitMediaUsage('error');
+        return null;
+      }
+      emitMediaUsage('ok');
+      const meta = formatNightcordFileMeta(blob.size, fileMedia.filename, 'audio');
+      return {
+        blob,
+        updatedFileMedia: {
+          ...fileMedia,
+          sizeLabel: meta.sizeLabel,
+          fileType: meta.fileType,
+          displayMode: 'card',
+        },
+      };
+    }
+
+    // Video generation
+    if (creds.protocol === 'gemini_veo') {
+      const root = /\/v\d+(?:alpha|beta)?$/i.test(baseRoot) ? baseRoot : `${baseRoot}/v1beta`;
+      const endpoint = `${root}/models/${encodeURIComponent(creds.model)}:predictLongRunning?key=${encodeURIComponent(creds.apiKey)}`;
+      const res = await safeFetch(
+        endpoint,
+        {
+          method: 'POST',
+          signal: params.signal,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ instances: [{ prompt: promptCue }] }),
+        },
+        { protocol: 'gemini', model: creds.model, stage: 'media_gen', method: 'POST' }
+      );
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        throw buildHttpAiError({ status: res.status, rawText: errText, endpointUrl: endpoint, protocol: 'gemini', model: creds.model, stage: 'media_gen', response: res, method: 'POST' });
+      }
+      const opData = (await res.json()) as Record<string, unknown>;
+      let deep = findMediaFieldDeep(opData);
+      const opName = typeof opData.name === 'string' ? opData.name.replace(/^\/+/, '') : deep.taskId;
+      if (!deep.url && !deep.b64 && opName) {
+        for (let poll = 0; poll < 24; poll += 1) {
+          await sleepAbortable(3000, params.signal);
+          const pollUrl = `${root}/${opName}?key=${encodeURIComponent(creds.apiKey)}`;
+          const pollRes = await safeFetch(pollUrl, { method: 'GET', signal: params.signal }, { protocol: 'gemini', model: creds.model, stage: 'media_gen', method: 'GET' });
+          if (!pollRes.ok) {
+            continue;
+          }
+          const pollJson = (await pollRes.json()) as Record<string, unknown>;
+          deep = findMediaFieldDeep(pollJson);
+          if (deep.url || deep.b64 || pollJson.done === true) {
+            break;
+          }
+        }
+      }
+      if (deep.b64) {
+        blob = await fetchValidatedMediaBlob(`data:${deep.mimeType || 'video/mp4'};base64,${deep.b64}`, 'video', undefined, params.signal);
+      } else if (deep.url) {
+        const downloadUrl =
+          deep.url.includes('generativelanguage.googleapis.com') && !deep.url.includes('key=')
+            ? `${deep.url}${deep.url.includes('?') ? '&' : '?'}key=${encodeURIComponent(creds.apiKey)}`
+            : deep.url;
+        blob = await fetchValidatedMediaBlob(downloadUrl, 'video', undefined, params.signal);
+      }
+    } else if (creds.protocol === 'siliconflow_video') {
+      const apiBase = /\/v\d+$/i.test(baseRoot) ? baseRoot : `${baseRoot}/v1`;
+      const submitUrl = `${apiBase}/video/submit`;
+      const res = await safeFetch(
+        submitUrl,
+        {
+          method: 'POST',
+          signal: params.signal,
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${creds.apiKey}`,
+          },
+          body: JSON.stringify({ model: creds.model, prompt: promptCue, image_size: '1280x720' }),
+        },
+        { protocol: 'openai', model: creds.model, stage: 'media_gen', method: 'POST' }
+      );
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        throw buildHttpAiError({ status: res.status, rawText: errText, endpointUrl: submitUrl, protocol: 'openai', model: creds.model, stage: 'media_gen', response: res, method: 'POST' });
+      }
+      const submitJson = (await res.json()) as Record<string, unknown>;
+      let deep = findMediaFieldDeep(submitJson);
+      if (!deep.url && deep.taskId) {
+        const statusUrl = `${apiBase}/video/status`;
+        for (let poll = 0; poll < 24; poll += 1) {
+          await sleepAbortable(3000, params.signal);
+          const pollRes = await safeFetch(
+            statusUrl,
+            {
+              method: 'POST',
+              signal: params.signal,
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${creds.apiKey}`,
+              },
+              body: JSON.stringify({ requestId: deep.taskId }),
+            },
+            { protocol: 'openai', model: creds.model, stage: 'media_gen', method: 'POST' }
+          );
+          if (!pollRes.ok) {
+            continue;
+          }
+          const pollJson = (await pollRes.json()) as Record<string, unknown>;
+          deep = findMediaFieldDeep(pollJson);
+          if (deep.url || /failed|error/i.test(deep.status ?? '')) {
+            break;
+          }
+        }
+      }
+      if (deep.b64) {
+        blob = await fetchValidatedMediaBlob(`data:${deep.mimeType || 'video/mp4'};base64,${deep.b64}`, 'video', undefined, params.signal);
+      } else if (deep.url) {
+        blob = await fetchValidatedMediaBlob(deep.url, 'video', undefined, params.signal);
+      }
+    } else {
+      const endpoint =
+        creds.protocol === 'custom_json'
+          ? baseRoot
+          : /\/videos$/i.test(baseRoot)
+            ? baseRoot
+            : `${/\/v\d+$/i.test(baseRoot) ? baseRoot : `${baseRoot}/v1`}/videos`;
+      const res = await safeFetch(
+        endpoint,
+        {
+          method: 'POST',
+          signal: params.signal,
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${creds.apiKey}`,
+          },
+          body: JSON.stringify({ model: creds.model, prompt: promptCue }),
+        },
+        { protocol: 'openai', model: creds.model, stage: 'media_gen', method: 'POST' }
+      );
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        throw buildHttpAiError({ status: res.status, rawText: errText, endpointUrl: endpoint, protocol: 'openai', model: creds.model, stage: 'media_gen', response: res, method: 'POST' });
+      }
+      const ctype = (res.headers.get('content-type') ?? '').toLowerCase();
+      if (ctype.startsWith('video/')) {
+        const rawBlob = await res.blob();
+        if (rawBlob.size > 0 && rawBlob.size <= MAX_GENERATED_MEDIA_BYTES) {
+          blob = rawBlob;
+        }
+      } else {
+        const data = (await res.json()) as Record<string, unknown>;
+        let deep = findMediaFieldDeep(data);
+        if (!deep.url && !deep.b64 && deep.taskId && creds.protocol === 'openai_video') {
+          const videoTaskId = deep.taskId;
+          for (let poll = 0; poll < 24; poll += 1) {
+            await sleepAbortable(3000, params.signal);
+            const pollUrl = `${endpoint}/${encodeURIComponent(videoTaskId)}`;
+            const pollRes = await safeFetch(
+              pollUrl,
+              { method: 'GET', signal: params.signal, headers: { Authorization: `Bearer ${creds.apiKey}` } },
+              { protocol: 'openai', model: creds.model, stage: 'media_gen', method: 'GET' }
+            );
+            if (!pollRes.ok) {
+              continue;
+            }
+            const pollJson = (await pollRes.json()) as Record<string, unknown>;
+            deep = findMediaFieldDeep(pollJson);
+            if (deep.url || deep.b64 || /failed|error/i.test(deep.status ?? '')) {
+              break;
+            }
+          }
+        }
+        if (deep.b64) {
+          blob = await fetchValidatedMediaBlob(`data:${deep.mimeType || 'video/mp4'};base64,${deep.b64}`, 'video', undefined, params.signal);
+        } else if (deep.url) {
+          blob = await fetchValidatedMediaBlob(deep.url, 'video', undefined, params.signal);
+        }
+      }
+    }
+
+    if (!blob) {
+      emitMediaUsage('error');
+      return null;
+    }
+    emitMediaUsage('ok');
+    const meta = formatNightcordFileMeta(blob.size, fileMedia.filename, 'video');
+    return {
+      blob,
+      updatedFileMedia: {
+        ...fileMedia,
+        sizeLabel: meta.sizeLabel,
+        fileType: meta.fileType,
+        displayMode: 'card',
+      },
+    };
+  } catch (err) {
+    emitMediaUsage('error');
+    throw err;
+  }
+}
+
+export async function testAiMediaConnection(
+  kind: AiMediaKind,
+  endpointConfig: AiMediaEndpointConfig,
+  chatFallback?: { baseUrl?: string; apiKey?: string }
+): Promise<{ ok: boolean; latencyMs: number; detail: string; errorDetails?: AiRequestErrorDetails }> {
+  const apiKey =
+    endpointConfig.apiKey.trim() ||
+    (endpointConfig.reuseChatApi ? (chatFallback?.apiKey?.trim() ?? '') : '');
+  const preset =
+    getMediaPresetsForKind(kind).find((p) => p.id === endpointConfig.presetId) ??
+    getMediaPresetsForKind(kind)[0];
+  const rawBaseUrl =
+    endpointConfig.baseUrl.trim() ||
+    (endpointConfig.reuseChatApi && chatFallback?.baseUrl?.trim()) ||
+    preset.baseUrl;
+  const model = endpointConfig.model.trim() || preset.defaultModel;
+  const safeBase = validateSafeHttpUrl(rawBaseUrl.replace(/\/+$/, ''));
+
+  if (!safeBase) {
+    return {
+      ok: false,
+      latencyMs: 0,
+      detail: 'INVALID_ENDPOINT_URL',
+      errorDetails: {
+        code: 'INVALID_ENDPOINT_URL',
+        endpointUrl: sanitizeUrlForDiagnostics(rawBaseUrl),
+        model,
+        stage: 'test_connection',
+      },
+    };
+  }
+  if (!apiKey) {
+    return {
+      ok: false,
+      latencyMs: 0,
+      detail: 'NO_API_KEY',
+      errorDetails: {
+        code: 'NO_API_KEY',
+        endpointUrl: safeBase,
+        model,
+        stage: 'test_connection',
+      },
+    };
+  }
+
+  const started = Date.now();
+  const isGemini = endpointConfig.protocol.startsWith('gemini');
+  try {
+    const checkUrl = isGemini
+      ? `${/\/v\d+(?:alpha|beta)?$/i.test(safeBase) ? safeBase : `${safeBase}/v1beta`}/models/${encodeURIComponent(model)}?key=${encodeURIComponent(apiKey)}`
+      : `${/\/v\d+$/i.test(safeBase) ? safeBase : safeBase.replace(/\/(images\/generations|audio\/speech|videos|generate).*$/i, '')}/models`;
+    const response = await safeFetch(
+      checkUrl,
+      {
+        method: 'GET',
+        headers: isGemini ? undefined : { Authorization: `Bearer ${apiKey}` },
+      },
+      {
+        protocol: isGemini ? 'gemini' : 'openai',
+        model,
+        stage: 'test_connection',
+        method: 'GET',
+      }
+    );
+    const latencyMs = Math.max(1, Date.now() - started);
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '');
+      const httpErr = buildHttpAiError({
+        status: response.status,
+        rawText: errText,
+        endpointUrl: checkUrl,
+        protocol: isGemini ? 'gemini' : 'openai',
+        model,
+        stage: 'test_connection',
+        response,
+        method: 'GET',
+        latencyMs,
+      });
+      return { ok: false, latencyMs, detail: httpErr.message };
+    }
+    return { ok: true, latencyMs, detail: model };
+  } catch (err) {
+    const latencyMs = Math.max(1, Date.now() - started);
+    return {
+      ok: false,
+      latencyMs,
+      detail: err instanceof Error ? err.message : 'Network error',
+    };
+  }
+}
+

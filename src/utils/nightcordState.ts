@@ -1402,7 +1402,7 @@ export function upsertCharacter(
     }
   }
   const created: CharacterProfile = {
-    id: `char-${now.getTime()}-${Math.random().toString(36).slice(2, 6)}`,
+    id: draft.id?.trim() || `char-${now.getTime()}-${Math.random().toString(36).slice(2, 6)}`,
     name: trimmedName,
     avatarType: draft.avatarType,
     customAvatarMediaId: draft.customAvatarMediaId,
@@ -1792,7 +1792,7 @@ export function computeVisualViewportLayout(params: {
 
   const heightDrop = layoutHeight - visualHeight;
   const keyboardOpen =
-    params.hasFocusedInput && layoutHeight > 0 && visualHeight > 0 && heightDrop > 120;
+    params.hasFocusedInput && layoutHeight > 0 && visualHeight > 0 && heightDrop > 110;
 
   if (!keyboardOpen) {
     return {
@@ -1802,11 +1802,13 @@ export function computeVisualViewportLayout(params: {
     };
   }
 
+  const heightPx = Math.min(layoutHeight, Math.max(220, Math.round(visualHeight)));
+  const maxOffsetTop = Math.max(0, layoutHeight - heightPx);
+  const offsetTopPx = Math.min(maxOffsetTop, Math.max(0, Math.round(visualOffsetTop)));
+
   return {
     keyboardOpen: true,
-    heightPx: Math.max(240, Math.round(visualHeight)),
-    offsetTopPx: Math.max(0, Math.round(visualOffsetTop)),
+    heightPx,
+    offsetTopPx,
   };
 }
-
-

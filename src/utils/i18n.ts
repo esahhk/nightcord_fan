@@ -425,6 +425,11 @@ export interface UiText {
   aiScopedConvHint: (title: string) => string;
   aiGlobalCopyAllBtn: string;
   toastAiGlobalCopiedAll: (count: number) => string;
+  editCharMenuBtn: string;
+  addMemberSidebarBtn: string;
+  charEditorCreateTitle: string;
+  charEditorEditTitle: string;
+  charEditorScopedHint: (title: string) => string;
   downloadsPageBtn: string;
   downloadsPageTitle: string;
   downloadsPageSubtitle: string;
@@ -469,6 +474,41 @@ export interface UiText {
     dotColor: string;
     body: string;
   }>;
+  copyMessageBtn: string;
+  toastMessageCopied: string;
+  aiUsagePurposeMediaGen: string;
+  aiUsagePurposeTextFile: string;
+  aiFileFreqLabel: string;
+  aiFileFreqHint: string;
+  aiFileFreqOff: string;
+  aiFileFreqLow: string;
+  aiFileFreqNormal: string;
+  aiFileFreqHigh: string;
+  aiFileFreqFrequent: string;
+  aiReplyLengthCadenceHint: string;
+  aiGlobalTabMedia: string;
+  aiMediaIntro: string;
+  aiMediaEnableToggle: string;
+  aiMediaReuseChatToggle: string;
+  aiMediaPresetLabel: string;
+  aiMediaModelPlaceholder: string;
+  aiMediaVoiceLabel: string;
+  aiMediaImageSectionTitle: string;
+  aiMediaImageSectionDesc: string;
+  aiMediaMusicSectionTitle: string;
+  aiMediaMusicSectionDesc: string;
+  aiMediaVideoSectionTitle: string;
+  aiMediaVideoSectionDesc: string;
+  aiTextFileSectionTitle: string;
+  aiTextFileSectionDesc: string;
+  aiTextFileModeChatApi: string;
+  aiTextFileModeChatApiSub: string;
+  aiTextFileModeCustom: string;
+  aiTextFileModeCustomSub: string;
+  aiMediaTestBtn: string;
+  aiMediaTestingBtn: string;
+  aiMediaTestOk: (latencyMs: number, detail: string) => string;
+  aiMediaTestFail: (detail: string) => string;
 }
 
 const JA_TEXT: UiText = {
@@ -720,13 +760,13 @@ const JA_TEXT: UiText = {
   aiPromptLabel: 'キャラクター設定・口調メモ',
   aiPromptPlaceholder: '性格や口調、関係性などを自由に入力...',
   toastAiCharSaved: (name) => `「${name}」の設定を保存しました`,
-  aiGlobalModalTitle: 'AI チャット設定',
-  aiGlobalModalSub: '自分の設定や共通の背景、時刻・言語、API 接続をまとめて管理します。',
+  aiGlobalModalTitle: '設定',
+  aiGlobalModalSub: 'この会話でのプロフィール・背景・ペース・API 接続を設定します（下のボタンで全 AI 会話へ適用可能）。',
   aiGlobalTabProfile: 'プロフィール・背景',
   aiGlobalTabChat: '会話・時刻・言語',
   aiGlobalTabApi: '接続・メンバー',
   aiGlobalApiToggle: '共通の API Key を使う',
-  aiGlobalApiDesc: '個別キー未設定のメンバーにもこの接続を適用',
+  aiGlobalApiDesc: 'この会話で個別キー未設定のメンバーに適用',
   aiFollowUpToggle: '会話のあと別のメンバーも続けて反応する',
   aiFollowUpDesc: '返信後、設定確率でもう1人が一言返します',
   aiFollowUpProbLabel: (prob) => `続けて反応する確率：${prob}%`,
@@ -747,11 +787,11 @@ const JA_TEXT: UiText = {
   aiCharPromptSectionTitle: 'メンバーごとの接続・設定',
   aiCharPromptSectionDesc: '',
   aiConfiguredCharsCount: (ready, total) => `オンライン ${ready} / ${total}`,
-  toastAiGlobalSaved: 'AI 設定を保存しました',
+  toastAiGlobalSaved: 'この会話の設定を保存しました',
   aiEmptyTitle: (title) => `${title} のチャット`,
-  aiEmptySub: '下の入力欄から送信できます。右上の青い点で設定、黄色い点で自動会話を開けます。',
+  aiEmptySub: '下の入力欄から送信できます。右上の青い点で設定、黄色い点で自動会話、左メニューでメンバー追加・削除を行えます。',
   aiEmptyReadySummary: (ready, total) => `話せるメンバー：${ready} / ${total}`,
-  aiOpenGlobalQuickBtn: 'AI 設定を開く',
+  aiOpenGlobalQuickBtn: '設定を開く',
   aiOpenGuideBtn: 'ガイドを見る',
   aiHeaderGuideBtn: 'ガイド',
   aiOwnKeyBadge: '個別キー使用',
@@ -768,11 +808,11 @@ const JA_TEXT: UiText = {
   aiGuideBadges: ['1 / 5', '2 / 5', '3 / 5', '4 / 5', '5 / 5'],
   aiGuideStep1Title: '画面とメニュー',
   aiGuideStep1Desc:
-    '通常画面のまま下の入力欄から会話できます（Aa 太字・@メンション対応）。右上の青い点で AI 設定、左上の「25時、ナイトコードで。▾」から設定・使用量・通常会話コピー・このガイドを開けます。',
+    '通常画面のまま下の入力欄から会話できます（Aa 太字・@メンション対応）。右上の青い点で設定、左上の「25時、ナイトコードで。▾」から設定・使用量・通常会話コピー・このガイドを開け、左のメンバー欄から会話ごとの追加や削除も行えます。',
   aiGuideStep1Note: '',
-  aiGuideStep2Title: 'API 接続とメンバー設定',
+  aiGuideStep2Title: 'API 接続とメンバー管理',
   aiGuideStep2Desc:
-    '共通キーのほか、左メンバー長押し（右クリック）で OpenAI 互換・DeepSeek・Gemini・Claude の個別接続、モデル取得、温度、Nightcord 初期設定を設定できます。',
+    '左側の「メンバー追加」や各メンバーの「···」（長押し・右クリック）から、メンバーの追加・編集・会話ごとの削除、さらに OpenAI 互換・DeepSeek・Gemini・Claude の個別接続や初期設定を行えます。',
   aiGuideStep3Title: '状態連動・時刻ペース・返信設定',
   aiGuideStep3Desc:
     '通話・オンライン・ミュート・オフラインは AI へ共有されます。AI 時刻推算＋5段階ペースはメッセージ時刻に直接記録。返信長さ、Web 検索、深い思考、返信言語にも対応。',
@@ -782,15 +822,15 @@ const JA_TEXT: UiText = {
   aiGuideStep5Title: '使用量・メッセージ編集・コピー',
   aiGuideStep5Desc:
     '「25時▾」の「API 使用量モニター」で応答トークンを確認できます。メッセージ長押しで編集・やり直し・削除が可能で、「通常会話へコピー」でメインページに複製できます。',
-  aiGuideOpenConfigBtn: 'AI 設定を開く',
+  aiGuideOpenConfigBtn: '設定を開く',
   editMessageBtn: '編集',
   regenerateMessageBtn: 'やり直す',
   saveEditBtn: '保存',
   toastMessageUpdated: 'メッセージを更新しました',
   aiHeaderContinueBtn: '続けて話す',
   aiHeaderStopBtn: '停止',
-  aiHeaderSettingsBtn: 'AI 設定',
-  aiDropdownSettingsBtn: 'AI チャット設定',
+  aiHeaderSettingsBtn: '設定',
+  aiDropdownSettingsBtn: '設定',
   aiDropdownContinueBtn: '続けて話す',
   aiDropdownAutoChatBtn: '自動会話',
   aiUserAvatarPresetLabel: '既定アイコン',
@@ -932,8 +972,13 @@ const JA_TEXT: UiText = {
   removeCharGlobalBtn: '全会話から削除',
   toastCharRemovedGlobal: (name, count) => `${count} 件の会話から「${name}」を削除しました`,
   aiScopedConvHint: (title) => `対象：「${title}」`,
-  aiGlobalCopyAllBtn: '全 AI 会話に API 設定を適用',
-  toastAiGlobalCopiedAll: (count) => `${count} 件の AI 会話へ接続設定を適用しました`,
+  aiGlobalCopyAllBtn: '全 AI 会話に適用',
+  toastAiGlobalCopiedAll: (count) => `全 ${count} 件の AI 会話に設定を適用しました`,
+  editCharMenuBtn: 'メンバー編集',
+  addMemberSidebarBtn: 'メンバー追加',
+  charEditorCreateTitle: 'メンバーを追加',
+  charEditorEditTitle: 'メンバーを編集',
+  charEditorScopedHint: (title) => `通常は「${title}」のみに反映されます`,
   downloadsPageBtn: 'アプリをダウンロード',
   downloadsPageTitle: 'Nightcord ダウンロードセンター',
   downloadsPageSubtitle:
@@ -971,7 +1016,7 @@ const JA_TEXT: UiText = {
   downloadsBackupLinkLabel: 'GitHub 予備',
   downloadsPrimaryLinkLabel: 'メイン回線',
   privacyLinkLabel: 'プライバシーポリシー',
-  privacyGuideHint: '個人情報の収集なし · プライバシーポリシー',
+  privacyGuideHint: 'プライバシーポリシー',
   privacyModalTitle: 'プライバシーについて',
   privacyModalSubtitle: '実際の動作に沿って、データの保存場所と通信内容をそのまま記載しています。',
   privacySections: [
@@ -993,7 +1038,7 @@ const JA_TEXT: UiText = {
     {
       title: 'AI チャットモード時の外部接続',
       dotColor: '#45DDFD',
-      body: '通常の編集・没入・自動再生モードでは AI サーバーへ何も送信しません。AI チャットモードで自ら API Key を設定した場合のみ、ブラウザから指定した接続先（OpenAI互換・DeepSeek・Gemini・Claude・カスタムURL）へ直接送信されます。「Web 検索」を有効にした場合も、その提供元側で処理され、当サイトがキーや会話を中継・保存することはありません。',
+      body: '通常の編集・没入・自動再生モードでは AI サーバーへ何も送信しません。AI チャットモードで自ら API Key を設定した場合のみ、ブラウザから指定した接続先（チャット・画像・音楽・動画・テキスト生成 API）へ直接送信されます。「Web 検索」を有効にした場合も、その提供元側で処理され、当サイトがキーや会話を中継・保存することはありません。',
     },
     {
       title: 'ダウンロード・診断パネル・外部リンク',
@@ -1001,6 +1046,41 @@ const JA_TEXT: UiText = {
       body: 'アプリダウンロード画面は公開リリース一覧を読み込み、download.esahhk.xyz または GitHub Releases から取得します。エラー診断パネルでは API Key 等をマスク表示し、自動送信は行いません（メール等で手動共有した場合のみ送信されます）。外部リンクや Web フォントは各サービスの規約に従います。',
     },
   ],
+  copyMessageBtn: 'コピー',
+  toastMessageCopied: 'メッセージをコピーしました',
+  aiUsagePurposeMediaGen: '画像/音楽/動画生成',
+  aiUsagePurposeTextFile: 'テキスト生成',
+  aiFileFreqLabel: 'ファイル添付の頻度',
+  aiFileFreqHint: 'AI が曲デモ・ラフ画・歌詞テキストなどを自発的に送る頻度です。',
+  aiFileFreqOff: '送らない',
+  aiFileFreqLow: '低め',
+  aiFileFreqNormal: 'ふつう',
+  aiFileFreqHigh: '高め',
+  aiFileFreqFrequent: '頻繁',
+  aiReplyLengthCadenceHint: '「短め」「くわしく」のどちらを選んでも、会話が続くと自然なリズムとして時折長め・短めの返信が混ざります。',
+  aiGlobalTabMedia: 'メディア・TXT',
+  aiMediaIntro: 'ここで画像・音楽・動画の生成 API を有効にすると、AI が会話中にファイルタグを出したとき実データを生成してブラウザ内に保存・表示します。アドレスは https:// のみ安全許可されます。',
+  aiMediaEnableToggle: '有効にする',
+  aiMediaReuseChatToggle: '未入力時はチャット用の接続先と Key を流用する',
+  aiMediaPresetLabel: 'サービス・プリセット',
+  aiMediaModelPlaceholder: 'モデル名を入力',
+  aiMediaVoiceLabel: '音声 (Voice)',
+  aiMediaImageSectionTitle: '画像生成 API',
+  aiMediaImageSectionDesc: 'AI が .png / .jpg を送るときに実画像を生成し、チャット内に表示します。',
+  aiMediaMusicSectionTitle: '音楽・音声生成 API',
+  aiMediaMusicSectionDesc: 'AI が .mp3 / .wav を送るときに音源を生成し、カードから再生できるようにします。',
+  aiMediaVideoSectionTitle: '動画生成 API',
+  aiMediaVideoSectionDesc: 'AI が .mp4 などを送るときに動画クリップを生成し、カードから再生できるようにします。',
+  aiTextFileSectionTitle: '.txt / メモファイル生成設定',
+  aiTextFileSectionDesc: 'AI が .txt や .md を送るときの中身をどの API で書くか選びます。',
+  aiTextFileModeChatApi: 'チャット API をそのまま使う',
+  aiTextFileModeChatApiSub: '発言メンバーまたは共通のチャット API で本文を生成',
+  aiTextFileModeCustom: '専用の API を指定する',
+  aiTextFileModeCustomSub: 'テキストファイル用に別の接続先・モデル・Key を使う',
+  aiMediaTestBtn: '接続確認',
+  aiMediaTestingBtn: '確認中...',
+  aiMediaTestOk: (latencyMs, detail) => `接続できました（${latencyMs}ms · ${detail}）`,
+  aiMediaTestFail: (detail) => `接続できませんでした：${detail}`,
 };
 
 const ZH_TEXT: UiText = {
@@ -1244,13 +1324,13 @@ const ZH_TEXT: UiText = {
   aiPromptLabel: '角色人设与说话习惯',
   aiPromptPlaceholder: '写下角色的性格、口吻、和你的关系...',
   toastAiCharSaved: (name) => `已保存「${name}」的设定`,
-  aiGlobalModalTitle: 'AI 全局设置',
-  aiGlobalModalSub: '在这里安排你的身份、大家的世界观、聊天节奏和接口连接。',
+  aiGlobalModalTitle: '设置',
+  aiGlobalModalSub: '默认只保存给当前会话；如果想让所有 AI 会话共用，点左下角「应用到全局」即可。',
   aiGlobalTabProfile: '身份与背景',
   aiGlobalTabChat: '对话与时间',
   aiGlobalTabApi: '接口与成员',
   aiGlobalApiToggle: '启用共享 API Key',
-  aiGlobalApiDesc: '未单独填 Key 的成员共用这套配置',
+  aiGlobalApiDesc: '当前会话里未单独填 Key 的成员共用这套配置',
   aiFollowUpToggle: '偶尔让其他成员接话',
   aiFollowUpDesc: '一条回复后，按概率触发另一位在线成员接一句',
   aiFollowUpProbLabel: (prob) => `接话几率：${prob}%`,
@@ -1271,11 +1351,11 @@ const ZH_TEXT: UiText = {
   aiCharPromptSectionTitle: '成员单独设定',
   aiCharPromptSectionDesc: '',
   aiConfiguredCharsCount: (ready, total) => `在线可聊 ${ready} / ${total}`,
-  toastAiGlobalSaved: '已保存设置',
+  toastAiGlobalSaved: '已保存当前会话设置',
   aiEmptyTitle: (title) => `${title}`,
-  aiEmptySub: '直接在下方发消息就能聊起来；点右上角蓝点设置，黄点开启自由互动。',
+  aiEmptySub: '直接在下方发消息就能聊起来；点右上角蓝点打开设置，黄点开启自由互动，左侧栏可管理当前会话成员。',
   aiEmptyReadySummary: (ready, total) => `在线成员 ${ready} / ${total}`,
-  aiOpenGlobalQuickBtn: '打开 AI 设置',
+  aiOpenGlobalQuickBtn: '打开设置',
   aiOpenGuideBtn: '查看新手引导',
   aiHeaderGuideBtn: '引导',
   aiOwnKeyBadge: '独立 Key',
@@ -1283,7 +1363,7 @@ const ZH_TEXT: UiText = {
   aiOfflineStatusBadge: '离线中',
   aiGeneratingStatus: (name) => `${name} 正在输入...`,
   aiToastBusy: '还在输入中，稍等一下',
-  aiToastNoConfiguredChar: '还没有在线且填好 Key 的成员，请先在设置或长按左侧成员配置接口。',
+  aiToastNoConfiguredChar: '还没有在线且填好 Key 的成员，请先在设置或点左侧成员配置接口。',
   aiToastAllOffline: '填好 Key 的成员目前都离线了，可在左侧切换为在线或语音聊天。',
   aiToastCharOffline: (name) => `${name} 现在离线中`,
   aiToastTargetMissingKey: (name) => `${name} 还没填 API Key`,
@@ -1292,11 +1372,11 @@ const ZH_TEXT: UiText = {
   aiGuideBadges: ['1 / 5', '2 / 5', '3 / 5', '4 / 5', '5 / 5'],
   aiGuideStep1Title: '界面与菜单',
   aiGuideStep1Desc:
-    '保持原版聊天界面，底部可直接发消息（支持 Aa 加粗与 @）。右上角蓝点打开 AI 设置，左上角「25時、ナイトコードで。▾」包含 AI 设置、用量监测、复制到主页和本引导。',
+    '保持原版聊天界面，底部可直接发消息（支持 Aa 加粗与 @）。右上角蓝点打开当前会话设置，左上角「25時、ナイトコードで。▾」包含设置、用量监测、复制到主页和本引导；左侧成员栏可直接增删当前会话成员。',
   aiGuideStep1Note: '',
-  aiGuideStep2Title: '接口连接与角色配置',
+  aiGuideStep2Title: '接口连接与成员管理',
   aiGuideStep2Desc:
-    '支持全局共享 Key，也可长按（右键）左侧成员头像为每位角色单独配置 OpenAI 兼容、DeepSeek、Gemini 或 Claude 接口、拉取模型列表与预设人设。',
+    '支持共享 Key，也支持在左侧点「添加成员」或点击成员「···」（长按/右键）编辑昵称头像、移除当前会话成员，或单独配置 OpenAI 兼容、DeepSeek、Gemini、Claude 接口与预设人设。',
   aiGuideStep3Title: '状态感知、时间节奏与回复',
   aiGuideStep3Desc:
     '语音通话、静音、在线、离线状态同步给 AI。开启 AI 推算时间后可设 5 档频率，时间写入消息时间戳不混入正文；另支持联网搜索、深度思考、篇幅上限与回复语言。',
@@ -1306,15 +1386,15 @@ const ZH_TEXT: UiText = {
   aiGuideStep5Title: '用量监测、消息操作与复制到主页',
   aiGuideStep5Desc:
     '在「25時▾」打开「API 用量监测」可看每次和累计 Token。长按消息可编辑、重新生成或删除，也能导出 .txt 或复制到主页面。',
-  aiGuideOpenConfigBtn: '去配置 AI 设置',
+  aiGuideOpenConfigBtn: '去配置设置',
   editMessageBtn: '编辑',
   regenerateMessageBtn: '重新生成',
   saveEditBtn: '保存',
   toastMessageUpdated: '已更新消息',
   aiHeaderContinueBtn: '续聊',
   aiHeaderStopBtn: '停止',
-  aiHeaderSettingsBtn: 'AI 设置',
-  aiDropdownSettingsBtn: 'AI 全局设置',
+  aiHeaderSettingsBtn: '设置',
+  aiDropdownSettingsBtn: '设置',
   aiDropdownContinueBtn: '续聊',
   aiDropdownAutoChatBtn: '随机发言',
   aiUserAvatarPresetLabel: '快捷头像',
@@ -1325,7 +1405,7 @@ const ZH_TEXT: UiText = {
   aiDetailedMaxCharsLabel: (max) => `详细模式字数上限：${max} 字`,
   aiDetailedMaxCharsDesc: '长句较多同时交织少量短句，单条回复严格不超过设定字数。',
   aiTemperatureLabel: (temp) => `随机度 (Temperature)：${temp.toFixed(2)}`,
-  aiCharTempUseGlobalBtn: '跟随全局',
+  aiCharTempUseGlobalBtn: '跟随默认',
   aiFillPresetBtn: '填入 Nightcord 预设',
   aiToastPresetFilled: (name) => `已填入「${name}」的预设人设`,
   aiTestConnBtn: '测试连接',
@@ -1456,8 +1536,13 @@ const ZH_TEXT: UiText = {
   removeCharGlobalBtn: '从全部会话中删除',
   toastCharRemovedGlobal: (name, count) => `已从 ${count} 个会话移除角色「${name}」`,
   aiScopedConvHint: (title) => `当前会话：「${title}」`,
-  aiGlobalCopyAllBtn: '将此 API 配置应用到全部 AI 会话',
-  toastAiGlobalCopiedAll: (count) => `已将连接与模型配置同步到全部 ${count} 个 AI 会话`,
+  aiGlobalCopyAllBtn: '应用到全局',
+  toastAiGlobalCopiedAll: (count) => `已将当前设置应用到全部 ${count} 个 AI 会话`,
+  editCharMenuBtn: '编辑成员资料',
+  addMemberSidebarBtn: '添加成员',
+  charEditorCreateTitle: '添加成员',
+  charEditorEditTitle: '编辑成员',
+  charEditorScopedHint: (title) => `默认仅作用于「${title}」，勾选下方可同步到全部会话`,
   downloadsPageBtn: '下载软件',
   downloadsPageTitle: 'Nightcord 客户端下载中心',
   downloadsPageSubtitle: '主线路从 download.esahhk.xyz 下载已同步客户端安装包，支持随时切换 GitHub Releases 备用源。',
@@ -1494,7 +1579,7 @@ const ZH_TEXT: UiText = {
   downloadsBackupLinkLabel: 'GitHub 备用',
   downloadsPrimaryLinkLabel: '主线路',
   privacyLinkLabel: '隐私协议',
-  privacyGuideHint: '不收集个人信息 · 查看隐私协议',
+  privacyGuideHint: '查看隐私协议',
   privacyModalTitle: '隐私协议',
   privacyModalSubtitle: '按现在代码里的真实实现，直接把哪些数据留本地、哪些会联网说清楚。',
   privacySections: [
@@ -1516,7 +1601,7 @@ const ZH_TEXT: UiText = {
     {
       title: 'AI 对话模式的接口直连',
       dotColor: '#45DDFD',
-      body: '平时只用普通编辑、沉浸或自动播放模式时，不会向任何 AI 接口发请求。只有你自己切到「AI 对话模式」并填写了 API Key，聊天内容才会从你的浏览器直接发给你选的服务商（OpenAI 兼容接口、DeepSeek、Gemini、Claude 或自定义地址）；如果开启「允许联网搜索」，搜索也由你选的模型服务商执行。本站后端不中转、不读取也不保存你的 Key 和聊天记录。',
+      body: '平时只用普通编辑、沉浸或自动播放模式时，不会向任何 AI 接口发请求。只有你自己切到「AI 对话模式」并填写了 API Key，聊天内容或可选的生图 / 生曲 / 视频 / 文本文件生成提示词才会从你的浏览器直接发给你选的服务商；如果开启「允许联网搜索」，搜索也由你选的模型服务商执行。本站后端不中转、不读取也不保存你的 Key 和内容。',
     },
     {
       title: '软件下载、报错面板与外部链接',
@@ -1524,6 +1609,41 @@ const ZH_TEXT: UiText = {
       body: '「下载软件」仅读取静态版本清单，并直接从 download.esahhk.xyz 或 GitHub Releases 获取安装包。报错诊断面板展示信息前会自动给 API Key 和令牌打码，且不会自动上传任何日志，只有你自己复制或截图发邮件反馈时才会发出去。页面上的 B站、YouTube、GitHub、个人主页与在线字体按各自服务规则处理。',
     },
   ],
+  copyMessageBtn: '复制',
+  toastMessageCopied: '已复制消息内容',
+  aiUsagePurposeMediaGen: '生图/生曲/视频',
+  aiUsagePurposeTextFile: 'TXT 文件生成',
+  aiFileFreqLabel: 'AI 主动发文件频率',
+  aiFileFreqHint: '调节成员在对话中主动附带音频小样、草图、视频片段或歌词文本的几率。',
+  aiFileFreqOff: '关闭',
+  aiFileFreqLow: '偏低',
+  aiFileFreqNormal: '适中',
+  aiFileFreqHigh: '偏高',
+  aiFileFreqFrequent: '高频',
+  aiReplyLengthCadenceHint: '无论是简短还是详细模式，连聊几句后都会自然穿插一两条长句或短回应，避免说话太机械。',
+  aiGlobalTabMedia: '媒体与文件',
+  aiMediaIntro: '按需开启图片、音乐或视频生成接口后，成员发送对应文件时会自动调接口生成真实文件并存在本地；仅允许安全协议地址，拦截危险脚本内容。',
+  aiMediaEnableToggle: '启用该接口',
+  aiMediaReuseChatToggle: '未单独填写时，尝试复用聊天 API 的地址与 Key',
+  aiMediaPresetLabel: '接口预设',
+  aiMediaModelPlaceholder: '输入模型名称',
+  aiMediaVoiceLabel: '音色 (Voice)',
+  aiMediaImageSectionTitle: '生图 API 接口',
+  aiMediaImageSectionDesc: '成员发 .png / .jpg 时调用生图接口并在聊天里展示真实图片。',
+  aiMediaMusicSectionTitle: '生成音乐 / 音频 API 接口',
+  aiMediaMusicSectionDesc: '成员发 .mp3 / .wav 等音频时调用生曲或语音接口，点卡片即可试听。',
+  aiMediaVideoSectionTitle: '生成视频 API 接口',
+  aiMediaVideoSectionDesc: '成员发 .mp4 等视频时调用视频接口，点卡片即可播放与下载。',
+  aiTextFileSectionTitle: '文本文件 (.txt / .md) 生成选项',
+  aiTextFileSectionDesc: '成员发送歌词草稿、备忘等纯文本文件时，决定由哪个接口写出具体正文。',
+  aiTextFileModeChatApi: '直接调用聊天 API',
+  aiTextFileModeChatApiSub: '跟随当前成员或全局聊天 API 自动写出文件正文',
+  aiTextFileModeCustom: '单独设置文本生成 API',
+  aiTextFileModeCustomSub: '为 .txt / .md 指定独立协议、地址、模型与 Key',
+  aiMediaTestBtn: '测试接口',
+  aiMediaTestingBtn: '测试中...',
+  aiMediaTestOk: (latencyMs, detail) => `接口可用（${latencyMs}ms · ${detail}）`,
+  aiMediaTestFail: (detail) => `测试失败：${detail}`,
 };
 
 const EN_TEXT: UiText = {
@@ -1767,13 +1887,13 @@ const EN_TEXT: UiText = {
   aiPromptLabel: 'Character Notes & Tone',
   aiPromptPlaceholder: 'Personality, quirks, tone, and how they talk with you...',
   toastAiCharSaved: (name) => `Saved settings for "${name}"`,
-  aiGlobalModalTitle: 'AI Settings',
-  aiGlobalModalSub: 'Set up your profile, shared context, chat pacing, and API connections.',
+  aiGlobalModalTitle: 'Settings',
+  aiGlobalModalSub: 'Applies to this chat by default; click Apply to All below to sync across all AI chats.',
   aiGlobalTabProfile: 'Profile & World',
   aiGlobalTabChat: 'Chat & Timing',
   aiGlobalTabApi: 'API & Members',
   aiGlobalApiToggle: 'Use a shared API Key',
-  aiGlobalApiDesc: 'Used by members without their own key',
+  aiGlobalApiDesc: 'Used by members without their own key in this chat',
   aiFollowUpToggle: 'Let another member chime in occasionally',
   aiFollowUpDesc: 'Chance for another online member to add one reply',
   aiFollowUpProbLabel: (prob) => `Chime-in chance: ${prob}%`,
@@ -1794,11 +1914,11 @@ const EN_TEXT: UiText = {
   aiCharPromptSectionTitle: 'Per-Member Setup',
   aiCharPromptSectionDesc: '',
   aiConfiguredCharsCount: (ready, total) => `${ready} / ${total} ready`,
-  toastAiGlobalSaved: 'Saved AI settings',
+  toastAiGlobalSaved: 'Saved settings for this chat',
   aiEmptyTitle: (title) => `${title}`,
-  aiEmptySub: 'Type below to chat. Cyan dot opens settings; yellow dot opens group auto-chat.',
+  aiEmptySub: 'Type below to chat. Cyan dot opens Settings; yellow dot opens auto-chat; manage members in the sidebar.',
   aiEmptyReadySummary: (ready, total) => `Online & ready: ${ready} / ${total}`,
-  aiOpenGlobalQuickBtn: 'Open AI Settings',
+  aiOpenGlobalQuickBtn: 'Open Settings',
   aiOpenGuideBtn: 'Beginner Guide',
   aiHeaderGuideBtn: 'Guide',
   aiOwnKeyBadge: 'Own key',
@@ -1815,11 +1935,11 @@ const EN_TEXT: UiText = {
   aiGuideBadges: ['1 / 5', '2 / 5', '3 / 5', '4 / 5', '5 / 5'],
   aiGuideStep1Title: 'Clean View & Left Menu',
   aiGuideStep1Desc:
-    'The interface stays clean while letting you type right away (supports Aa bold & @mention). Click the cyan dot for AI Settings; open "25時、ナイトコードで。▾" for settings, usage monitor, copy-to-main, and this guide.',
+    'The interface stays clean while letting you type right away (supports Aa bold & @mention). Click the cyan dot for Settings; open "25時、ナイトコードで。▾" for settings, usage monitor, copy-to-main, and this guide, and manage per-chat members in the left sidebar.',
   aiGuideStep1Note: '',
-  aiGuideStep2Title: 'API Setup & Per-Member Config',
+  aiGuideStep2Title: 'API Setup & Member Management',
   aiGuideStep2Desc:
-    'Use one shared key or long-press any sidebar member to configure OpenAI-compatible, DeepSeek, Gemini, or Claude endpoints, fetch models, adjust temperature, and load Nightcord character presets.',
+    'Use "+ Add Member" or any member’s "···" menu (long-press / right-click) to add, edit, or remove members per chat, load Nightcord presets, or assign OpenAI-compatible, DeepSeek, Gemini, or Claude keys.',
   aiGuideStep3Title: 'Presence, Timing & Reply Controls',
   aiGuideStep3Desc:
     'Voice, online, muted, and offline states sync directly to the AI. With AI Timing + 5 frequency tiers, timestamps write directly to message metadata without cluttering chat text. Supports Web Search, Deep Thinking, reply length/char cap, and separate reply language.',
@@ -1829,7 +1949,7 @@ const EN_TEXT: UiText = {
   aiGuideStep5Title: 'Usage Monitor, Message Actions & Copy to Main',
   aiGuideStep5Desc:
     'Open "API Usage Monitor" in "25時▾" to track reported tokens. Long-press any message to edit, regenerate, or delete, export .txt logs, or copy the chat back to a new main conversation. Reopen this guide anytime from "25時、ナイトコードで。▾" → AI Guide.',
-  aiGuideOpenConfigBtn: 'Open AI Settings',
+  aiGuideOpenConfigBtn: 'Open Settings',
   editMessageBtn: 'Edit',
   regenerateMessageBtn: 'Regenerate',
   saveEditBtn: 'Save',
@@ -1837,7 +1957,7 @@ const EN_TEXT: UiText = {
   aiHeaderContinueBtn: 'Continue',
   aiHeaderStopBtn: 'Stop',
   aiHeaderSettingsBtn: 'Settings',
-  aiDropdownSettingsBtn: 'AI Settings',
+  aiDropdownSettingsBtn: 'Settings',
   aiDropdownContinueBtn: 'Continue',
   aiDropdownAutoChatBtn: 'Auto Chat',
   aiUserAvatarPresetLabel: 'Quick Avatar',
@@ -1848,7 +1968,7 @@ const EN_TEXT: UiText = {
   aiDetailedMaxCharsLabel: (max) => `Detailed max length: ${max} chars`,
   aiDetailedMaxCharsDesc: 'Favors longer expressive replies with occasional short lines, strictly capped at this limit.',
   aiTemperatureLabel: (temp) => `Temperature: ${temp.toFixed(2)}`,
-  aiCharTempUseGlobalBtn: 'Use Global',
+  aiCharTempUseGlobalBtn: 'Use Chat Default',
   aiFillPresetBtn: 'Use Nightcord Preset',
   aiToastPresetFilled: (name) => `Loaded preset for ${name}`,
   aiTestConnBtn: 'Test Connection',
@@ -1979,8 +2099,13 @@ const EN_TEXT: UiText = {
   removeCharGlobalBtn: 'Remove from all conversations',
   toastCharRemovedGlobal: (name, count) => `Removed "${name}" from ${count} conversations`,
   aiScopedConvHint: (title) => `Chat: "${title}"`,
-  aiGlobalCopyAllBtn: 'Copy API setup to all AI chats',
-  toastAiGlobalCopiedAll: (count) => `Applied API config to all ${count} AI chats`,
+  aiGlobalCopyAllBtn: 'Apply to All AI Chats',
+  toastAiGlobalCopiedAll: (count) => `Applied settings to all ${count} AI chats`,
+  editCharMenuBtn: 'Edit Member',
+  addMemberSidebarBtn: 'Add Member',
+  charEditorCreateTitle: 'Add Member',
+  charEditorEditTitle: 'Edit Member',
+  charEditorScopedHint: (title) => `Applies to "${title}" by default; check below to sync all chats`,
   downloadsPageBtn: 'Download App',
   downloadsPageTitle: 'Nightcord Software Downloads',
   downloadsPageSubtitle: 'Served via download.esahhk.xyz with GitHub Releases available as a one-click backup mirror.',
@@ -2017,7 +2142,7 @@ const EN_TEXT: UiText = {
   downloadsBackupLinkLabel: 'GitHub Backup',
   downloadsPrimaryLinkLabel: 'Primary Mirror',
   privacyLinkLabel: 'Privacy Policy',
-  privacyGuideHint: 'No personal info collected · Privacy Policy',
+  privacyGuideHint: 'Privacy Policy',
   privacyModalTitle: 'Privacy Policy',
   privacyModalSubtitle: 'A plain-spoken rundown of what stays on your device and what tiny requests are actually sent.',
   privacySections: [
@@ -2039,7 +2164,7 @@ const EN_TEXT: UiText = {
     {
       title: 'Direct Browser Calls in AI Chat Mode',
       dotColor: '#45DDFD',
-      body: 'Normal Edit, Immersive, and Playback modes send zero AI requests. Only when you enable AI Chat Mode with your own API key does your browser talk straight to the provider you chose (OpenAI-compatible, DeepSeek, Gemini, Claude, or a custom URL). Optional Web Search also runs through that provider. This site never proxies, inspects, or stores your keys or chats.',
+      body: 'Normal Edit, Immersive, and Playback modes send zero AI requests. Only when you enable AI Chat Mode with your own API key does your browser talk straight to the providers you configured (chat, optional image/music/video generation, or text-file generation). Optional Web Search also runs through that provider. This site never proxies, inspects, or stores your keys or chats.',
     },
     {
       title: 'App Downloads, Diagnostics & External Links',
@@ -2047,6 +2172,41 @@ const EN_TEXT: UiText = {
       body: 'The Download App page reads static release manifests and fetches installers from download.esahhk.xyz or GitHub Releases. Error Diagnostics automatically masks API keys locally and never uploads reports—info is shared only if you manually copy or screenshot it. External links (GitHub, Bilibili, YouTube, homepage) and web fonts follow their own services.',
     },
   ],
+  copyMessageBtn: 'Copy',
+  toastMessageCopied: 'Message copied',
+  aiUsagePurposeMediaGen: 'Media Gen',
+  aiUsagePurposeTextFile: 'Text File',
+  aiFileFreqLabel: 'AI File Attachment Frequency',
+  aiFileFreqHint: 'Controls how often AI members proactively attach demos, rough sketches, clips, or lyric notes.',
+  aiFileFreqOff: 'Off',
+  aiFileFreqLow: 'Low',
+  aiFileFreqNormal: 'Normal',
+  aiFileFreqHigh: 'High',
+  aiFileFreqFrequent: 'Frequent',
+  aiReplyLengthCadenceHint: 'Even in Short or Detailed mode, multi-turn chats naturally weave in an occasional longer or punchier reply.',
+  aiGlobalTabMedia: 'Media & Files',
+  aiMediaIntro: 'Enable Image, Music, or Video APIs here so when an AI member attaches media, real assets are generated and cached locally. Only safe HTTP(S) endpoints and safe media types are permitted.',
+  aiMediaEnableToggle: 'Enable this API',
+  aiMediaReuseChatToggle: 'Reuse chat API endpoint & key when blank',
+  aiMediaPresetLabel: 'Provider Preset',
+  aiMediaModelPlaceholder: 'Enter model ID',
+  aiMediaVoiceLabel: 'Voice',
+  aiMediaImageSectionTitle: 'Image Generation API',
+  aiMediaImageSectionDesc: 'Generates real PNG/JPG previews when members share .png or .jpg sketches.',
+  aiMediaMusicSectionTitle: 'Music & Audio Generation API',
+  aiMediaMusicSectionDesc: 'Generates real playable audio when members share .mp3 or .wav demos.',
+  aiMediaVideoSectionTitle: 'Video Generation API',
+  aiMediaVideoSectionDesc: 'Generates playable clips when members share .mp4 previews.',
+  aiTextFileSectionTitle: 'Text File (.txt / .md) Generation',
+  aiTextFileSectionDesc: 'Choose which API writes the actual text content when members attach .txt or .md notes.',
+  aiTextFileModeChatApi: 'Use Chat API Directly',
+  aiTextFileModeChatApiSub: 'Uses the active member or shared chat API to write file content',
+  aiTextFileModeCustom: 'Use Dedicated Text File API',
+  aiTextFileModeCustomSub: 'Configure a separate protocol, endpoint, model, and key for .txt files',
+  aiMediaTestBtn: 'Test Endpoint',
+  aiMediaTestingBtn: 'Testing...',
+  aiMediaTestOk: (latencyMs, detail) => `Reachable (${latencyMs}ms · ${detail})`,
+  aiMediaTestFail: (detail) => `Test failed: ${detail}`,
 };
 
 export function getUiText(lang: UiLanguage): UiText {

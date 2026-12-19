@@ -6,6 +6,8 @@ import { AiGlobalSettingsModal } from './components/AiGlobalSettingsModal';
 import { AiOnboardingModal } from './components/AiOnboardingModal';
 import { AiUsageModal } from './components/AiUsageModal';
 import { CharacterAiModal } from './components/CharacterAiModal';
+import { CharacterEditorModal } from './components/CharacterEditorModal';
+import type { CharacterEditorMode } from './components/CharacterEditorModal';
 import { ChatArea } from './components/ChatArea';
 import { ClearCacheModal } from './components/ClearCacheModal';
 import { CopyAiToMainModal } from './components/CopyAiToMainModal';
@@ -53,9 +55,8 @@ import {
   computeAiAutoChatDelayMs,
   createEmptyUsageState,
   editMessageText,
-  enforceDetailedCharLimit,
-  enforceShortReplyLength,
   formatAiConversationTranscript,
+  generateAiMediaAttachment,
   getAiCharacterConfig,
   getEligibleAiCharacters,
   isMemberOnlineForAi,
@@ -69,7 +70,9 @@ import {
   resolveAiResponders,
   resolveCompanionMessageSentAt,
   resolveEffectiveAiCredentials,
+  resolveEffectiveReplyCadence,
   sanitizeAiAutoChatConfig,
+  shapeAiReplyText,
 } from './utils/aiClient';
 import {
   analyzeAiError,
@@ -304,6 +307,7 @@ export default function App({ actions }: AppProps) {
     `[${formatActionClock(new Date())}] App initialized (${activeView}/${mode})`,
   ]);
   const [aiCharModalTargetId, setAiCharModalTargetId] = useState<string | null>(null);
+  const [charEditorTarget, setCharEditorTarget] = useState<CharacterEditorMode | null>(null);
   const [aiGlobalModalOpen, setAiGlobalModalOpen] = useState(false);
   const [aiUsageModalOpen, setAiUsageModalOpen] = useState(false);
   const [aiUsageState, setAiUsageState] = useState<AiUsageState>(() => loadAiUsageState());
@@ -346,6 +350,12 @@ export default function App({ actions }: AppProps) {
   toastStateRef.current = toastState;
   const activeErrorReportRef = useRef<ErrorDiagnosticReport | null>(null);
   activeErrorReportRef.current = activeErrorReport;
+  const privacyModalOpenRef = useRef(privacyModalOpen);
+  privacyModalOpenRef.current = privacyModalOpen;
+  const aiUsageModalOpenRef = useRef(aiUsageModalOpen);
+  aiUsageModalOpenRef.current = aiUsageModalOpen;
+  const charEditorTargetRef = useRef(charEditorTarget);
+  charEditorTargetRef.current = charEditorTarget;
   const recentActionsRef = useRef<string[]>(recentActions);
   const playbackTimerRef = useRef<number | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
@@ -1103,6 +1113,17 @@ export default function App({ actions }: AppProps) {
           setActiveErrorReport(null);
           return;
         }
+        if (charEditorTargetRef.current) {
+          setCharEditorTarget(null);
+          return;
+        }
+        if (privacyModalOpenRef.current) {
+          return;
+        }
+        if (aiUsageModalOpenRef.current) {
+          setAiUsageModalOpen(false);
+          return;
+        }
         setServerMenuOpen(false);
         setMobileSidebarOpen(false);
         setPlaybackModalOpen(false);
@@ -1110,7 +1131,6 @@ export default function App({ actions }: AppProps) {
         setClearCacheOpen(false);
         setAiCharModalTargetId(null);
         setAiGlobalModalOpen(false);
-        setAiUsageModalOpen(false);
         setAiAutoChatOpen(false);
         setPendingCopyAiToMain(null);
         setShowOnboarding(false);
@@ -1154,9 +1174,41 @@ export default function App({ actions }: AppProps) {
       } else {
         rootStyle.setProperty('--nc-app-height', '100dvh');
         rootStyle.setProperty('--nc-app-offset-top', '0px');
-        if (!hasFocusedInput && (window.scrollX !== 0 || window.scrollY !== 0)) {
-          window.scrollTo(0, 0);
+        if (!hasFocusedInput) {
+          if (window.scrollX !== 0 || window.scrollY !== 0) {
+            window.scrollTo(0, 0);
+          }
+          if (document.documentElement.scrollTop !== 0) {
+            document.documentElement.scrollTop = 0;
+          }
+          if (document.body.scrollTop !== 0) {
+            document.body.scrollTop = 0;
+          }
         }
+      }
+    };
+
+    const handleSelectionChange = () => {
+      if (isEditableFieldElement(document.activeElement?.tagName)) {
+        return;
+      }
+      const sel = window.getSelection?.();
+      if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
+        return;
+      }
+      const anchorNode = sel.anchorNode;
+      const anchorEl =
+        anchorNode instanceof Element ? anchorNode : anchorNode?.parentElement ?? null;
+      if (
+        anchorEl &&
+        anchorEl.closest('input, textarea, select, [contenteditable="true"], .nc-selectable-text')
+      ) {
+        return;
+      }
+      try {
+        sel.removeAllRanges();
+      } catch {
+        // Ignore selection clearing errors on legacy engines
       }
     };
 
@@ -1164,7 +1216,7 @@ export default function App({ actions }: AppProps) {
       clearResetTimers();
       syncViewportLayout();
       window.requestAnimationFrame(syncViewportLayout);
-      for (const delay of [80, 280, 480]) {
+      for (const delay of [80, 220, 420]) {
         resetTimers.push(
           window.setTimeout(() => {
             if (!isEditableFieldElement(document.activeElement?.tagName)) {
@@ -1194,6 +1246,7 @@ export default function App({ actions }: AppProps) {
     window.addEventListener('orientationchange', handleFocusOut);
     document.addEventListener('focusin', syncViewportLayout);
     document.addEventListener('focusout', handleFocusOut);
+    document.addEventListener('selectionchange', handleSelectionChange);
 
     return () => {
       clearResetTimers();
@@ -1203,6 +1256,7 @@ export default function App({ actions }: AppProps) {
       window.removeEventListener('orientationchange', handleFocusOut);
       document.removeEventListener('focusin', syncViewportLayout);
       document.removeEventListener('focusout', handleFocusOut);
+      document.removeEventListener('selectionchange', handleSelectionChange);
       rootStyle.setProperty('--nc-app-height', '100dvh');
       rootStyle.setProperty('--nc-app-offset-top', '0px');
     };
@@ -1255,15 +1309,24 @@ export default function App({ actions }: AppProps) {
     setActiveView('app');
     try {
       const url = new URL(window.location.href);
+      const viewParam = url.searchParams.get('view');
       if (
-        url.searchParams.get('view') === 'template' ||
-        url.searchParams.get('view') === 'ai' ||
-        url.searchParams.get('view') === 'stage'
+        viewParam === 'template' ||
+        viewParam === 'ai' ||
+        viewParam === 'stage' ||
+        viewParam === 'downloads' ||
+        viewParam === 'download'
       ) {
         url.searchParams.delete('view');
       }
       const normPath = url.pathname.replace(/\/+$/, '').toLowerCase();
-      if (normPath === '/template' || normPath === '/ai' || normPath === '/stage') {
+      if (
+        normPath === '/template' ||
+        normPath === '/ai' ||
+        normPath === '/stage' ||
+        normPath === '/downloads' ||
+        normPath === '/download'
+      ) {
         url.pathname = '/';
       }
       url.hash = '';
@@ -1277,10 +1340,24 @@ export default function App({ actions }: AppProps) {
     recordAction('Return from Stage Mode');
     try {
       const url = new URL(window.location.href);
-      if (url.searchParams.get('view') === 'stage') {
+      const viewParam = url.searchParams.get('view');
+      if (
+        viewParam === 'stage' ||
+        viewParam === 'ai' ||
+        viewParam === 'template' ||
+        viewParam === 'downloads' ||
+        viewParam === 'download'
+      ) {
         url.searchParams.delete('view');
       }
-      if (url.pathname.replace(/\/+$/, '').toLowerCase() === '/stage') {
+      const normPath = url.pathname.replace(/\/+$/, '').toLowerCase();
+      if (
+        normPath === '/stage' ||
+        normPath === '/ai' ||
+        normPath === '/template' ||
+        normPath === '/downloads' ||
+        normPath === '/download'
+      ) {
         url.pathname = '/';
       }
       url.hash = '';
@@ -1326,9 +1403,8 @@ export default function App({ actions }: AppProps) {
     recordAction('Enter AI Chat Mode');
     try {
       const url = new URL(window.location.href);
-      if (url.searchParams.get('view') === 'template') {
-        url.searchParams.delete('view');
-      }
+      url.searchParams.delete('view');
+      url.pathname = '/';
       url.hash = '#ai';
       window.history.pushState(null, '', url.toString());
       if (url.searchParams.get('autostart') !== '1' && !isAiOnboardingCompleted()) {
@@ -1407,7 +1483,7 @@ export default function App({ actions }: AppProps) {
       setPlaybackModalOpen(false);
       setAiUsageModalOpen(false);
       setAiAutoChatOpen(false);
-      recordAction('Toggle AI Global Settings');
+      recordAction('Toggle AI Settings');
       setAiGlobalModalOpen((prev) => !prev);
       return;
     }
@@ -1747,6 +1823,34 @@ export default function App({ actions }: AppProps) {
     showToast(t.toastMessageUpdated);
   };
 
+  const handleCopyMessage = useCallback(
+    async (text: string) => {
+      const clean = text.trim();
+      if (!clean) {
+        return;
+      }
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(clean);
+        } else {
+          const el = document.createElement('textarea');
+          el.value = clean;
+          el.setAttribute('readonly', 'true');
+          el.style.position = 'fixed';
+          el.style.opacity = '0';
+          document.body.appendChild(el);
+          el.select();
+          document.execCommand('copy');
+          document.body.removeChild(el);
+        }
+        showToast(t.toastMessageCopied);
+      } catch {
+        // Ignore clipboard errors
+      }
+    },
+    [showToast, t.toastMessageCopied]
+  );
+
   const appendAiCharacterReply = useCallback(
     (
       convId: string,
@@ -1759,17 +1863,19 @@ export default function App({ actions }: AppProps) {
       replyFormat?: {
         replyLength?: AiGlobalConfig['replyLength'];
         detailedMaxChars?: number;
+        replyLengthException?: boolean;
       }
     ): ChatMessage | null => {
       const now = new Date();
       const parsed = parseAiModelOutput(rawReply, speaker.name);
       const boundedText = !parsed.text
         ? ''
-        : replyFormat?.replyLength === 'detailed'
-          ? enforceDetailedCharLimit(parsed.text, replyFormat.detailedMaxChars ?? 200)
-          : replyFormat?.replyLength === 'short'
-            ? enforceShortReplyLength(parsed.text)
-            : parsed.text;
+        : shapeAiReplyText(
+            parsed.text,
+            replyFormat?.replyLength ?? 'normal',
+            replyFormat?.detailedMaxChars ?? 200,
+            Boolean(replyFormat?.replyLengthException)
+          );
       const effectiveFileMedia = structuredFileMedia ?? parsed.fileMedia;
       if (!boundedText && !effectiveFileMedia) {
         return null;
@@ -2034,6 +2140,66 @@ export default function App({ actions }: AppProps) {
     [buildAppSnapshotContext, lang, t]
   );
 
+  const materializeGeneratedFileMedia = useCallback(
+    async (params: {
+      fileMedia?: ChatFileMedia;
+      replyText: string;
+      speaker: CharacterProfile;
+      history: ChatMessage[];
+      allCharacters: CharacterProfile[];
+      charConfig: AiCharacterConfig;
+      charConfigsMap: Record<string, AiCharacterConfig>;
+      globalConfig: AiGlobalConfig;
+      signal?: AbortSignal;
+      convTitle: string;
+    }): Promise<ChatFileMedia | undefined> => {
+      const { fileMedia } = params;
+      if (!fileMedia) {
+        return undefined;
+      }
+      try {
+        const generated = await generateAiMediaAttachment({
+          fileMedia,
+          replyText: params.replyText,
+          speaker: params.speaker,
+          history: params.history,
+          allCharacters: params.allCharacters,
+          charConfig: params.charConfig,
+          globalConfig: params.globalConfig,
+          signal: params.signal,
+          onUsageRecord: handleRecordAiUsage,
+        });
+        if (!generated || params.signal?.aborted) {
+          return fileMedia;
+        }
+        const mediaId = `ai-${generated.updatedFileMedia.kind}-${Date.now()}-${Math.random()
+          .toString(36)
+          .slice(2, 6)}`;
+        await saveLocalMediaBlob(mediaId, generated.blob);
+        return {
+          ...generated.updatedFileMedia,
+          mediaId,
+        };
+      } catch (err) {
+        if (isAbortErr(err) || params.signal?.aborted) {
+          return fileMedia;
+        }
+        const { toastMessage, report } = buildAiRequestFailureReport({
+          err,
+          speaker: params.speaker,
+          stageLabel:
+            fileMedia.kind === 'text' ? t.aiUsagePurposeTextFile : t.aiUsagePurposeMediaGen,
+          charConfigs: params.charConfigsMap,
+          globalCfg: params.globalConfig,
+          convTitle: params.convTitle,
+        });
+        showErrorToast(toastMessage, report);
+        return fileMedia;
+      }
+    },
+    [buildAiRequestFailureReport, handleRecordAiUsage, showErrorToast, t]
+  );
+
   const runAiReplyTurn = useCallback(
     async (convId: string, historyBeforeReply: ChatMessage[], triggerText: string) => {
       const turnCharacters = effectiveCharacters;
@@ -2140,17 +2306,41 @@ export default function App({ actions }: AppProps) {
           }
           lastSpeaker = speaker;
           setAiGeneratingName(speaker.name);
+          const charCfg = getAiCharacterConfig(turnCharConfigs, speaker.id);
+          const cadence = resolveEffectiveReplyCadence({
+            replyLength: turnGlobalConfig.replyLength,
+            history: rollingHistory,
+          });
           try {
             const completion = await requestAiCompletion({
               targetCharacter: speaker,
-              charConfig: getAiCharacterConfig(turnCharConfigs, speaker.id),
+              charConfig: charCfg,
               globalConfig: turnGlobalConfig,
               history: rollingHistory,
               allCharacters: turnCharacters,
               members: turnMembers,
               signal: controller.signal,
               purpose: 'chat',
+              replyLengthException: cadence.isLengthException,
               onUsageRecord: handleRecordAiUsage,
+            });
+            if (controller.signal.aborted) {
+              break;
+            }
+            const parsedPreview = parseAiModelOutput(completion.rawText, speaker.name);
+            const candidateFileMedia =
+              completion.structuredFileMedia ?? parsedPreview.fileMedia;
+            const materializedFileMedia = await materializeGeneratedFileMedia({
+              fileMedia: candidateFileMedia,
+              replyText: parsedPreview.text,
+              speaker,
+              history: rollingHistory,
+              allCharacters: turnCharacters,
+              charConfig: charCfg,
+              charConfigsMap: turnCharConfigs,
+              globalConfig: turnGlobalConfig,
+              signal: controller.signal,
+              convTitle: activeConversation.title,
             });
             if (controller.signal.aborted) {
               break;
@@ -2162,10 +2352,11 @@ export default function App({ actions }: AppProps) {
               rollingHistory,
               turnGlobalConfig.timeMode,
               completion.toolSentAt,
-              completion.structuredFileMedia,
+              materializedFileMedia,
               {
                 replyLength: turnGlobalConfig.replyLength,
                 detailedMaxChars: turnGlobalConfig.detailedMaxChars,
+                replyLengthException: cadence.isLengthException,
               }
             );
             lastReplyText = nextMsg?.text ?? completion.rawText;
@@ -2200,32 +2391,56 @@ export default function App({ actions }: AppProps) {
           );
           if (secondSpeaker) {
             setAiGeneratingName(secondSpeaker.name);
+            const followCharCfg = getAiCharacterConfig(turnCharConfigs, secondSpeaker.id);
+            const followCadence = resolveEffectiveReplyCadence({
+              replyLength: turnGlobalConfig.replyLength,
+              history: rollingHistory,
+            });
             try {
               const followUp = await requestAiCompletion({
                 targetCharacter: secondSpeaker,
-                charConfig: getAiCharacterConfig(turnCharConfigs, secondSpeaker.id),
+                charConfig: followCharCfg,
                 globalConfig: turnGlobalConfig,
                 history: rollingHistory,
                 allCharacters: turnCharacters,
                 members: turnMembers,
                 signal: controller.signal,
                 purpose: 'follow_up',
+                replyLengthException: followCadence.isLengthException,
                 onUsageRecord: handleRecordAiUsage,
               });
               if (!controller.signal.aborted) {
-                appendAiCharacterReply(
-                  convId,
-                  secondSpeaker,
-                  followUp.rawText,
-                  rollingHistory,
-                  turnGlobalConfig.timeMode,
-                  followUp.toolSentAt,
-                  followUp.structuredFileMedia,
-                  {
-                    replyLength: turnGlobalConfig.replyLength,
-                    detailedMaxChars: turnGlobalConfig.detailedMaxChars,
-                  }
-                );
+                const followParsed = parseAiModelOutput(followUp.rawText, secondSpeaker.name);
+                const followCandidateMedia =
+                  followUp.structuredFileMedia ?? followParsed.fileMedia;
+                const materializedFollowMedia = await materializeGeneratedFileMedia({
+                  fileMedia: followCandidateMedia,
+                  replyText: followParsed.text,
+                  speaker: secondSpeaker,
+                  history: rollingHistory,
+                  allCharacters: turnCharacters,
+                  charConfig: followCharCfg,
+                  charConfigsMap: turnCharConfigs,
+                  globalConfig: turnGlobalConfig,
+                  signal: controller.signal,
+                  convTitle: activeConversation.title,
+                });
+                if (!controller.signal.aborted) {
+                  appendAiCharacterReply(
+                    convId,
+                    secondSpeaker,
+                    followUp.rawText,
+                    rollingHistory,
+                    turnGlobalConfig.timeMode,
+                    followUp.toolSentAt,
+                    materializedFollowMedia,
+                    {
+                      replyLength: turnGlobalConfig.replyLength,
+                      detailedMaxChars: turnGlobalConfig.detailedMaxChars,
+                      replyLengthException: followCadence.isLengthException,
+                    }
+                  );
+                }
               }
             } catch (err) {
               if (!isAbortErr(err) && !controller.signal.aborted) {
@@ -2261,6 +2476,7 @@ export default function App({ actions }: AppProps) {
       effectiveMembers,
       handleRecordAiUsage,
       lang,
+      materializeGeneratedFileMedia,
       showErrorToast,
       showToast,
       t,
@@ -2365,10 +2581,16 @@ export default function App({ actions }: AppProps) {
       setAiGeneratingName(speaker.name);
       const nextSpeakerAnchor = speaker.id;
 
+      const autoCharCfg = getAiCharacterConfig(ctx.aiCharacterConfigs, speaker.id);
+      const autoCadence = resolveEffectiveReplyCadence({
+        replyLength: ctx.aiGlobalConfig.replyLength,
+        history: ctx.aiActiveConversation.messages,
+      });
+
       try {
         const completion = await requestAiCompletion({
           targetCharacter: speaker,
-          charConfig: getAiCharacterConfig(ctx.aiCharacterConfigs, speaker.id),
+          charConfig: autoCharCfg,
           globalConfig: ctx.aiGlobalConfig,
           history: ctx.aiActiveConversation.messages,
           allCharacters: ctx.characters,
@@ -2376,7 +2598,25 @@ export default function App({ actions }: AppProps) {
           signal: controller.signal,
           purpose: 'auto_chat',
           companionTargetDt: companionResolution?.sentAt ?? null,
+          replyLengthException: autoCadence.isLengthException,
           onUsageRecord: handleRecordAiUsage,
+        });
+        if (controller.signal.aborted || !aiAutoChatRunningRef.current) {
+          return;
+        }
+        const autoParsed = parseAiModelOutput(completion.rawText, speaker.name);
+        const autoCandidateMedia = completion.structuredFileMedia ?? autoParsed.fileMedia;
+        const materializedAutoMedia = await materializeGeneratedFileMedia({
+          fileMedia: autoCandidateMedia,
+          replyText: autoParsed.text,
+          speaker,
+          history: ctx.aiActiveConversation.messages,
+          allCharacters: ctx.characters,
+          charConfig: autoCharCfg,
+          charConfigsMap: ctx.aiCharacterConfigs,
+          globalConfig: ctx.aiGlobalConfig,
+          signal: controller.signal,
+          convTitle: ctx.aiActiveConversation.title,
         });
         if (controller.signal.aborted || !aiAutoChatRunningRef.current) {
           return;
@@ -2391,10 +2631,11 @@ export default function App({ actions }: AppProps) {
           ctx.aiActiveConversation.messages,
           ctx.aiGlobalConfig.timeMode,
           companionResolution?.sentAt ?? completion.toolSentAt,
-          completion.structuredFileMedia,
+          materializedAutoMedia,
           {
             replyLength: ctx.aiGlobalConfig.replyLength,
             detailedMaxChars: ctx.aiGlobalConfig.detailedMaxChars,
+            replyLengthException: autoCadence.isLengthException,
           }
         );
       } catch (err) {
@@ -2434,6 +2675,7 @@ export default function App({ actions }: AppProps) {
       buildAiRequestFailureReport,
       handleRecordAiUsage,
       lang,
+      materializeGeneratedFileMedia,
       showErrorToast,
       stopAiAutoChat,
     ]
@@ -2594,16 +2836,22 @@ export default function App({ actions }: AppProps) {
         aiAbortControllerRef.current = controller;
         aiBusyRef.current = true;
         setAiGeneratingName(speaker.name);
+        const regenCharCfg = getAiCharacterConfig(regenCharConfigs, speaker.id);
+        const regenCadence = resolveEffectiveReplyCadence({
+          replyLength: regenGlobalConfig.replyLength,
+          history: target.historyBeforeTarget,
+        });
         try {
           const completion = await requestAiCompletion({
             targetCharacter: speaker,
-            charConfig: getAiCharacterConfig(regenCharConfigs, speaker.id),
+            charConfig: regenCharCfg,
             globalConfig: regenGlobalConfig,
             history: target.historyBeforeTarget,
             allCharacters: regenCharacters,
             members: regenMembers,
             signal: controller.signal,
             purpose: 'regenerate',
+            replyLengthException: regenCadence.isLengthException,
             onUsageRecord: handleRecordAiUsage,
           });
           if (controller.signal.aborted) {
@@ -2613,12 +2861,28 @@ export default function App({ actions }: AppProps) {
           const parsed = parseAiModelOutput(completion.rawText, speaker.name);
           const boundedText = !parsed.text
             ? ''
-            : regenGlobalConfig.replyLength === 'detailed'
-              ? enforceDetailedCharLimit(parsed.text, regenGlobalConfig.detailedMaxChars)
-              : regenGlobalConfig.replyLength === 'short'
-                ? enforceShortReplyLength(parsed.text)
-                : parsed.text;
-          const effectiveFileMedia = completion.structuredFileMedia ?? parsed.fileMedia;
+            : shapeAiReplyText(
+                parsed.text,
+                regenGlobalConfig.replyLength,
+                regenGlobalConfig.detailedMaxChars,
+                regenCadence.isLengthException
+              );
+          const candidateMedia = completion.structuredFileMedia ?? parsed.fileMedia;
+          const effectiveFileMedia = await materializeGeneratedFileMedia({
+            fileMedia: candidateMedia,
+            replyText: parsed.text,
+            speaker,
+            history: target.historyBeforeTarget,
+            allCharacters: regenCharacters,
+            charConfig: regenCharCfg,
+            charConfigsMap: regenCharConfigs,
+            globalConfig: regenGlobalConfig,
+            signal: controller.signal,
+            convTitle: conv.title,
+          });
+          if (controller.signal.aborted) {
+            return;
+          }
           if (!boundedText && !effectiveFileMedia) {
             throw new AiRequestError('EMPTY_RESPONSE', {
               code: 'EMPTY_RESPONSE',
@@ -2701,6 +2965,7 @@ export default function App({ actions }: AppProps) {
       handleRecordAiUsage,
       isAiMode,
       lang,
+      materializeGeneratedFileMedia,
       recordAction,
       runAiReplyTurn,
       showErrorToast,
@@ -3146,11 +3411,31 @@ export default function App({ actions }: AppProps) {
   );
 
   const handleOpenAiGlobalSettings = useCallback(() => {
-    recordAction('Open AI global settings');
+    recordAction('Open AI settings');
     setServerMenuOpen(false);
     setMobileSidebarOpen(false);
     setAiGlobalModalOpen(true);
   }, [recordAction]);
+
+  const handleOpenAddMemberModal = useCallback(() => {
+    recordAction('Open Add Member dialog');
+    setServerMenuOpen(false);
+    setCharEditorTarget({ kind: 'create' });
+  }, [recordAction]);
+
+  const handleOpenEditMemberModal = useCallback(
+    (member: VoiceMember) => {
+      const matched = effectiveCharacters.find((c) => c.id === member.id) ?? {
+        id: member.id,
+        name: member.name,
+        avatarType: member.avatar,
+        customAvatarMediaId: member.customAvatarMediaId,
+      };
+      recordAction(`Open Edit Member dialog (${matched.name})`);
+      setCharEditorTarget({ kind: 'edit', character: matched });
+    },
+    [effectiveCharacters, recordAction]
+  );
 
   const handleOpenAiUsage = useCallback(() => {
     recordAction('Open API usage monitor');
@@ -3562,14 +3847,19 @@ export default function App({ actions }: AppProps) {
     stopPlayback();
     setServerMenuOpen(false);
     setMobileSidebarOpen(false);
+    if (isAiMode) {
+      setMode('studio');
+    }
     setActiveView('template');
     try {
       const url = new URL(window.location.href);
+      url.searchParams.delete('view');
+      url.pathname = '/';
       url.hash = '#template';
       window.history.pushState(null, '', url.toString());
     } catch {
     }
-  }, [stopAiAutoChat, stopPlayback]);
+  }, [isAiMode, stopAiAutoChat, stopPlayback]);
 
   const handleOpenStageMode = useCallback(() => {
     stopAiAutoChat(false);
@@ -3578,15 +3868,20 @@ export default function App({ actions }: AppProps) {
     setPlaybackModalOpen(false);
     setServerMenuOpen(false);
     setMobileSidebarOpen(false);
+    if (isAiMode) {
+      setMode('studio');
+    }
     setActiveView('stage');
     recordAction('Open Nightcord Stage View');
     try {
       const url = new URL(window.location.href);
+      url.searchParams.delete('view');
+      url.pathname = '/';
       url.hash = '#stage';
       window.history.pushState(null, '', url.toString());
     } catch {
     }
-  }, [recordAction, stopAiAutoChat, stopPlayback]);
+  }, [isAiMode, recordAction, stopAiAutoChat, stopPlayback]);
 
   const handleOpenDownloadsPage = useCallback(() => {
     stopAiAutoChat(false);
@@ -3595,6 +3890,9 @@ export default function App({ actions }: AppProps) {
     setPlaybackModalOpen(false);
     setServerMenuOpen(false);
     setMobileSidebarOpen(false);
+    if (isAiMode) {
+      setMode('studio');
+    }
     setActiveView('downloads');
     recordAction('Open Software Downloads Page');
     try {
@@ -3605,7 +3903,7 @@ export default function App({ actions }: AppProps) {
       window.history.pushState(null, '', url.toString());
     } catch {
     }
-  }, [recordAction, stopAiAutoChat, stopPlayback]);
+  }, [isAiMode, recordAction, stopAiAutoChat, stopPlayback]);
 
   const handleOpenPrivacy = useCallback(() => {
     setServerMenuOpen(false);
@@ -3796,7 +4094,23 @@ export default function App({ actions }: AppProps) {
         return;
       }
 
-      let savedChar: CharacterProfile | null = null;
+      const trimmedName = draft.name.trim();
+      if (!trimmedName) {
+        return;
+      }
+      const targetId =
+        draft.id?.trim() || `char-${now.getTime()}-${Math.random().toString(36).slice(2, 6)}`;
+      const resolvedDraft = {
+        ...draft,
+        id: targetId,
+        name: trimmedName,
+      };
+      const savedChar: CharacterProfile = {
+        id: targetId,
+        name: trimmedName,
+        avatarType: draft.avatarType,
+        customAvatarMediaId: draft.customAvatarMediaId,
+      };
       const setter = isAiMode ? setAiConversations : setConversations;
       setter((prev) =>
         updateConversationRoster(
@@ -3806,11 +4120,10 @@ export default function App({ actions }: AppProps) {
           members,
           activeCharacterId,
           (base) => {
-            const res = upsertCharacter(base.characters, draft, now);
+            const res = upsertCharacter(base.characters, resolvedDraft, now);
             if (!res.saved) {
               return base;
             }
-            savedChar = res.saved;
             return {
               characters: res.characters,
               members: syncUpsertMemberFromCharacter(base.members, res.saved),
@@ -3819,10 +4132,9 @@ export default function App({ actions }: AppProps) {
           }
         )
       );
-      if (savedChar) {
-        invokeAction(actionsRef.current, 'onCharacterSave', savedChar);
-        showToast(t.toastCharSaved((savedChar as CharacterProfile).name));
-      }
+      recordAction(`Save member locally: ${savedChar.name}`);
+      invokeAction(actionsRef.current, 'onCharacterSave', savedChar);
+      showToast(t.toastCharSaved(savedChar.name));
     },
     [
       activeCharacterId,
@@ -3832,6 +4144,7 @@ export default function App({ actions }: AppProps) {
       conversations,
       isAiMode,
       members,
+      recordAction,
       showToast,
       t,
     ]
@@ -4241,6 +4554,8 @@ export default function App({ actions }: AppProps) {
           canRemoveCharacter={effectiveCharacters.length > 1 && effectiveMembers.length > 1}
           onRemoveCharacter={handleRemoveCharacter}
           onRemoveCharacterGlobally={handleRemoveCharacterGlobally}
+          onOpenAddMember={handleOpenAddMemberModal}
+          onOpenEditMember={handleOpenEditMemberModal}
           onExportData={handleExportData}
           onTriggerImportData={handleTriggerImportData}
           onRequestClearCache={handleRequestClearCache}
@@ -4279,6 +4594,7 @@ export default function App({ actions }: AppProps) {
           onMessageClick={handleMessageClick}
           onDeleteMessage={handleDeleteMessage}
           onEditMessage={handleEditMessage}
+          onCopyMessage={handleCopyMessage}
           onRegenerateMessage={handleRegenerateMessage}
           onStopAi={handleStopAiGeneration}
           onAvatarClick={handleAvatarClick}
@@ -4399,6 +4715,20 @@ export default function App({ actions }: AppProps) {
         onUsageRecord={handleRecordAiUsage}
         onOpenUsageModal={() => setAiUsageModalOpen(true)}
         onInspectErrorReport={setActiveErrorReport}
+        onOpenAddMember={handleOpenAddMemberModal}
+        onOpenEditMember={(char) => setCharEditorTarget({ kind: 'edit', character: char })}
+        onRemoveMember={(char) => {
+          const matchedMember = effectiveMembers.find((m) => m.id === char.id) ?? {
+            id: char.id,
+            name: char.name,
+            avatar: char.avatarType,
+            customAvatarMediaId: char.customAvatarMediaId,
+            muted: false,
+            online: true,
+            status: 'online',
+          };
+          handleRemoveCharacter(matchedMember);
+        }}
         onSave={(nextGlobal, nextCharConfigs) => {
           const targetConvId = aiActiveConversation.id;
           setAiConversations((prev) =>
@@ -4473,6 +4803,16 @@ export default function App({ actions }: AppProps) {
         messageCount={pendingCopyAiToMain?.messages.length ?? 0}
         onCancel={() => setPendingCopyAiToMain(null)}
         onConfirm={handleConfirmCopyAiToMain}
+      />
+
+      <CharacterEditorModal
+        lang={lang}
+        target={charEditorTarget}
+        conversationTitle={activeConversation.title}
+        recentActions={recentActions}
+        onClose={() => setCharEditorTarget(null)}
+        onInspectErrorReport={setActiveErrorReport}
+        onSave={handleSaveCharacter}
       />
 
       <PrivacyModal

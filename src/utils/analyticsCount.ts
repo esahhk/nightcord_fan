@@ -112,6 +112,46 @@ export function dispatchAnalyticsHit(deps?: DispatchAnalyticsHitDeps): 'skipped'
 
 export const NIGHTCORD_CHANGELOG: ChangelogEntry[] = [
   {
+    version: 'v2.8',
+    date: '2026-12-17',
+    accent: '#45DDFD',
+    locales: {
+      zh: {
+        title: '下载中心、AI 成员与会话设定、多媒体生成接口及 iOS 适配修复',
+        items: [
+          '上线软件下载中心（#/downloads）与 GitHub Actions 元数据自动同步：从 esahhk/nightcord-software 同步 version.json / update.json 与历史版本目录（不再往 Pages 打包大体积安装包），Android APK 优先展示并默认走 download.esahhk.xyz，支持一键切换 GitHub Releases 备用线路',
+          '修复 /api/hit POST 跨域与 Android WebView / Chrome 74 ES2015 兼容问题，补充接口可用性测试，并在引导与侧栏菜单新增「隐私协议」与「下载软件」入口',
+          'AI「全局设置」改为按当前会话生效的「设置」并支持「应用到全局」；侧边栏与设置页均可直接添加、编辑或删除成员（可选仅当前会话或同步全部会话）',
+          '新增 AI 主动发文件频率 5 档调节（关闭～高频），恢复简短模式下的上下文发文件表现；简短/详细模式连聊多轮后可自然穿插一两条长句或短回应',
+          '新增生图（OpenAI / Gemini Imagen / 硅基流动）、生曲音频（Suno / Gemini Lyria / OpenAI TTS）、视频（Sora / Gemini Veo / 硅基流动）与自定义接口预设；.txt/.md 文件支持直接调用聊天 API 或独立 API 生成并点击预览，强化地址协议、MIME 白名单、25 MiB 上限与密钥脱敏',
+          '修复 iOS 网页版长按消息导致整条消息或全屏变蓝选中的问题，消息菜单新增「复制」；修复移动端编辑消息或呼出软件盘时视口消失、页面顶飞或弹窗错乱问题',
+        ],
+      },
+      ja: {
+        title: 'ダウンロードセンター・AI 会話別設定・メディア生成 API・iOS 長押し/キーボード修正',
+        items: [
+          'ダウンロードセンター（#/downloads）と GitHub Actions 自動同期を追加し、download.esahhk.xyz メイン回線と GitHub Releases 予備ミラーの切替に対応（Pages 配布物から大型インストーラーを除外）',
+          '/api/hit の POST・CORS および Chrome 74 ES2015 互換性を修正し、プライバシーポリシー画面とアプリダウンロード導線を追加',
+          'AI の「全体設定」を会話別「設定」＋「全 AI 会話に適用」へ整理し、AI モードでもメンバーの追加・編集・削除を会話単位または全体同期で行えるよう改善',
+          'AI ファイル添付頻度を 5 段階で調整可能にし、「短め」「くわしく」でも会話が続くと長短のリズム変化が混ざるよう改善',
+          '画像（OpenAI / Gemini Imagen / SiliconFlow）・音楽音声（Suno / Gemini Lyria / OpenAI TTS）・動画（Sora / Gemini Veo / SiliconFlow）生成 API プリセットと .txt チャット API / 専用 API 選択を追加（URL・MIME 制限・25MiB 上限・秘匿マスク対応）',
+          'iOS Safari での長押し全選択（青ハイライト）とメッセージメニュー「コピー」、モバイル編集・キーボード表示時の画面消失/ズレを修正',
+        ],
+      },
+      en: {
+        title: 'Downloads Center, Scoped AI Settings, Media Gen APIs & iOS Viewport/Selection Fixes',
+        items: [
+          'Added Software Downloads page (#/downloads) and automated GitHub Actions release metadata sync using download.esahhk.xyz as primary mirror with one-click GitHub Releases fallback (keeping large binaries out of Pages dist)',
+          'Fixed /api/hit POST handling, CORS, and Chrome 74 ES2015 compatibility, plus added a plain-spoken Privacy Policy modal and App Download entry',
+          'Scoped AI settings per chat with an explicit "Apply to All AI Chats" button, and enabled adding, editing, and removing members per chat or across all chats inside AI mode',
+          'Added a 5-tier AI File Attachment Frequency selector (Off to Frequent) so short-reply mode shares contextual files naturally, plus occasional longer/punchier cadence exceptions across turns',
+          'Added Image (OpenAI, Gemini Imagen, SiliconFlow), Music/Audio (Suno, Gemini Lyria, OpenAI TTS), and Video (Sora, Gemini Veo, SiliconFlow) API presets alongside a .txt Chat API vs dedicated API toggle, guarded by strict URL/MIME checks and 25 MiB caps',
+          'Fixed iOS Safari accidental whole-screen/message blue text selection on long-press (adding a Copy action to the message menu) and fixed mobile inline editing / keyboard viewport displacement',
+        ],
+      },
+    },
+  },
+  {
     version: 'v2.7',
     date: '2026-12-05',
     accent: '#45DDFD',

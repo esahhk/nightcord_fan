@@ -64,6 +64,7 @@ interface ChatAreaProps {
   recentActions?: string[];
   onEditMessage?: (messageId: string, nextText: string) => void;
   onRegenerateMessage?: (messageId: string) => void;
+  onCopyMessage?: (text: string) => void;
   onStopAi?: () => void;
   onSwitchImmersiveMode?: () => void;
   onInspectErrorReport?: (report: ErrorDiagnosticReport) => void;
@@ -106,6 +107,7 @@ export const ChatArea = memo(function ChatArea({
   recentActions = [],
   onEditMessage,
   onRegenerateMessage,
+  onCopyMessage,
   onStopAi,
   onSwitchImmersiveMode,
   onInspectErrorReport,
@@ -115,11 +117,17 @@ export const ChatArea = memo(function ChatArea({
   const isStudioEditMode = mode === 'studio' && !aiMode && !isPlaying;
   const streamRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const inlineEditRef = useRef<HTMLTextAreaElement | null>(null);
   const prevCountRef = useRef(messages.length);
   const longPressTimerRef = useRef<number | null>(null);
 
   const [previewImage, setPreviewImage] = useState<{ url: string; filename: string } | null>(null);
   const [previewVideo, setPreviewVideo] = useState<{ url: string; filename: string } | null>(null);
+  const [previewText, setPreviewText] = useState<{
+    text: string;
+    filename: string;
+    url?: string;
+  } | null>(null);
   const [mentionPickerOpen, setMentionPickerOpen] = useState(false);
   const [avatarMenuMsgId, setAvatarMenuMsgId] = useState<string | null>(null);
   const [avatarMenuFlipUp, setAvatarMenuFlipUp] = useState(false);
@@ -155,13 +163,49 @@ export const ChatArea = memo(function ChatArea({
     if (!editingMsgId) {
       return;
     }
+    const keepInlineEditorInStream = () => {
+      const container = streamRef.current;
+      if (!container) {
+        return;
+      }
+      const el = container.querySelector<HTMLElement>(`[data-inline-editor="${editingMsgId}"]`);
+      if (!el) {
+        return;
+      }
+      const cRect = container.getBoundingClientRect();
+      const eRect = el.getBoundingClientRect();
+      const pad = 12;
+      if (eRect.bottom > cRect.bottom - pad) {
+        container.scrollTop += eRect.bottom - (cRect.bottom - pad);
+      } else if (eRect.top < cRect.top + pad) {
+        container.scrollTop -= (cRect.top + pad) - eRect.top;
+      }
+    };
+
     const raf = window.requestAnimationFrame(() => {
-      const el = streamRef.current?.querySelector<HTMLElement>(
-        `[data-inline-editor="${editingMsgId}"]`
-      );
-      el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      const textarea = inlineEditRef.current;
+      if (textarea) {
+        try {
+          textarea.focus({ preventScroll: true });
+          const endPos = textarea.value.length;
+          textarea.setSelectionRange(endPos, endPos);
+        } catch {
+          textarea.focus();
+        }
+      }
+      keepInlineEditorInStream();
     });
-    return () => window.cancelAnimationFrame(raf);
+    const t1 = window.setTimeout(keepInlineEditorInStream, 180);
+    const t2 = window.setTimeout(keepInlineEditorInStream, 380);
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', keepInlineEditorInStream);
+
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      vv?.removeEventListener('resize', keepInlineEditorInStream);
+    };
   }, [editingMsgId]);
 
   useEffect(() => {
@@ -170,6 +214,7 @@ export const ChatArea = memo(function ChatArea({
         longPressTriggeredRef.current = false;
         setPreviewImage(null);
         setPreviewVideo(null);
+        setPreviewText(null);
         setMentionPickerOpen(false);
         setAvatarMenuMsgId(null);
         setDeleteMenuMsgId(null);
@@ -221,6 +266,7 @@ export const ChatArea = memo(function ChatArea({
     if (!canCompose) {
       return;
     }
+    window.getSelection?.()?.removeAllRanges();
     clearLongPress();
     longPressTriggeredRef.current = false;
     pressOriginRef.current = { x, y };
@@ -229,7 +275,7 @@ export const ChatArea = memo(function ChatArea({
       longPressTriggeredRef.current = true;
       callback();
       pressOriginRef.current = null;
-    }, 450);
+    }, 360);
   };
 
   const handleMentionPick = (name: string) => {
@@ -343,11 +389,19 @@ export const ChatArea = memo(function ChatArea({
                 <div
                   data-message-id={msg.id}
                   onPointerDown={(e) => {
+                    if (editingMsgId === msg.id) {
+                      return;
+                    }
+                    const targetEl = e.target as HTMLElement | null;
+                    if (targetEl?.closest('input, textarea, select, button, audio, video, a')) {
+                      return;
+                    }
+                    window.getSelection?.()?.removeAllRanges();
                     const rowEl = e.currentTarget;
                     startLongPress(
                       () => {
                         setAvatarMenuMsgId(null);
-                        setDeleteMenuFlipUp(shouldFlipMenuUp(rowEl, 130));
+                        setDeleteMenuFlipUp(shouldFlipMenuUp(rowEl, 160));
                         setDeleteMenuMsgId(msg.id);
                       },
                       e.clientX,
@@ -484,6 +538,9 @@ export const ChatArea = memo(function ChatArea({
                         media={msg.fileMedia}
                         onPreviewImage={(url, filename) => setPreviewImage({ url, filename })}
                         onPreviewVideo={(url, filename) => setPreviewVideo({ url, filename })}
+                        onPreviewText={(text, filename, url) =>
+                          setPreviewText({ text, filename, url })
+                        }
                       />
                     )}
 
@@ -574,7 +631,7 @@ export const ChatArea = memo(function ChatArea({
                         className="mt-1 flex flex-col gap-1.5 rounded-[7px] border border-[#6B6483] bg-[#29203B] p-2"
                       >
                         <textarea
-                          autoFocus
+                          ref={inlineEditRef}
                           data-action={`edit-message-input-${msg.id}`}
                           value={editingDraft}
                           onChange={(e) => setEditingDraft(e.target.value)}
@@ -593,7 +650,7 @@ export const ChatArea = memo(function ChatArea({
                             }
                           }}
                           rows={2}
-                          className="nc-scroll w-full resize-y rounded-[5px] border border-[#6B6483] bg-[#3E365B] px-2.5 py-1.5 text-[13px] text-[#EFEBF5] outline-none focus:border-[#45DDFD]"
+                          className="nc-scroll w-full resize-y rounded-[5px] border border-[#6B6483] bg-[#3E365B] px-2.5 py-1.5 text-[16px] text-[#EFEBF5] outline-none focus:border-[#45DDFD] sm:text-[13px]"
                         />
                         <div className="flex items-center justify-end gap-1.5">
                           <button
@@ -694,6 +751,24 @@ export const ChatArea = memo(function ChatArea({
                             className="w-full cursor-pointer rounded-[6px] px-2.5 py-1.5 text-left text-[12px] font-medium text-[#45DDFD] transition-colors hover:bg-[#51476A] hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
                           >
                             {t.regenerateMessageBtn}
+                          </button>
+                        )}
+                        {msg.text?.trim() && (
+                          <button
+                            type="button"
+                            data-action={`copy-message-${msg.id}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              longPressTriggeredRef.current = false;
+                              const txt = msg.text?.trim() ?? '';
+                              if (txt) {
+                                onCopyMessage?.(txt);
+                              }
+                              setDeleteMenuMsgId(null);
+                            }}
+                            className="w-full cursor-pointer rounded-[6px] px-2.5 py-1.5 text-left text-[12px] font-medium text-[#E2DCEB] transition-colors hover:bg-[#51476A] hover:text-white"
+                          >
+                            {t.copyMessageBtn}
                           </button>
                         )}
                         {onEditMessage && (
@@ -1000,6 +1075,58 @@ export const ChatArea = memo(function ChatArea({
               autoPlay
               className="max-h-[80vh] max-w-[88vw] bg-black"
             />
+          </div>
+        </div>
+      )}
+
+      {previewText && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={previewText.filename}
+          onClick={() => setPreviewText(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="nc-modal-enter flex max-h-[85dvh] w-full max-w-[640px] flex-col overflow-hidden rounded-[10px] border border-[#6B6483] bg-[#3E365B] shadow-[0_24px_60px_rgba(0,0,0,0.68)]"
+          >
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#29203B] bg-[#322B4A] px-3.5 py-2.5 text-[12.5px] text-[#EFEBF5]">
+              <span className="truncate font-semibold">{previewText.filename}</span>
+              <button
+                type="button"
+                aria-label={t.cancel}
+                onClick={() => setPreviewText(null)}
+                className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded px-1 py-0.5 transition-opacity hover:opacity-85"
+              >
+                <span className="h-2.5 w-2.5 rounded-full bg-[#45DDFD]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[#FFDD57]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[#FE55A8]" />
+              </button>
+            </div>
+            <pre className="nc-scroll nc-selectable-text min-h-0 flex-1 whitespace-pre-wrap break-words bg-[#29203B] p-4 font-sans text-[13px] leading-[1.65] text-[#EFEBF5]">
+              {previewText.text}
+            </pre>
+            <div className="flex shrink-0 items-center justify-end gap-2 border-t border-[#2C2946] bg-[#322B4A] px-4 py-2.5">
+              {onCopyMessage && (
+                <button
+                  type="button"
+                  onClick={() => onCopyMessage(previewText.text)}
+                  className="h-[32px] cursor-pointer rounded-[6px] border border-[#7D7694] bg-[#3E365B] px-3 text-[11.5px] font-medium text-[#EFEBF5] hover:bg-[#51476A]"
+                >
+                  {t.copyMessageBtn}
+                </button>
+              )}
+              {previewText.url && (
+                <a
+                  href={previewText.url}
+                  download={previewText.filename}
+                  className="inline-flex h-[32px] cursor-pointer items-center rounded-[6px] bg-[#45DDFD] px-3.5 text-[11.5px] font-bold text-[#29203B] hover:bg-[#6BE6FF]"
+                >
+                  {t.downloadsBtnLabel}
+                </a>
+              )}
+            </div>
           </div>
         </div>
       )}

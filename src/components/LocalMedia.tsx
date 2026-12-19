@@ -239,12 +239,14 @@ interface LocalFileMediaCardProps {
   media: ChatFileMedia;
   onPreviewImage: (url: string, filename: string) => void;
   onPreviewVideo: (url: string, filename: string) => void;
+  onPreviewText?: (text: string, filename: string, url?: string) => void;
 }
 
 export const LocalFileMediaCard = memo(function LocalFileMediaCard({
   media,
   onPreviewImage,
   onPreviewVideo,
+  onPreviewText,
 }: LocalFileMediaCardProps) {
   const url = useLocalMediaUrl(media.mediaId);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -269,10 +271,22 @@ export const LocalFileMediaCard = memo(function LocalFileMediaCard({
     );
   }
 
-  const isShell = !media.mediaId;
+  const isShell = !media.mediaId && !(media.kind === 'text' && media.textPreview);
 
   const triggerDownload = () => {
-    if (isShell || !url) {
+    if (!url && media.kind === 'text' && media.textPreview) {
+      const tempBlob = new Blob([media.textPreview], { type: 'text/plain;charset=utf-8' });
+      const tempUrl = URL.createObjectURL(tempBlob);
+      const link = document.createElement('a');
+      link.href = tempUrl;
+      link.download = media.filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.setTimeout(() => URL.revokeObjectURL(tempUrl), 1500);
+      return;
+    }
+    if (!media.mediaId || !url) {
       return;
     }
     const link = document.createElement('a');
@@ -283,7 +297,22 @@ export const LocalFileMediaCard = memo(function LocalFileMediaCard({
     document.body.removeChild(link);
   };
 
-  const handleCardClick = () => {
+  const handleCardClick = async () => {
+    if (media.kind === 'text' && onPreviewText) {
+      if (media.textPreview) {
+        onPreviewText(media.textPreview, media.filename, url ?? undefined);
+        return;
+      }
+      if (url) {
+        try {
+          const textRes = await fetch(url).then((r) => r.text());
+          onPreviewText(textRes, media.filename, url);
+          return;
+        } catch {
+          // Fall back to download below
+        }
+      }
+    }
     if (isShell || !url) {
       return;
     }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ErrorDiagnosticReport, UiLanguage } from '../types/nightcord';
 import { createErrorDiagnosticReport } from '../utils/errorDiagnostics';
 import { getUiText } from '../utils/i18n';
@@ -116,6 +116,19 @@ export function SoftwareDownloadPage({
     [t]
   );
 
+  const latestContextRef = useRef({
+    lang,
+    recentActions,
+    onError,
+    loadErrorTitle: t.downloadsLoadErrorTitle,
+  });
+  latestContextRef.current = {
+    lang,
+    recentActions,
+    onError,
+    loadErrorTitle: t.downloadsLoadErrorTitle,
+  };
+
   const fetchReleases = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
@@ -132,25 +145,26 @@ export function SoftwareDownloadPage({
         return firstVersion;
       });
     } catch (err) {
+      const ctx = latestContextRef.current;
       const msg = err instanceof Error ? err.message : String(err);
       const report = createErrorDiagnosticReport({
         category: 'network',
-        title: t.downloadsLoadErrorTitle,
+        title: ctx.loadErrorTitle,
         summary: msg,
         detail: msg,
         technicalMessage: msg,
         whatHappened: 'Failed fetching /app/version.json or /app/releases/catalog.json',
-        uiLanguage: lang,
+        uiLanguage: ctx.lang,
         code: 'SOFTWARE_CATALOG_LOAD_FAILED',
-        recentActions,
+        recentActions: ctx.recentActions,
       });
       setLoadError(msg);
       setLastErrorReport(report);
-      onError?.(t.downloadsLoadErrorTitle, report);
+      ctx.onError?.(ctx.loadErrorTitle, report);
     } finally {
       setLoading(false);
     }
-  }, [lang, onError, recentActions, t.downloadsLoadErrorTitle]);
+  }, []);
 
   useEffect(() => {
     void fetchReleases();

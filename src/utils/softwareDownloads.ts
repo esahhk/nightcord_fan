@@ -424,6 +424,21 @@ export function buildCatalogFallbackFromManifest(
   };
 }
 
+async function tryParseJson<T>(res: Response): Promise<T | null> {
+  if (!res.ok) {
+    return null;
+  }
+  const contentType = (res.headers.get('content-type') || '').toLowerCase();
+  if (contentType.includes('text/html')) {
+    return null;
+  }
+  try {
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
 export async function loadSyncedSoftwareData(
   fetchImpl: typeof fetch = fetch
 ): Promise<LoadedSoftwareData> {
@@ -432,17 +447,15 @@ export async function loadSyncedSoftwareData(
     fetchImpl('/app/releases/catalog.json', { cache: 'no-store' }),
   ]);
 
-  let latestManifest: SoftwareVersionManifest | null = null;
-  if (manifestRes.ok) {
-    latestManifest = (await manifestRes.json()) as SoftwareVersionManifest;
-  }
+  const [latestManifest, parsedCatalog] = await Promise.all([
+    tryParseJson<SoftwareVersionManifest>(manifestRes),
+    tryParseJson<SoftwareReleaseCatalog>(catalogRes),
+  ]);
 
-  let catalog: SoftwareReleaseCatalog | null = null;
-  if (catalogRes.ok) {
-    catalog = (await catalogRes.json()) as SoftwareReleaseCatalog;
-  }
+  let catalog: SoftwareReleaseCatalog | null =
+    parsedCatalog && Array.isArray(parsedCatalog.releases) ? parsedCatalog : null;
 
-  if (!catalog && latestManifest) {
+  if (!catalog && latestManifest && typeof latestManifest === 'object') {
     catalog = buildCatalogFallbackFromManifest(latestManifest);
   }
 

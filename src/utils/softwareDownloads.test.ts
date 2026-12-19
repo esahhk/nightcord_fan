@@ -265,4 +265,34 @@ test('formatBinarySize, route matcher, and fallback manifest loader work accurat
     return new Response(JSON.stringify(fallback), { status: 200 });
   });
   assert.equal(loaded.catalog.latestVersion, '2.7.6');
+
+  const htmlFallbackLoaded = await loadSyncedSoftwareData(async (url) => {
+    if (url === '/app/releases/catalog.json') {
+      return new Response('<!doctype html><html><body>SPA</body></html>', {
+        status: 200,
+        headers: { 'content-type': 'text/html; charset=utf-8' },
+      });
+    }
+    return new Response(
+      JSON.stringify({
+        schemaVersion: 1,
+        updatedAt: '2026-12-11T00:07:45.348Z',
+        platforms: {
+          android: {
+            latestVersion: '2.7.6',
+            fileName: 'Nightcord-v2.7.6-android-release.apk',
+            sha256: 'b'.repeat(64),
+            size: 8857092,
+          },
+        },
+      }),
+      {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }
+    );
+  });
+  assert.equal(htmlFallbackLoaded.catalog.latestVersion, '2.7.6');
+  assert.equal(htmlFallbackLoaded.catalog.releases[0].assets[0].sha256, 'b'.repeat(64));
 });
+

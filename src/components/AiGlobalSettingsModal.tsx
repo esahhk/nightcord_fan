@@ -2,10 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import type {
   AiCharacterConfig,
+  AiFileFrequency,
   AiGlobalConfig,
+  AiMediaEndpointConfig,
+  AiMediaKind,
   AiOutputLanguage,
   AiProtocol,
   AiReplyLength,
+  AiTextFileConfig,
   AiTimeFrequency,
   AiUsageRecord,
   AvatarType,
@@ -15,21 +19,31 @@ import type {
   VoiceMember,
 } from '../types/nightcord';
 import {
+  AI_IMAGE_PROVIDER_PRESETS,
+  AI_MUSIC_PROVIDER_PRESETS,
   AI_OFFICIAL_PROVIDER_PRESETS,
   AI_PROTOCOL_METAS,
+  AI_VIDEO_PROVIDER_PRESETS,
   AiRequestError,
   clampAiTemperature,
   clampDetailedMaxChars,
+  createDefaultMediaEndpointConfig,
+  createDefaultTextFileConfig,
   detectOfficialProviderPresetId,
   fetchAiModels,
   getAiCharacterConfig,
   getEligibleAiCharacters,
+  getMediaPresetsForKind,
   getNightcordCharacterPresetPrompt,
   getOfficialProviderPresetById,
   getPresetModelsForEndpoint,
   isMemberOnlineForAi,
   resolveEffectiveAiCredentials,
+  sanitizeAiFileFrequency,
+  sanitizeAiMediaEndpointConfig,
+  sanitizeAiTextFileConfig,
   testAiConnection,
+  testAiMediaConnection,
 } from '../utils/aiClient';
 import {
   analyzeAiError,
@@ -43,7 +57,7 @@ import { CharacterAvatar } from './LocalMedia';
 
 const USER_PRESET_AVATARS: AvatarType[] = ['k', 'k-pink', 'yuki', 'enanan', 'amia'];
 
-type SettingsTab = 'profile' | 'chat' | 'api';
+type SettingsTab = 'profile' | 'chat' | 'media' | 'api';
 
 interface InlineStatusState {
   ok: boolean;
@@ -66,6 +80,9 @@ interface AiGlobalSettingsModalProps {
   onUsageRecord?: (record: AiUsageRecord) => void;
   onOpenUsageModal?: () => void;
   onInspectErrorReport?: (report: ErrorDiagnosticReport) => void;
+  onOpenAddMember?: () => void;
+  onOpenEditMember?: (character: CharacterProfile) => void;
+  onRemoveMember?: (character: CharacterProfile) => void;
   onApplyConfigToAllAiChats?: (
     nextGlobal: AiGlobalConfig,
     nextCharacterConfigs: Record<string, AiCharacterConfig>
@@ -91,6 +108,9 @@ export function AiGlobalSettingsModal({
   onUsageRecord,
   onOpenUsageModal,
   onInspectErrorReport,
+  onOpenAddMember,
+  onOpenEditMember,
+  onRemoveMember,
   onApplyConfigToAllAiChats,
   onSave,
 }: AiGlobalSettingsModalProps) {
@@ -113,31 +133,70 @@ export function AiGlobalSettingsModal({
   const [charFetchStatus, setCharFetchStatus] = useState<InlineStatusState | null>(null);
   const [testingCharConn, setTestingCharConn] = useState(false);
   const [charConnStatus, setCharConnStatus] = useState<InlineStatusState | null>(null);
+  const [showMediaKeys, setShowMediaKeys] = useState<Record<AiMediaKind | 'text', boolean>>({
+    image: false,
+    music: false,
+    video: false,
+    text: false,
+  });
+  const [testingMediaKind, setTestingMediaKind] = useState<AiMediaKind | 'text' | null>(null);
+  const [mediaConnStatus, setMediaConnStatus] = useState<
+    Partial<Record<AiMediaKind | 'text', InlineStatusState>>
+  >({});
   const [avatarUploadError, setAvatarUploadError] = useState<InlineStatusState | null>(null);
   const avatarFileInputRef = useRef<HTMLInputElement | null>(null);
+  const wasOpenRef = useRef(false);
 
   useEffect(() => {
     if (!open) {
+      wasOpenRef.current = false;
       return;
     }
-    setDraftGlobal({ ...globalConfig });
-    const cloned: Record<string, AiCharacterConfig> = {};
-    for (const char of characters) {
-      cloned[char.id] = { ...getAiCharacterConfig(characterConfigs, char.id) };
+    const isFreshOpen = !wasOpenRef.current;
+    wasOpenRef.current = true;
+    if (isFreshOpen) {
+      setDraftGlobal({
+        ...globalConfig,
+        fileFrequency: sanitizeAiFileFrequency(globalConfig.fileFrequency),
+        imageGenConfig: sanitizeAiMediaEndpointConfig('image', globalConfig.imageGenConfig),
+        musicGenConfig: sanitizeAiMediaEndpointConfig('music', globalConfig.musicGenConfig),
+        videoGenConfig: sanitizeAiMediaEndpointConfig('video', globalConfig.videoGenConfig),
+        textFileConfig: sanitizeAiTextFileConfig(globalConfig.textFileConfig),
+      });
+      const cloned: Record<string, AiCharacterConfig> = {};
+      for (const char of characters) {
+        cloned[char.id] = { ...getAiCharacterConfig(characterConfigs, char.id) };
+      }
+      setDraftCharConfigs(cloned);
+      setSelectedCharId((prev) =>
+        characters.some((c) => c.id === prev) ? prev : characters[0]?.id ?? ''
+      );
+      setFetchedModels([]);
+      setFetchStatus(null);
+      setGlobalConnStatus(null);
+      setShowGlobalKey(false);
+      setCharFetchedModels([]);
+      setCharFetchStatus(null);
+      setCharConnStatus(null);
+      setShowCharKey(false);
+      setShowMediaKeys({ image: false, music: false, video: false, text: false });
+      setTestingMediaKind(null);
+      setMediaConnStatus({});
+      setAvatarUploadError(null);
+      return;
     }
-    setDraftCharConfigs(cloned);
+    setDraftCharConfigs((prev) => {
+      const next: Record<string, AiCharacterConfig> = {};
+      for (const char of characters) {
+        next[char.id] = prev[char.id]
+          ? { ...prev[char.id] }
+          : { ...getAiCharacterConfig(characterConfigs, char.id) };
+      }
+      return next;
+    });
     setSelectedCharId((prev) =>
       characters.some((c) => c.id === prev) ? prev : characters[0]?.id ?? ''
     );
-    setFetchedModels([]);
-    setFetchStatus(null);
-    setGlobalConnStatus(null);
-    setShowGlobalKey(false);
-    setCharFetchedModels([]);
-    setCharFetchStatus(null);
-    setCharConnStatus(null);
-    setShowCharKey(false);
-    setAvatarUploadError(null);
   }, [open, globalConfig, characterConfigs, characters]);
 
   if (!open) {
@@ -312,7 +371,7 @@ export function AiGlobalSettingsModal({
   };
 
   const handleFetchGlobalModels = async () => {
-    const scopeLabel = lang === 'zh' ? '全局共享接口' : lang === 'ja' ? '共通 API 設定' : 'Shared Global API';
+    const scopeLabel = lang === 'zh' ? '共享 API 接口' : lang === 'ja' ? '共通 API 設定' : 'Shared API';
     const opLabel = lang === 'zh' ? '获取模型列表' : lang === 'ja' ? 'モデル一覧の取得' : 'Fetch Model List';
     if (!draftGlobal.apiKey.trim()) {
       const built = buildAiOpReport({
@@ -426,7 +485,7 @@ export function AiGlobalSettingsModal({
   };
 
   const handleTestGlobalConn = async () => {
-    const scopeLabel = lang === 'zh' ? '全局共享接口' : lang === 'ja' ? '共通 API 設定' : 'Shared Global API';
+    const scopeLabel = lang === 'zh' ? '共享 API 接口' : lang === 'ja' ? '共通 API 設定' : 'Shared API';
     const opLabel = lang === 'zh' ? '测试连接' : lang === 'ja' ? '接続テスト' : 'Test Connection';
     setTestingGlobalConn(true);
     setGlobalConnStatus(null);
@@ -542,7 +601,7 @@ export function AiGlobalSettingsModal({
     const keySource = ownKey
       ? lang === 'zh' ? '角色独立 Key' : lang === 'ja' ? '個別 Key' : 'Character Key'
       : draftGlobal.useGlobalApi && draftGlobal.apiKey.trim()
-        ? lang === 'zh' ? '全局共享 Key' : lang === 'ja' ? '共通 Key' : 'Shared Global Key'
+        ? lang === 'zh' ? '共享 Key' : lang === 'ja' ? '共通 Key' : 'Shared Key'
         : lang === 'zh' ? '未配置' : lang === 'ja' ? '未設定' : 'None';
     const opLabel = lang === 'zh' ? '获取成员模型列表' : lang === 'ja' ? 'メンバーのモデル一覧取得' : 'Fetch Member Models';
 
@@ -699,6 +758,177 @@ export function AiGlobalSettingsModal({
       )
     : [];
 
+  const updateMediaConfig = (
+    kind: AiMediaKind,
+    patch: Partial<AiMediaEndpointConfig>
+  ) => {
+    setDraftGlobal((prev) => {
+      const current =
+        kind === 'image'
+          ? prev.imageGenConfig ?? createDefaultMediaEndpointConfig('image')
+          : kind === 'music'
+            ? prev.musicGenConfig ?? createDefaultMediaEndpointConfig('music')
+            : prev.videoGenConfig ?? createDefaultMediaEndpointConfig('video');
+      const nextCfg = { ...current, ...patch };
+      if (kind === 'image') {
+        return { ...prev, imageGenConfig: nextCfg };
+      }
+      if (kind === 'music') {
+        return { ...prev, musicGenConfig: nextCfg };
+      }
+      return { ...prev, videoGenConfig: nextCfg };
+    });
+    setMediaConnStatus((prev) => {
+      const copy = { ...prev };
+      delete copy[kind];
+      return copy;
+    });
+  };
+
+  const updateTextFileConfig = (patch: Partial<AiTextFileConfig>) => {
+    setDraftGlobal((prev) => ({
+      ...prev,
+      textFileConfig: {
+        ...(prev.textFileConfig ?? createDefaultTextFileConfig()),
+        ...patch,
+      },
+    }));
+    setMediaConnStatus((prev) => {
+      const copy = { ...prev };
+      delete copy.text;
+      return copy;
+    });
+  };
+
+  const handleTestMediaConn = async (kind: AiMediaKind) => {
+    const rawCfg =
+      kind === 'image'
+        ? draftGlobal.imageGenConfig ?? createDefaultMediaEndpointConfig('image')
+        : kind === 'music'
+          ? draftGlobal.musicGenConfig ?? createDefaultMediaEndpointConfig('music')
+          : draftGlobal.videoGenConfig ?? createDefaultMediaEndpointConfig('video');
+    setTestingMediaKind(kind);
+    setMediaConnStatus((prev) => {
+      const copy = { ...prev };
+      delete copy[kind];
+      return copy;
+    });
+    try {
+      const res = await testAiMediaConnection(kind, rawCfg, {
+        baseUrl: draftGlobal.baseUrl,
+        apiKey: draftGlobal.apiKey,
+      });
+      if (res.ok) {
+        setMediaConnStatus((prev) => ({
+          ...prev,
+          [kind]: { ok: true, text: t.aiMediaTestOk(res.latencyMs, res.detail) },
+        }));
+      } else {
+        const built = buildAiOpReport({
+          scopeLabel: `${kind.toUpperCase()} API`,
+          operationName: t.aiMediaTestBtn,
+          protocol: rawCfg.protocol.startsWith('gemini') ? 'gemini' : 'openai',
+          baseUrl: rawCfg.baseUrl,
+          apiKey: rawCfg.apiKey || (rawCfg.reuseChatApi ? draftGlobal.apiKey : ''),
+          model: res.errorDetails?.model ?? rawCfg.model,
+          rawMessage: res.detail,
+          httpStatus: res.errorDetails?.httpStatus,
+          statusText: res.errorDetails?.statusText,
+          method: res.errorDetails?.method ?? 'GET',
+          contentType: res.errorDetails?.contentType,
+          responseHeaders: res.errorDetails?.responseHeaders,
+          providerCode: res.errorDetails?.providerCode,
+          providerType: res.errorDetails?.providerType,
+          rawBody: res.errorDetails?.rawBody,
+          endpointUrl: res.errorDetails?.endpointUrl ?? rawCfg.baseUrl,
+          latencyMs: res.latencyMs,
+        });
+        setMediaConnStatus((prev) => ({
+          ...prev,
+          [kind]: {
+            ok: false,
+            text: t.aiMediaTestFail(built.summaryText),
+            report: built.report,
+          },
+        }));
+      }
+    } finally {
+      setTestingMediaKind(null);
+    }
+  };
+
+  const handleTestTextFileConn = async () => {
+    const tf = draftGlobal.textFileConfig ?? createDefaultTextFileConfig();
+    setTestingMediaKind('text');
+    setMediaConnStatus((prev) => {
+      const copy = { ...prev };
+      delete copy.text;
+      return copy;
+    });
+    try {
+      const res = await testAiConnection(
+        tf.protocol,
+        tf.baseUrl,
+        tf.apiKey,
+        tf.model,
+        onUsageRecord
+      );
+      if (res.ok) {
+        setMediaConnStatus((prev) => ({
+          ...prev,
+          text: { ok: true, text: t.aiMediaTestOk(res.latencyMs, res.detail) },
+        }));
+      } else {
+        const built = buildAiOpReport({
+          scopeLabel: 'TXT File API',
+          operationName: t.aiMediaTestBtn,
+          protocol: res.errorDetails?.protocol ?? tf.protocol,
+          baseUrl: tf.baseUrl,
+          apiKey: tf.apiKey,
+          model: res.errorDetails?.model ?? tf.model,
+          rawMessage: res.detail,
+          httpStatus: res.errorDetails?.httpStatus,
+          statusText: res.errorDetails?.statusText,
+          method: res.errorDetails?.method ?? 'POST',
+          contentType: res.errorDetails?.contentType,
+          responseHeaders: res.errorDetails?.responseHeaders,
+          providerCode: res.errorDetails?.providerCode,
+          providerType: res.errorDetails?.providerType,
+          rawBody: res.errorDetails?.rawBody,
+          endpointUrl: res.errorDetails?.endpointUrl ?? tf.baseUrl,
+          latencyMs: res.latencyMs,
+        });
+        setMediaConnStatus((prev) => ({
+          ...prev,
+          text: {
+            ok: false,
+            text: t.aiMediaTestFail(built.summaryText),
+            report: built.report,
+          },
+        }));
+      }
+    } finally {
+      setTestingMediaKind(null);
+    }
+  };
+
+  const buildCleanedGlobalConfig = (): AiGlobalConfig => ({
+    ...draftGlobal,
+    baseUrl:
+      draftGlobal.baseUrl.trim() || AI_PROTOCOL_METAS[draftGlobal.protocol].defaultBaseUrl,
+    apiKey: draftGlobal.apiKey.trim(),
+    model: draftGlobal.model.trim() || AI_PROTOCOL_METAS[draftGlobal.protocol].defaultModel,
+    detailedMaxChars: clampDetailedMaxChars(draftGlobal.detailedMaxChars),
+    fileFrequency: sanitizeAiFileFrequency(draftGlobal.fileFrequency),
+    imageGenConfig: sanitizeAiMediaEndpointConfig('image', draftGlobal.imageGenConfig),
+    musicGenConfig: sanitizeAiMediaEndpointConfig('music', draftGlobal.musicGenConfig),
+    videoGenConfig: sanitizeAiMediaEndpointConfig('video', draftGlobal.videoGenConfig),
+    textFileConfig: sanitizeAiTextFileConfig(draftGlobal.textFileConfig),
+    userDisplayName: draftGlobal.userDisplayName.trim() || 'あなた',
+    userPersona: draftGlobal.userPersona.trim(),
+    worldviewPrompt: draftGlobal.worldviewPrompt.trim(),
+  });
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const cleanedCharConfigs: Record<string, AiCharacterConfig> = {};
@@ -710,28 +940,242 @@ export function AiGlobalSettingsModal({
         model: cfg.model.trim() || AI_PROTOCOL_METAS[cfg.protocol].defaultModel,
       };
     }
-    onSave(
-      {
-        ...draftGlobal,
-        baseUrl:
-          draftGlobal.baseUrl.trim() || AI_PROTOCOL_METAS[draftGlobal.protocol].defaultBaseUrl,
-        apiKey: draftGlobal.apiKey.trim(),
-        model: draftGlobal.model.trim() || AI_PROTOCOL_METAS[draftGlobal.protocol].defaultModel,
-        detailedMaxChars: clampDetailedMaxChars(draftGlobal.detailedMaxChars),
-        userDisplayName: draftGlobal.userDisplayName.trim() || 'あなた',
-        userPersona: draftGlobal.userPersona.trim(),
-        worldviewPrompt: draftGlobal.worldviewPrompt.trim(),
-      },
-      cleanedCharConfigs
-    );
+    onSave(buildCleanedGlobalConfig(), cleanedCharConfigs);
     onClose();
   };
 
   const tabs: { id: SettingsTab; label: string }[] = [
     { id: 'profile', label: t.aiGlobalTabProfile },
     { id: 'chat', label: t.aiGlobalTabChat },
+    { id: 'media', label: t.aiGlobalTabMedia },
     { id: 'api', label: t.aiGlobalTabApi },
   ];
+
+  const renderMediaApiCard = (
+    kind: AiMediaKind,
+    title: string,
+    desc: string,
+    cfg: AiMediaEndpointConfig
+  ) => {
+    const presets = getMediaPresetsForKind(kind);
+    const activePreset = presets.find((p) => p.id === cfg.presetId) ?? presets[0];
+    const modelOptions = Array.from(
+      new Set([...activePreset.models, ...(cfg.model.trim() ? [cfg.model.trim()] : [])])
+    );
+    const status = mediaConnStatus[kind];
+    const isTesting = testingMediaKind === kind;
+    const keyVisible = showMediaKeys[kind];
+
+    return (
+      <div
+        key={kind}
+        className="space-y-2.5 rounded-[8px] border border-[#5E547A] bg-[#29203B] p-3"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="text-[12.5px] font-semibold text-[#EFEBF5]">{title}</div>
+            <p className="mt-0.5 text-[11px] leading-[1.4] text-[#C7BED8]">{desc}</p>
+          </div>
+          <label className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[6px] border border-[#5E547A] bg-[#3E365B] px-2.5 py-1 text-[11px] font-medium text-[#EFEBF5]">
+            <input
+              type="checkbox"
+              data-action={`global-ai-media-${kind}-enable`}
+              checked={cfg.enabled}
+              onChange={(e) => updateMediaConfig(kind, { enabled: e.target.checked })}
+              className="h-3.5 w-3.5 accent-[#45DDFD]"
+            />
+            <span>{t.aiMediaEnableToggle}</span>
+          </label>
+        </div>
+
+        {cfg.enabled && (
+          <div className="space-y-2 border-t border-[#3E365B] pt-2.5">
+            <div className="space-y-1">
+              <label className="block text-[11px] font-medium text-[#C7BED8]">
+                {t.aiMediaPresetLabel}
+              </label>
+              <select
+                data-action={`global-ai-media-${kind}-preset`}
+                value={activePreset.id}
+                onChange={(e) => {
+                  const chosen = presets.find((p) => p.id === e.target.value);
+                  if (!chosen) {
+                    return;
+                  }
+                  updateMediaConfig(kind, {
+                    presetId: chosen.id,
+                    protocol: chosen.protocol,
+                    baseUrl: chosen.baseUrl,
+                    model: chosen.defaultModel,
+                    ...(chosen.voices?.[0] ? { voice: chosen.voices[0] } : {}),
+                  });
+                }}
+                className="h-[34px] w-full cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-2 text-[12px] text-[#EFEBF5] outline-none focus:border-[#45DDFD]"
+              >
+                {presets.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <label className="flex cursor-pointer items-center gap-2 text-[11px] text-[#DCD7E5]">
+              <input
+                type="checkbox"
+                data-action={`global-ai-media-${kind}-reuse-chat`}
+                checked={Boolean(cfg.reuseChatApi)}
+                onChange={(e) => updateMediaConfig(kind, { reuseChatApi: e.target.checked })}
+                className="h-3.5 w-3.5 shrink-0 accent-[#45DDFD]"
+              />
+              <span>{t.aiMediaReuseChatToggle}</span>
+            </label>
+
+            <div className="flex items-center gap-1.5">
+              <input
+                type="text"
+                data-action={`global-ai-media-${kind}-baseurl`}
+                value={cfg.baseUrl}
+                onChange={(e) => updateMediaConfig(kind, { baseUrl: e.target.value })}
+                placeholder={activePreset.baseUrl}
+                className="h-[34px] min-w-0 flex-1 rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
+              />
+              <button
+                type="button"
+                data-action={`global-ai-media-${kind}-reset-url`}
+                onClick={() => updateMediaConfig(kind, { baseUrl: activePreset.baseUrl })}
+                className="h-[34px] shrink-0 cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2.5 text-[11px] text-[#DCD7E5] transition-colors hover:bg-[#6B6483] hover:text-white"
+              >
+                {t.aiResetDefaultUrl}
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <input
+                type={keyVisible ? 'text' : 'password'}
+                data-action={`global-ai-media-${kind}-apikey`}
+                value={cfg.apiKey}
+                onChange={(e) => updateMediaConfig(kind, { apiKey: e.target.value })}
+                placeholder={
+                  cfg.reuseChatApi
+                    ? `${t.aiApiKeyPlaceholder} (${t.aiMediaReuseChatToggle})`
+                    : t.aiApiKeyPlaceholder
+                }
+                autoComplete="off"
+                className="h-[34px] min-w-0 flex-1 rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  setShowMediaKeys((prev) => ({ ...prev, [kind]: !prev[kind] }))
+                }
+                className="flex h-[34px] shrink-0 cursor-pointer items-center justify-center rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2.5 text-[11px] text-[#DCD7E5] hover:bg-[#6B6483] hover:text-white"
+              >
+                {keyVisible ? '🙈' : '👁'}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+              <select
+                data-action={`global-ai-media-${kind}-model-select`}
+                value={modelOptions.includes(cfg.model) ? cfg.model : ''}
+                onChange={(e) => {
+                  if (e.target.value) {
+                    updateMediaConfig(kind, { model: e.target.value });
+                  }
+                }}
+                className="h-[34px] w-full cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-2 text-[12px] text-[#EFEBF5] outline-none focus:border-[#45DDFD]"
+              >
+                {modelOptions.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+
+              {activePreset.voices && activePreset.voices.length > 0 ? (
+                <select
+                  data-action={`global-ai-media-${kind}-voice`}
+                  value={cfg.voice || activePreset.voices[0]}
+                  onChange={(e) => updateMediaConfig(kind, { voice: e.target.value })}
+                  className="h-[34px] w-full cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-2 text-[12px] text-[#EFEBF5] outline-none focus:border-[#45DDFD]"
+                >
+                  {activePreset.voices.map((v) => (
+                    <option key={v} value={v}>
+                      {t.aiMediaVoiceLabel}: {v}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    data-action={`global-ai-media-${kind}-model-input`}
+                    value={cfg.model}
+                    onChange={(e) => updateMediaConfig(kind, { model: e.target.value })}
+                    placeholder={t.aiMediaModelPlaceholder}
+                    className="h-[34px] min-w-0 flex-1 rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
+                  />
+                  <button
+                    type="button"
+                    data-action={`global-ai-media-${kind}-test`}
+                    disabled={isTesting}
+                    onClick={() => handleTestMediaConn(kind)}
+                    className="h-[34px] shrink-0 cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2.5 text-[11px] font-medium text-[#EFEBF5] transition-colors hover:border-[#45DDFD]/60 hover:bg-[#6B6483] disabled:opacity-50"
+                  >
+                    {isTesting ? t.aiMediaTestingBtn : t.aiMediaTestBtn}
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {activePreset.voices && activePreset.voices.length > 0 && (
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  data-action={`global-ai-media-${kind}-model-input`}
+                  value={cfg.model}
+                  onChange={(e) => updateMediaConfig(kind, { model: e.target.value })}
+                  placeholder={t.aiMediaModelPlaceholder}
+                  className="h-[34px] min-w-0 flex-1 rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
+                />
+                <button
+                  type="button"
+                  data-action={`global-ai-media-${kind}-test`}
+                  disabled={isTesting}
+                  onClick={() => handleTestMediaConn(kind)}
+                  className="h-[34px] shrink-0 cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2.5 text-[11px] font-medium text-[#EFEBF5] transition-colors hover:border-[#45DDFD]/60 hover:bg-[#6B6483] disabled:opacity-50"
+                >
+                  {isTesting ? t.aiMediaTestingBtn : t.aiMediaTestBtn}
+                </button>
+              </div>
+            )}
+
+            {status && (
+              <div
+                data-testid={`global-ai-media-${kind}-status`}
+                className={`flex flex-wrap items-center gap-2 text-[11px] ${
+                  status.ok ? 'text-[#45DDFD]' : 'text-[#FF9BC9]'
+                }`}
+              >
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{status.text}</span>
+                {!status.ok && status.report && onInspectErrorReport && (
+                  <button
+                    type="button"
+                    data-action={`global-ai-media-${kind}-error-details`}
+                    onClick={() => onInspectErrorReport(status.report!)}
+                    className="shrink-0 cursor-pointer rounded border border-[#FE55A8]/60 bg-[#3E365B] px-2 py-0.5 text-[10.5px] font-semibold text-[#FFD8EC] hover:border-[#FE55A8] hover:text-white"
+                  >
+                    {t.errorDetailsBtn}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div
@@ -759,6 +1203,7 @@ export function AiGlobalSettingsModal({
                 {t.aiConfiguredCharsCount(readyCharacters.length, characters.length)}
               </span>
             </div>
+            <p className="mt-0.5 text-[11px] leading-[1.4] text-[#C5BED4]">{t.aiGlobalModalSub}</p>
           </div>
           <div className="flex shrink-0 items-center gap-1.5 pt-1" aria-hidden="true">
             <span className="h-[9px] w-[9px] rounded-full bg-[#45DDFD]" />
@@ -767,7 +1212,7 @@ export function AiGlobalSettingsModal({
           </div>
         </div>
 
-        <div className="grid shrink-0 grid-cols-3 border-b border-[#2C2946] bg-[#322B4A] px-3 sm:px-5">
+        <div className="grid shrink-0 grid-cols-4 border-b border-[#2C2946] bg-[#322B4A] px-2 sm:px-5">
           {tabs.map((tab) => {
             const selected = activeTab === tab.id;
             return (
@@ -776,13 +1221,13 @@ export function AiGlobalSettingsModal({
                 type="button"
                 data-action={`global-ai-tab-${tab.id}`}
                 onClick={() => setActiveTab(tab.id)}
-                className={`relative cursor-pointer px-2 py-2.5 text-center text-[12px] font-medium transition-colors ${
+                className={`relative cursor-pointer px-1.5 py-2.5 text-center text-[11px] font-medium transition-colors sm:px-2 sm:text-[12px] ${
                   selected ? 'font-semibold text-white' : 'text-[#C7BED8] hover:text-white'
                 }`}
               >
                 <span className="block truncate">{tab.label}</span>
                 {selected && (
-                  <span className="absolute inset-x-3 bottom-0 h-[2px] rounded-full bg-[#45DDFD]" />
+                  <span className="absolute inset-x-2 bottom-0 h-[2px] rounded-full bg-[#45DDFD] sm:inset-x-3" />
                 )}
               </button>
             );
@@ -1073,6 +1518,10 @@ export function AiGlobalSettingsModal({
                   ))}
                 </div>
 
+                <p className="text-[11px] leading-[1.45] text-[#C7BED8]">
+                  {t.aiReplyLengthCadenceHint}
+                </p>
+
                 {draftGlobal.replyLength === 'detailed' && (
                   <div className="space-y-1.5 rounded-[7px] border border-[#5E547A] bg-[#29203B] p-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] font-medium text-[#DCD7E5]">
@@ -1135,6 +1584,40 @@ export function AiGlobalSettingsModal({
                     className="w-full cursor-pointer accent-[#45DDFD]"
                   />
                 </div>
+              </div>
+
+              <div className="space-y-2 border-t border-[#51476A] pt-4">
+                <div className="text-[12.5px] font-semibold text-[#EFEBF5]">
+                  {t.aiFileFreqLabel}
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
+                  {(
+                    [
+                      { id: 'off', label: t.aiFileFreqOff },
+                      { id: 'low', label: t.aiFileFreqLow },
+                      { id: 'normal', label: t.aiFileFreqNormal },
+                      { id: 'high', label: t.aiFileFreqHigh },
+                      { id: 'frequent', label: t.aiFileFreqFrequent },
+                    ] as { id: AiFileFrequency; label: string }[]
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      data-action={`global-ai-file-freq-${opt.id}`}
+                      onClick={() =>
+                        setDraftGlobal((prev) => ({ ...prev, fileFrequency: opt.id }))
+                      }
+                      className={`cursor-pointer rounded-[6px] border px-2 py-1.5 text-[11px] font-medium transition-colors ${
+                        draftGlobal.fileFrequency === opt.id
+                          ? 'border-[#45DDFD] bg-[#51476A] text-white'
+                          : 'border-[#5E547A] bg-[#29203B] text-[#C7BED8] hover:bg-[#51476A]/65'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[11px] leading-[1.45] text-[#C7BED8]">{t.aiFileFreqHint}</p>
               </div>
 
               <div className="space-y-3 border-t border-[#51476A] pt-4">
@@ -1232,6 +1715,240 @@ export function AiGlobalSettingsModal({
               </div>
             </>
           )}
+
+          {activeTab === 'media' && (() => {
+            const tf = draftGlobal.textFileConfig ?? createDefaultTextFileConfig();
+            const tfPresetId = detectOfficialProviderPresetId(tf.protocol, tf.baseUrl);
+            const tfStatus = mediaConnStatus.text;
+            const tfModels = getPresetModelsForEndpoint(tf.protocol, tf.baseUrl);
+            const tfModelChoices = Array.from(
+              new Set([...tfModels, ...(tf.model.trim() ? [tf.model.trim()] : [])])
+            );
+            const imgCfg =
+              draftGlobal.imageGenConfig ?? createDefaultMediaEndpointConfig('image');
+            const musicCfg =
+              draftGlobal.musicGenConfig ?? createDefaultMediaEndpointConfig('music');
+            const videoCfg =
+              draftGlobal.videoGenConfig ?? createDefaultMediaEndpointConfig('video');
+
+            return (
+              <div className="space-y-3.5">
+                <p className="text-[11.5px] leading-[1.45] text-[#DCD7E5]">{t.aiMediaIntro}</p>
+
+                <div className="space-y-2.5 rounded-[8px] border border-[#5E547A] bg-[#29203B] p-3">
+                  <div>
+                    <div className="text-[12.5px] font-semibold text-[#EFEBF5]">
+                      {t.aiTextFileSectionTitle}
+                    </div>
+                    <p className="mt-0.5 text-[11px] leading-[1.4] text-[#C7BED8]">
+                      {t.aiTextFileSectionDesc}
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      data-action="global-ai-txt-mode-chat"
+                      onClick={() => updateTextFileConfig({ mode: 'chat_api' })}
+                      className={`flex cursor-pointer flex-col items-start rounded-[7px] border px-3 py-2 text-left transition-colors ${
+                        tf.mode === 'chat_api'
+                          ? 'border-[#45DDFD] bg-[#51476A] text-white'
+                          : 'border-[#5E547A] bg-[#3E365B] text-[#DCD7E5] hover:bg-[#51476A]/65'
+                      }`}
+                    >
+                      <span className="text-[11.5px] font-semibold">{t.aiTextFileModeChatApi}</span>
+                      <span className="mt-0.5 text-[10.5px] leading-[1.35] text-[#C7BED8]">
+                        {t.aiTextFileModeChatApiSub}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      data-action="global-ai-txt-mode-custom"
+                      onClick={() => updateTextFileConfig({ mode: 'custom' })}
+                      className={`flex cursor-pointer flex-col items-start rounded-[7px] border px-3 py-2 text-left transition-colors ${
+                        tf.mode === 'custom'
+                          ? 'border-[#45DDFD] bg-[#51476A] text-white'
+                          : 'border-[#5E547A] bg-[#3E365B] text-[#DCD7E5] hover:bg-[#51476A]/65'
+                      }`}
+                    >
+                      <span className="text-[11.5px] font-semibold">{t.aiTextFileModeCustom}</span>
+                      <span className="mt-0.5 text-[10.5px] leading-[1.35] text-[#C7BED8]">
+                        {t.aiTextFileModeCustomSub}
+                      </span>
+                    </button>
+                  </div>
+
+                  {tf.mode === 'custom' && (
+                    <div className="space-y-2 border-t border-[#3E365B] pt-2.5">
+                      <select
+                        data-action="global-ai-txt-preset"
+                        value={tfPresetId}
+                        onChange={(e) => {
+                          const p = getOfficialProviderPresetById(e.target.value);
+                          if (!p) {
+                            return;
+                          }
+                          updateTextFileConfig({
+                            protocol: p.protocol,
+                            baseUrl: p.baseUrl,
+                            model: p.defaultModel,
+                          });
+                        }}
+                        className="h-[34px] w-full cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-2 text-[12px] text-[#EFEBF5] outline-none focus:border-[#45DDFD]"
+                      >
+                        {AI_OFFICIAL_PROVIDER_PRESETS.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.label}
+                          </option>
+                        ))}
+                        <option value="custom">{t.aiProviderPresetCustom}</option>
+                      </select>
+
+                      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                        <select
+                          data-action="global-ai-txt-protocol"
+                          value={tf.protocol}
+                          onChange={(e) => {
+                            const nextProto = e.target.value as AiProtocol;
+                            updateTextFileConfig({
+                              protocol: nextProto,
+                              baseUrl: AI_PROTOCOL_METAS[nextProto].defaultBaseUrl,
+                              model: AI_PROTOCOL_METAS[nextProto].defaultModel,
+                            });
+                          }}
+                          className="h-[34px] w-full cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-2 text-[12px] text-[#EFEBF5] outline-none focus:border-[#45DDFD]"
+                        >
+                          <option value="openai">{t.aiProtocolOpenai}</option>
+                          <option value="deepseek">{t.aiProtocolDeepseek}</option>
+                          <option value="gemini">{t.aiProtocolGemini}</option>
+                          <option value="anthropic">{t.aiProtocolAnthropic}</option>
+                        </select>
+                        <select
+                          data-action="global-ai-txt-model-select"
+                          value={tfModelChoices.includes(tf.model) ? tf.model : ''}
+                          onChange={(e) => {
+                            if (e.target.value) {
+                              updateTextFileConfig({ model: e.target.value });
+                            }
+                          }}
+                          className="h-[34px] w-full cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-2 text-[12px] text-[#EFEBF5] outline-none focus:border-[#45DDFD]"
+                        >
+                          {tfModelChoices.map((m) => (
+                            <option key={m} value={m}>
+                              {m}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          data-action="global-ai-txt-baseurl"
+                          value={tf.baseUrl}
+                          onChange={(e) => updateTextFileConfig({ baseUrl: e.target.value })}
+                          placeholder={AI_PROTOCOL_METAS[tf.protocol].defaultBaseUrl}
+                          className="h-[34px] min-w-0 flex-1 rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateTextFileConfig({
+                              baseUrl: AI_PROTOCOL_METAS[tf.protocol].defaultBaseUrl,
+                            })
+                          }
+                          className="h-[34px] shrink-0 cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2.5 text-[11px] text-[#DCD7E5] hover:bg-[#6B6483] hover:text-white"
+                        >
+                          {t.aiResetDefaultUrl}
+                        </button>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type={showMediaKeys.text ? 'text' : 'password'}
+                          data-action="global-ai-txt-apikey"
+                          value={tf.apiKey}
+                          onChange={(e) => updateTextFileConfig({ apiKey: e.target.value })}
+                          placeholder={t.aiApiKeyPlaceholder}
+                          autoComplete="off"
+                          className="h-[34px] min-w-0 flex-1 rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setShowMediaKeys((prev) => ({ ...prev, text: !prev.text }))
+                          }
+                          className="flex h-[34px] shrink-0 cursor-pointer items-center justify-center rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2.5 text-[11px] text-[#DCD7E5] hover:bg-[#6B6483] hover:text-white"
+                        >
+                          {showMediaKeys.text ? '🙈' : '👁'}
+                        </button>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          data-action="global-ai-txt-model-input"
+                          value={tf.model}
+                          onChange={(e) => updateTextFileConfig({ model: e.target.value })}
+                          placeholder={t.aiCustomModelPlaceholder}
+                          className="h-[34px] min-w-0 flex-1 rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
+                        />
+                        <button
+                          type="button"
+                          data-action="global-ai-txt-test"
+                          disabled={testingMediaKind === 'text'}
+                          onClick={handleTestTextFileConn}
+                          className="h-[34px] shrink-0 cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2.5 text-[11px] font-medium text-[#EFEBF5] transition-colors hover:border-[#45DDFD]/60 hover:bg-[#6B6483] disabled:opacity-50"
+                        >
+                          {testingMediaKind === 'text' ? t.aiMediaTestingBtn : t.aiMediaTestBtn}
+                        </button>
+                      </div>
+
+                      {tfStatus && (
+                        <div
+                          data-testid="global-ai-txt-status"
+                          className={`flex flex-wrap items-center gap-2 text-[11px] ${
+                            tfStatus.ok ? 'text-[#45DDFD]' : 'text-[#FF9BC9]'
+                          }`}
+                        >
+                          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                            {tfStatus.text}
+                          </span>
+                          {!tfStatus.ok && tfStatus.report && onInspectErrorReport && (
+                            <button
+                              type="button"
+                              onClick={() => onInspectErrorReport(tfStatus.report!)}
+                              className="shrink-0 cursor-pointer rounded border border-[#FE55A8]/60 bg-[#3E365B] px-2 py-0.5 text-[10.5px] font-semibold text-[#FFD8EC] hover:border-[#FE55A8] hover:text-white"
+                            >
+                              {t.errorDetailsBtn}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {renderMediaApiCard(
+                  'image',
+                  t.aiMediaImageSectionTitle,
+                  t.aiMediaImageSectionDesc,
+                  imgCfg
+                )}
+                {renderMediaApiCard(
+                  'music',
+                  t.aiMediaMusicSectionTitle,
+                  t.aiMediaMusicSectionDesc,
+                  musicCfg
+                )}
+                {renderMediaApiCard(
+                  'video',
+                  t.aiMediaVideoSectionTitle,
+                  t.aiMediaVideoSectionDesc,
+                  videoCfg
+                )}
+              </div>
+            );
+          })()}
 
           {activeTab === 'api' && (
             <>
@@ -1459,8 +2176,20 @@ export function AiGlobalSettingsModal({
 
               {selectedChar && selectedCharCfg && (
                 <div className="space-y-3 border-t border-[#51476A] pt-4">
-                  <div className="text-[12.5px] font-semibold text-[#EFEBF5]">
-                    {t.aiCharPromptSectionTitle}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-[12.5px] font-semibold text-[#EFEBF5]">
+                      {t.aiCharPromptSectionTitle}
+                    </div>
+                    {onOpenAddMember && (
+                      <button
+                        type="button"
+                        data-action="settings-add-member"
+                        onClick={onOpenAddMember}
+                        className="cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#29203B] px-2.5 py-1 text-[11px] font-medium text-[#45DDFD] transition-colors hover:border-[#45DDFD]/70 hover:bg-[#51476A] hover:text-white"
+                      >
+                        + {t.addMemberSidebarBtn}
+                      </button>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap gap-1.5">
@@ -1515,7 +2244,29 @@ export function AiGlobalSettingsModal({
                       const online = isMemberOnlineForAi(selectedChar.id, members);
                       return (
                         <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
-                          <span className="font-semibold text-[#EFEBF5]">{selectedChar.name}</span>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-semibold text-[#EFEBF5]">{selectedChar.name}</span>
+                            {onOpenEditMember && (
+                              <button
+                                type="button"
+                                data-action="settings-edit-member"
+                                onClick={() => onOpenEditMember(selectedChar)}
+                                className="cursor-pointer rounded border border-[#6B6483] bg-[#29203B] px-1.5 py-0.5 text-[10.5px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#51476A] hover:text-white"
+                              >
+                                {t.editChar}
+                              </button>
+                            )}
+                            {onRemoveMember && characters.length > 1 && (
+                              <button
+                                type="button"
+                                data-action="settings-remove-member"
+                                onClick={() => onRemoveMember(selectedChar)}
+                                className="cursor-pointer rounded border border-[#FE55A8]/50 bg-[#29203B] px-1.5 py-0.5 text-[10.5px] font-medium text-[#FF9BC9] transition-colors hover:bg-[#FE55A8]/25 hover:text-white"
+                              >
+                                {t.removeCharBtn}
+                              </button>
+                            )}
+                          </div>
                           <span className="flex items-center gap-1.5 text-[#C7BED8]">
                             {!online && (
                               <>
@@ -1843,23 +2594,7 @@ export function AiGlobalSettingsModal({
                       model: cfg.model.trim() || AI_PROTOCOL_METAS[cfg.protocol].defaultModel,
                     };
                   }
-                  onApplyConfigToAllAiChats(
-                    {
-                      ...draftGlobal,
-                      baseUrl:
-                        draftGlobal.baseUrl.trim() ||
-                        AI_PROTOCOL_METAS[draftGlobal.protocol].defaultBaseUrl,
-                      apiKey: draftGlobal.apiKey.trim(),
-                      model:
-                        draftGlobal.model.trim() ||
-                        AI_PROTOCOL_METAS[draftGlobal.protocol].defaultModel,
-                      detailedMaxChars: clampDetailedMaxChars(draftGlobal.detailedMaxChars),
-                      userDisplayName: draftGlobal.userDisplayName.trim() || 'あなた',
-                      userPersona: draftGlobal.userPersona.trim(),
-                      worldviewPrompt: draftGlobal.worldviewPrompt.trim(),
-                    },
-                    cleanedCharConfigs
-                  );
+                  onApplyConfigToAllAiChats(buildCleanedGlobalConfig(), cleanedCharConfigs);
                 }}
                 className="h-[34px] cursor-pointer rounded-[6px] border border-[#45DDFD]/60 bg-[#29203B] px-3 text-[11.5px] font-medium text-[#45DDFD] transition-colors hover:bg-[#51476A] hover:text-white"
               >

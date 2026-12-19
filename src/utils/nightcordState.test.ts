@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getUiText } from './i18n';
+import { DEFAULT_AI_GLOBAL_CONFIG } from './aiClient';
 import {
   INITIAL_CHARACTERS,
   INITIAL_MESSAGES,
@@ -846,7 +847,7 @@ test('isAdminSubpageLocation, parseAnalyticsCountResponse, and NIGHTCORD_CHANGEL
 
   assert.deepEqual(
     NIGHTCORD_CHANGELOG.map((entry) => entry.version),
-    ['v2.7', 'v2.6', 'v2.5', 'v2.4', 'v2.3', 'v2.2', 'v2.1', 'v2.0']
+    ['v2.8', 'v2.7', 'v2.6', 'v2.5', 'v2.4', 'v2.3', 'v2.2', 'v2.1', 'v2.0']
   );
   for (const entry of NIGHTCORD_CHANGELOG) {
     assert.ok(entry.version);
@@ -1147,6 +1148,7 @@ test('per-conversation independent rosters, global character add/remove, per-con
       },
     },
     aiGlobalConfig: {
+      ...DEFAULT_AI_GLOBAL_CONFIG,
       useGlobalApi: true,
       protocol: 'openai' as const,
       baseUrl: 'https://api.openai.com/v1',
@@ -1170,6 +1172,7 @@ test('per-conversation independent rosters, global character add/remove, per-con
     },
   };
   const resolvedAi = resolveConversationAiConfigs(aiConvWithScopedCfg, {}, {
+    ...DEFAULT_AI_GLOBAL_CONFIG,
     useGlobalApi: false,
     protocol: 'gemini',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
@@ -1423,6 +1426,14 @@ test('privacy policy i18n, verbatim zh visit-count note, onboarding link, and si
     .privacySections.map((s) => `${s.title} ${s.body}`)
     .join('\n');
   assert.ok(zhCombined.includes('（为了统计来访数量嘛！这样很好玩儿）'));
+  assert.equal(getUiText('zh').privacyGuideHint.includes('不收集个人信息'), false);
+  assert.equal(getUiText('ja').privacyGuideHint.includes('個人情報の収集'), false);
+  assert.equal(getUiText('en').privacyGuideHint.includes('No personal info'), false);
+
+  const readmeZh = fs.readFileSync(path.join(rootDir, 'README.md'), 'utf-8');
+  assert.equal(readmeZh.includes('纳尼尼'), false);
+  assert.ok(readmeZh.includes('/downloads'));
+  assert.ok(readmeZh.includes('#stage'));
 
   const sidebarSrc = fs.readFileSync(path.join(rootDir, 'src/components/Sidebar.tsx'), 'utf-8');
   const clearIdx = sidebarSrc.indexOf('data-action="clear-local-cache"');
@@ -1438,5 +1449,187 @@ test('privacy policy i18n, verbatim zh visit-count note, onboarding link, and si
 
   const onboardingSrc = fs.readFileSync(path.join(rootDir, 'src/components/OnboardingModal.tsx'), 'utf-8');
   assert.ok(onboardingSrc.includes('data-action="onboarding-privacy"'));
+});
+
+test('AI settings naming, per-chat member management isolation, and README sync validate cleanly', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const rootDir = path.resolve(import.meta.dirname, '../..');
+
+  const expectedTitles = {
+    zh: '设置',
+    ja: '設定',
+    en: 'Settings',
+  } as const;
+  const expectedCopyAll = {
+    zh: '应用到全局',
+    ja: '全 AI 会話に適用',
+    en: 'Apply to All AI Chats',
+  } as const;
+
+  for (const lang of ['zh', 'ja', 'en'] as const) {
+    const t = getUiText(lang);
+    assert.equal(t.aiGlobalModalTitle, expectedTitles[lang]);
+    assert.equal(t.aiDropdownSettingsBtn, expectedTitles[lang]);
+    assert.equal(t.aiHeaderSettingsBtn, expectedTitles[lang]);
+    assert.ok(t.aiOpenGlobalQuickBtn.includes(expectedTitles[lang]));
+    assert.ok(t.aiGuideOpenConfigBtn.includes(expectedTitles[lang]));
+    assert.equal(t.aiGlobalCopyAllBtn, expectedCopyAll[lang]);
+    assert.ok(t.addMemberSidebarBtn.trim().length > 0);
+    assert.ok(t.editCharMenuBtn.trim().length > 0);
+    assert.ok(t.charEditorCreateTitle.trim().length > 0);
+    assert.ok(t.charEditorEditTitle.trim().length > 0);
+    assert.ok(t.charEditorScopedHint('Demo').includes('Demo'));
+    for (const label of [
+      t.aiGlobalModalTitle,
+      t.aiDropdownSettingsBtn,
+      t.aiHeaderSettingsBtn,
+      t.aiOpenGlobalQuickBtn,
+      t.aiGuideOpenConfigBtn,
+    ]) {
+      assert.equal(label.includes('全局'), false);
+      assert.equal(label.includes('Global'), false);
+      assert.equal(label.includes('全体'), false);
+    }
+  }
+
+  // upsertCharacter preserves caller-provided id for per-chat AI member creation
+  const upsertRes = upsertCharacter(INITIAL_CHARACTERS, {
+    id: 'custom_rin',
+    name: 'リン',
+    avatarType: 'amia',
+  });
+  const createdRin = upsertRes.saved;
+  assert.ok(createdRin);
+  assert.equal(createdRin?.id, 'custom_rin');
+  assert.equal(createdRin?.name, 'リン');
+  assert.equal(upsertRes.characters.some((c) => c.id === 'custom_rin'), true);
+
+  // Per-chat AI conversation roster updates stay isolated unless applied globally
+  const aiChatA = createNewConversation('AI房间A', true, new Date('2026-12-15T00:00:00Z'))!;
+  const aiChatB = createNewConversation('AI房间B', true, new Date('2026-12-15T00:01:00Z'))!;
+  assert.ok(aiChatA && aiChatB);
+  let conversations = [aiChatA, aiChatB];
+
+  conversations = updateConversationRoster(
+    conversations,
+    aiChatA.id,
+    INITIAL_CHARACTERS,
+    INITIAL_VOICE_MEMBERS,
+    'k',
+    ({ characters, members, activeCharacterId }) => {
+      const res = upsertCharacter(characters, {
+        id: 'custom_rin',
+        name: 'リン',
+        avatarType: 'amia',
+      });
+      const nextMems = res.saved ? syncUpsertMemberFromCharacter(members, res.saved) : members;
+      return { characters: res.characters, members: nextMems, activeCharacterId };
+    }
+  );
+
+  const rosterA1 = resolveConversationRoster(conversations[0], INITIAL_CHARACTERS, INITIAL_VOICE_MEMBERS, 'k');
+  const rosterB1 = resolveConversationRoster(conversations[1], INITIAL_CHARACTERS, INITIAL_VOICE_MEMBERS, 'k');
+  assert.equal(rosterA1.characters.some((c) => c.id === 'custom_rin'), true);
+  assert.equal(rosterA1.members.some((m) => m.id === 'custom_rin'), true);
+  assert.equal(rosterB1.characters.some((c) => c.id === 'custom_rin'), false);
+  assert.equal(rosterB1.members.some((m) => m.id === 'custom_rin'), false);
+
+  // Scoped remove leaves other AI chats untouched
+  conversations = updateConversationRoster(
+    conversations,
+    aiChatA.id,
+    INITIAL_CHARACTERS,
+    INITIAL_VOICE_MEMBERS,
+    'k',
+    ({ characters, members, activeCharacterId }) => {
+      const res = removeCharacterAndMember(characters, members, activeCharacterId, 'custom_rin');
+      return {
+        characters: res.characters,
+        members: res.members,
+        activeCharacterId: res.activeCharacterId,
+      };
+    }
+  );
+  assert.equal(
+    resolveConversationRoster(conversations[0], INITIAL_CHARACTERS, INITIAL_VOICE_MEMBERS, 'k').characters.some(
+      (c) => c.id === 'custom_rin'
+    ),
+    false
+  );
+  assert.equal(
+    resolveConversationRoster(conversations[1], INITIAL_CHARACTERS, INITIAL_VOICE_MEMBERS, 'k').characters.length,
+    INITIAL_CHARACTERS.length
+  );
+
+  // Optional global apply syncs across all conversations when requested
+  const globalSynced = applyCharacterGlobally(
+    conversations,
+    createdRin!,
+    INITIAL_CHARACTERS,
+    INITIAL_VOICE_MEMBERS,
+    'k'
+  ).conversations;
+  assert.equal(
+    resolveConversationRoster(globalSynced[0], INITIAL_CHARACTERS, INITIAL_VOICE_MEMBERS, 'k').characters.some(
+      (c) => c.id === 'custom_rin'
+    ),
+    true
+  );
+  assert.equal(
+    resolveConversationRoster(globalSynced[1], INITIAL_CHARACTERS, INITIAL_VOICE_MEMBERS, 'k').characters.some(
+      (c) => c.id === 'custom_rin'
+    ),
+    true
+  );
+
+  const readmeZh = fs.readFileSync(path.join(rootDir, 'README.md'), 'utf-8');
+  const readmeJa = fs.readFileSync(path.join(rootDir, 'README.ja.md'), 'utf-8');
+  const readmeEn = fs.readFileSync(path.join(rootDir, 'README.en.md'), 'utf-8');
+
+  assert.ok(readmeZh.includes('设置（蓝色圆点）与成员管理'));
+  assert.ok(readmeZh.includes('应用到全局'));
+  assert.equal(readmeZh.includes('AI 全局设置'), false);
+
+  assert.ok(readmeJa.includes('設定（青い点）と会話ごとのメンバー管理'));
+  assert.ok(readmeJa.includes('全 AI 会話に適用'));
+  assert.equal(readmeJa.includes('AI 全体設定'), false);
+
+  assert.ok(readmeEn.includes('Settings (Cyan Dot) & Per-Chat Member Management'));
+  assert.ok(readmeEn.includes('Apply to All AI Chats'));
+  assert.equal(readmeEn.includes('AI Global Settings'), false);
+});
+
+test('computeVisualViewportLayout strictly clamps height and offsetTop within layout viewport bounds', () => {
+  const clamped = computeVisualViewportLayout({
+    layoutHeight: 844,
+    visualHeight: 920,
+    visualOffsetTop: 50,
+    hasFocusedInput: true,
+  });
+  assert.equal(clamped.keyboardOpen, false);
+  assert.equal(clamped.heightPx, null);
+  assert.equal(clamped.offsetTopPx, 0);
+
+  const shrunkClampedOffset = computeVisualViewportLayout({
+    layoutHeight: 844,
+    visualHeight: 460,
+    visualOffsetTop: 500,
+    hasFocusedInput: true,
+  });
+  assert.equal(shrunkClampedOffset.keyboardOpen, true);
+  assert.equal(shrunkClampedOffset.heightPx, 460);
+  assert.equal(shrunkClampedOffset.offsetTopPx, 384);
+  assert.ok(shrunkClampedOffset.offsetTopPx + (shrunkClampedOffset.heightPx ?? 0) <= 844);
+
+  const tinyHeightClamped = computeVisualViewportLayout({
+    layoutHeight: 844,
+    visualHeight: 80,
+    visualOffsetTop: 10,
+    hasFocusedInput: true,
+  });
+  assert.equal(tinyHeightClamped.keyboardOpen, true);
+  assert.equal(tinyHeightClamped.heightPx, 220);
+  assert.equal(tinyHeightClamped.offsetTopPx, 10);
 });
 

@@ -411,7 +411,7 @@ export function ErrorDiagnosticsModal({ report, lang, onClose }: ErrorDiagnostic
                 {report.httpStatus ? ` / HTTP ${report.httpStatus}` : ''}
               </span>
             </div>
-            <pre className="nc-scroll mt-2 max-h-[180px] overflow-auto whitespace-pre-wrap break-all rounded-[6px] border border-[#2C2946] bg-[#1F1830] p-3 font-mono text-[11px] leading-[1.45] text-[#E2DCEB]">
+            <pre className="nc-scroll nc-selectable-text mt-2 max-h-[180px] overflow-auto whitespace-pre-wrap break-all rounded-[6px] border border-[#2C2946] bg-[#1F1830] p-3 font-mono text-[11px] leading-[1.45] text-[#E2DCEB]">
               {report.technicalMessage || '(none)'}
             </pre>
           </section>
