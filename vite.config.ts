@@ -8,17 +8,25 @@ import { defineConfig, type UserConfig } from 'vite';
 // 使用 ESM 兼容方式解析根目录路径，避免 Vite 8 原生配置加载报错或警告
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 
-function readValidatedWebVersionJson(): string {
+const WEB_VERSION_RE = /^v?\d+\.\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?$/i;
+
+function readValidatedWebVersionInfo(): { raw: string; version: string } {
   const versionPath = path.resolve(rootDir, 'version.json');
   const raw = fs.readFileSync(versionPath, 'utf-8');
   const parsed = JSON.parse(raw) as { version?: unknown; platforms?: unknown };
-  if (!parsed || typeof parsed.version !== 'string' || !parsed.version.trim()) {
-    throw new Error('Root version.json must contain a non-empty "version" string.');
+  if (!parsed || typeof parsed.version !== 'string' || !WEB_VERSION_RE.test(parsed.version.trim())) {
+    throw new Error(
+      'Root version.json must contain a valid 3- or 4-segment "version" string (e.g. "2.7.5" or "2.7.6.1").'
+    );
   }
   if (parsed.platforms !== undefined) {
     throw new Error('Root version.json must stay dedicated to web builds (without "platforms").');
   }
-  return raw;
+  return { raw, version: parsed.version.trim() };
+}
+
+function readValidatedWebVersionJson(): string {
+  return readValidatedWebVersionInfo().raw;
 }
 
 function setCommonCorsAndNoStoreHeaders(
@@ -141,7 +149,11 @@ function registerWebVersionMiddleware(middlewares: {
 }
 
 export default defineConfig((): UserConfig => {
+  const { version: webVersion } = readValidatedWebVersionInfo();
   return {
+    define: {
+      __NIGHTCORD_WEB_VERSION__: JSON.stringify(webVersion),
+    },
     plugins: [
       react(),
       tailwindcss(),

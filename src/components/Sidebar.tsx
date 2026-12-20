@@ -10,6 +10,11 @@ import type {
   UiLanguage,
   VoiceMember,
 } from '../types/nightcord';
+import {
+  formatVersionDisplay,
+  isNewerAppVersion,
+  isValidAppVersion,
+} from '../utils/appVersion';
 import { createErrorDiagnosticReport } from '../utils/errorDiagnostics';
 import { getUiText } from '../utils/i18n';
 import {
@@ -148,6 +153,39 @@ export const Sidebar = memo(function Sidebar({
   const longPressTimerRef = useRef<number | null>(null);
   const pressOriginRef = useRef<{ x: number; y: number } | null>(null);
   const longPressTriggeredRef = useRef(false);
+  const bundledVersion =
+    typeof __NIGHTCORD_WEB_VERSION__ === 'string' && isValidAppVersion(__NIGHTCORD_WEB_VERSION__)
+      ? __NIGHTCORD_WEB_VERSION__
+      : '2.7.5';
+  const [liveVersion, setLiveVersion] = useState<string>(bundledVersion);
+  const [updateAvailableVersion, setUpdateAvailableVersion] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!serverMenuOpen || typeof fetch !== 'function') {
+      return;
+    }
+    let active = true;
+    fetch(`/version.json?_ts=${Date.now()}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { version?: unknown } | null) => {
+        if (!active || !data || !isValidAppVersion(data.version)) {
+          return;
+        }
+        const remote = data.version.trim();
+        if (isNewerAppVersion(bundledVersion, remote)) {
+          setUpdateAvailableVersion(remote);
+        } else {
+          setUpdateAvailableVersion(null);
+          setLiveVersion(bundledVersion);
+        }
+      })
+      .catch(() => {
+        // Keep bundled version silently when offline
+      });
+    return () => {
+      active = false;
+    };
+  }, [serverMenuOpen, bundledVersion]);
 
   const onlineMembers = members.filter((m) => m.status === 'online');
   const voiceMembers = members.filter((m) => m.status === 'voice');
@@ -1237,6 +1275,23 @@ export const Sidebar = memo(function Sidebar({
                   </button>
                 </div>
               )}
+
+              <div
+                data-testid="dropdown-app-version"
+                className="mt-1.5 flex items-center justify-center gap-1.5 text-[10px] tracking-[0.02em] text-[#8F87A3]"
+              >
+                <span className="tabular-nums">{formatVersionDisplay(liveVersion)}</span>
+                {updateAvailableVersion && (
+                  <button
+                    type="button"
+                    data-action="dropdown-version-upgrade"
+                    onClick={() => window.location.reload()}
+                    className="cursor-pointer rounded border border-[#45DDFD]/45 bg-[#322B4A] px-1.5 py-px text-[9.5px] font-medium text-[#45DDFD] transition-colors hover:bg-[#51476A] hover:text-white"
+                  >
+                    → {formatVersionDisplay(updateAvailableVersion)}
+                  </button>
+                )}
+              </div>
             </div>
           )}
         </div>

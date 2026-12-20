@@ -24,6 +24,7 @@ interface PlaybackSetupModalProps {
   onClearStatusEvents: () => void;
   onCancel: () => void;
   onStart: (config: PlaybackConfig) => void;
+  onOpenVideoExport?: (config: PlaybackConfig) => void;
 }
 
 const SPEED_SCALES = [10, 30, 60, 120, 300];
@@ -58,6 +59,7 @@ export function PlaybackSetupModal({
   onClearStatusEvents,
   onCancel,
   onStart,
+  onOpenVideoExport,
 }: PlaybackSetupModalProps) {
   const [pacingMode, setPacingMode] = useState<PlaybackPacingMode>('timeline');
   const [timelineSubMode, setTimelineSubMode] =
@@ -107,22 +109,24 @@ export function PlaybackSetupModal({
     return t.statusOfflineBtn;
   };
 
+  const buildConfig = (): PlaybackConfig => ({
+    pacingMode,
+    timelineSubMode,
+    timelineScale,
+    evenIntervalSec: Math.min(60, Math.max(0.5, evenIntervalSec)),
+    startIndex: hasMessages
+      ? Math.min(Math.max(0, startIndex), Math.max(0, messages.length - 1))
+      : 0,
+    anchorToToday,
+    includeStatusEvents,
+  });
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!canStart) {
       return;
     }
-    onStart({
-      pacingMode,
-      timelineSubMode,
-      timelineScale,
-      evenIntervalSec: Math.min(60, Math.max(0.5, evenIntervalSec)),
-      startIndex: hasMessages
-        ? Math.min(Math.max(0, startIndex), Math.max(0, messages.length - 1))
-        : 0,
-      anchorToToday,
-      includeStatusEvents,
-    });
+    onStart(buildConfig());
   };
 
   return (
@@ -463,27 +467,50 @@ export function PlaybackSetupModal({
           )}
         </div>
 
-        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-[#2C2946] bg-[#322B4A] px-4 py-3">
-          <button
-            type="button"
-            data-action="playback-cancel"
-            onClick={onCancel}
-            className="cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-3.5 py-1.5 text-[12.5px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#51476A] hover:text-white"
-          >
-            {t.cancel}
-          </button>
-          <button
-            type="submit"
-            data-action="playback-start"
-            disabled={!canStart}
-            className={`rounded-[6px] px-4 py-1.5 text-[12.5px] font-bold transition-colors ${
-              canStart
-                ? 'cursor-pointer bg-[#FE55A8] text-[#29203B] hover:brightness-110'
-                : 'cursor-not-allowed bg-[#51476A] text-[#9A90AC]'
-            }`}
-          >
-            {t.playbackStartBtn}
-          </button>
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#2C2946] bg-[#322B4A] px-4 py-3">
+          {onOpenVideoExport ? (
+            <button
+              type="button"
+              data-action="playback-open-video-export"
+              disabled={!canStart}
+              onClick={() => {
+                if (canStart) {
+                  onOpenVideoExport(buildConfig());
+                }
+              }}
+              className={`rounded-[6px] border px-3 py-1.5 text-[12px] font-semibold transition-colors ${
+                canStart
+                  ? 'cursor-pointer border-[#45DDFD]/70 bg-[#29203B] text-[#45DDFD] hover:bg-[#45DDFD]/15'
+                  : 'cursor-not-allowed border-[#5E547A] bg-[#3E365B] text-[#9A90AC]'
+              }`}
+            >
+              {t.playbackExportVideoBtn}
+            </button>
+          ) : (
+            <span />
+          )}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              data-action="playback-cancel"
+              onClick={onCancel}
+              className="cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-3.5 py-1.5 text-[12.5px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#51476A] hover:text-white"
+            >
+              {t.cancel}
+            </button>
+            <button
+              type="submit"
+              data-action="playback-start"
+              disabled={!canStart}
+              className={`rounded-[6px] px-4 py-1.5 text-[12.5px] font-bold transition-colors ${
+                canStart
+                  ? 'cursor-pointer bg-[#FE55A8] text-[#29203B] hover:brightness-110'
+                  : 'cursor-not-allowed bg-[#51476A] text-[#9A90AC]'
+              }`}
+            >
+              {t.playbackStartBtn}
+            </button>
+          </div>
         </div>
       </form>
     </div>

@@ -519,6 +519,42 @@ export interface UiText {
   aiShellFileActionHint: string;
   aiAudioPlayLabel: string;
   aiAudioPauseLabel: string;
+  playbackExportVideoBtn: string;
+  videoExportTitle: string;
+  videoExportSubtitle: string;
+  videoExportLayoutLabel: string;
+  videoExportDesktopLabel: string;
+  videoExportDesktopSub: string;
+  videoExportMobileLabel: string;
+  videoExportMobileSub: string;
+  videoExportResolutionLabel: string;
+  videoExportFpsLabel: string;
+  videoExportFormatLabel: string;
+  videoExportAudioLabel: string;
+  videoExportAudioSub: string;
+  videoExportInheritedTitle: string;
+  videoExportInheritedSummary: (steps: number, durationText: string, pacingText: string) => string;
+  videoExportStartBtn: string;
+  videoExportCancelBtn: string;
+  videoExportDownloadBtn: string;
+  videoExportRetryBtn: string;
+  videoExportCloseBtn: string;
+  videoExportPreparingLabel: string;
+  videoExportProgressLabel: (percent: number) => string;
+  videoExportEtaLabel: (eta: string) => string;
+  videoExportDoneLabel: (filename: string, sizeText: string) => string;
+  videoExportCancelledLabel: string;
+  videoExportUnsupportedHint: string;
+  videoExportCompatibilityNote: string;
+  videoExportNoFormatsError: string;
+  videoExportFailedPrefix: string;
+  videoExportNoContentError: string;
+  videoExportPacingTimelineExact: string;
+  videoExportPacingTimelineScale: (scale: number) => string;
+  videoExportPacingEven: (sec: number) => string;
+  videoExportAudioCountNote: (count: number) => string;
+  videoExportAudioNoneNote: string;
+  videoExportRealDurationNote: string;
 }
 
 const JA_TEXT: UiText = {
@@ -1101,6 +1137,43 @@ const JA_TEXT: UiText = {
   aiShellFileActionHint: 'プロンプトをコピーして再利用できます。',
   aiAudioPlayLabel: '再生',
   aiAudioPauseLabel: '一時停止',
+  playbackExportVideoBtn: '動画を書き出し',
+  videoExportTitle: '再生動画を書き出し',
+  videoExportSubtitle: '実際の Nightcord 画面・コンポーネント・自動再生設定をそのまま動画化します。',
+  videoExportLayoutLabel: '画面スタイル',
+  videoExportDesktopLabel: 'PC スタイル (16:9)',
+  videoExportDesktopSub: 'サイドバー・会話・メンバー・入力欄をそのまま再現',
+  videoExportMobileLabel: 'スマホスタイル (9:16)',
+  videoExportMobileSub: 'モバイル縦画面のレイアウトと間隔をそのまま再現',
+  videoExportResolutionLabel: '解像度',
+  videoExportFpsLabel: 'フレームレート',
+  videoExportFormatLabel: '形式 / コーデック',
+  videoExportAudioLabel: '音声を含める',
+  videoExportAudioSub: 'ローカル保存のボイス・音声ファイルをタイムライン同期で合成',
+  videoExportInheritedTitle: '引き継ぐ自動再生設定',
+  videoExportInheritedSummary: (steps, durationText, pacingText) =>
+    `${pacingText} · 全 ${steps} ステップ · 推定約 ${durationText}`,
+  videoExportStartBtn: '書き出し開始',
+  videoExportCancelBtn: 'キャンセル',
+  videoExportDownloadBtn: '動画ファイルを保存',
+  videoExportRetryBtn: 'もう一度書き出す',
+  videoExportCloseBtn: '閉じる',
+  videoExportPreparingLabel: 'レンダリング環境と素材を準備中...',
+  videoExportProgressLabel: (percent) => `書き出し中 ${percent}%`,
+  videoExportEtaLabel: (eta) => `残り目安 ${eta}`,
+  videoExportDoneLabel: (filename, sizeText) => `完了：${filename}（${sizeText}）`,
+  videoExportCancelledLabel: '書き出しをキャンセルしました',
+  videoExportUnsupportedHint: 'このブラウザ環境では動画エンコードに必要な API（MediaRecorder / captureStream）または対応コーデックが見つかりません。',
+  videoExportCompatibilityNote: '検出済みのブラウザ標準エンコーダーのみ表示されます。拡張子の偽装は行いません。',
+  videoExportNoFormatsError: '利用可能な動画エンコード形式が検出されませんでした。',
+  videoExportFailedPrefix: '書き出しに失敗しました',
+  videoExportNoContentError: '書き出せるメッセージまたは状態イベントがありません。',
+  videoExportPacingTimelineExact: '完全実時間流速',
+  videoExportPacingTimelineScale: (scale) => `等比例流速 (${scale}×)`,
+  videoExportPacingEven: (sec) => `固定間隔 (${sec}s)`,
+  videoExportAudioCountNote: (count) => `ローカル音声 ${count} 件を合成予定`,
+  videoExportAudioNoneNote: '同期可能なローカル音声なし',
+  videoExportRealDurationNote: '実際のエンコード時間は動画の長さと解像度に応じて変動します。',
 };
 
 const ZH_TEXT: UiText = {
@@ -1674,6 +1747,43 @@ const ZH_TEXT: UiText = {
   aiShellFileActionHint: '你可以复制上面的提示词手动使用。',
   aiAudioPlayLabel: '播放',
   aiAudioPauseLabel: '暂停',
+  playbackExportVideoBtn: '导出视频',
+  videoExportTitle: '导出成果视频',
+  videoExportSubtitle: '直接渲染真实的 Nightcord 界面组件与自动播放时间线，无需手动录屏。',
+  videoExportLayoutLabel: '画面样式',
+  videoExportDesktopLabel: '电脑样式 (16:9)',
+  videoExportDesktopSub: '完整保留侧边栏、顶栏、聊天区、成员与输入区',
+  videoExportMobileLabel: '手机样式 (9:16)',
+  videoExportMobileSub: '完整还原手机端竖屏导航、布局与间距',
+  videoExportResolutionLabel: '分辨率',
+  videoExportFpsLabel: '帧率',
+  videoExportFormatLabel: '视频格式 / 编码',
+  videoExportAudioLabel: '保留音频',
+  videoExportAudioSub: '将本地语音与音频附件按时间线同步混入视频',
+  videoExportInheritedTitle: '沿用的自动播放设置',
+  videoExportInheritedSummary: (steps, durationText, pacingText) =>
+    `${pacingText} · 共 ${steps} 步 · 预计片长约 ${durationText}`,
+  videoExportStartBtn: '开始导出',
+  videoExportCancelBtn: '取消导出',
+  videoExportDownloadBtn: '保存视频文件',
+  videoExportRetryBtn: '重新导出',
+  videoExportCloseBtn: '关闭',
+  videoExportPreparingLabel: '正在准备独立渲染环境与本地素材...',
+  videoExportProgressLabel: (percent) => `正在导出 ${percent}%`,
+  videoExportEtaLabel: (eta) => `预计剩余 ${eta}`,
+  videoExportDoneLabel: (filename, sizeText) => `导出完成：${filename}（${sizeText}）`,
+  videoExportCancelledLabel: '已取消导出',
+  videoExportUnsupportedHint: '当前浏览器环境缺少视频编码能力（MediaRecorder / captureStream）或没有可用的视频编码器。',
+  videoExportCompatibilityNote: '仅列出当前浏览器真实支持的封装格式与编码器，不会通过改后缀伪装格式。',
+  videoExportNoFormatsError: '未检测到当前浏览器支持的视频编码格式。',
+  videoExportFailedPrefix: '导出失败',
+  videoExportNoContentError: '当前没有可导出的消息或状态事件。',
+  videoExportPacingTimelineExact: '完全实时间流速',
+  videoExportPacingTimelineScale: (scale) => `等比例流速 (${scale}×)`,
+  videoExportPacingEven: (sec) => `固定间隔 (${sec}s)`,
+  videoExportAudioCountNote: (count) => `将同步合成 ${count} 条本地音频`,
+  videoExportAudioNoneNote: '当前对话暂无可合成的本地音频',
+  videoExportRealDurationNote: '实际导出耗时取决于视频片长、分辨率与设备编码性能。',
 };
 
 const EN_TEXT: UiText = {
@@ -2247,6 +2357,43 @@ const EN_TEXT: UiText = {
   aiShellFileActionHint: 'You can copy the prompt above to reuse it.',
   aiAudioPlayLabel: 'Play',
   aiAudioPauseLabel: 'Pause',
+  playbackExportVideoBtn: 'Export Video',
+  videoExportTitle: 'Export Playback Video',
+  videoExportSubtitle: 'Renders the real Nightcord UI components and auto-playback timeline without screen recording.',
+  videoExportLayoutLabel: 'Layout Style',
+  videoExportDesktopLabel: 'Desktop (16:9)',
+  videoExportDesktopSub: 'Full sidebar, header, chat stream, members, and composer',
+  videoExportMobileLabel: 'Mobile (9:16)',
+  videoExportMobileSub: 'Real portrait mobile header, spacing, and chat layout',
+  videoExportResolutionLabel: 'Resolution',
+  videoExportFpsLabel: 'Frame Rate',
+  videoExportFormatLabel: 'Format / Codec',
+  videoExportAudioLabel: 'Include Audio',
+  videoExportAudioSub: 'Mixes local voice notes and audio attachments synced to timeline',
+  videoExportInheritedTitle: 'Inherited Playback Settings',
+  videoExportInheritedSummary: (steps, durationText, pacingText) =>
+    `${pacingText} · ${steps} steps · est. length ${durationText}`,
+  videoExportStartBtn: 'Start Export',
+  videoExportCancelBtn: 'Cancel Export',
+  videoExportDownloadBtn: 'Save Video File',
+  videoExportRetryBtn: 'Export Again',
+  videoExportCloseBtn: 'Close',
+  videoExportPreparingLabel: 'Preparing isolated renderer and local assets...',
+  videoExportProgressLabel: (percent) => `Exporting ${percent}%`,
+  videoExportEtaLabel: (eta) => `ETA ${eta}`,
+  videoExportDoneLabel: (filename, sizeText) => `Done: ${filename} (${sizeText})`,
+  videoExportCancelledLabel: 'Export cancelled',
+  videoExportUnsupportedHint: 'This browser lacks required encoding APIs (MediaRecorder / captureStream) or supported video codecs.',
+  videoExportCompatibilityNote: 'Only container and codec combinations genuinely supported by this browser are listed.',
+  videoExportNoFormatsError: 'No supported video encoding format was detected.',
+  videoExportFailedPrefix: 'Export failed',
+  videoExportNoContentError: 'There are no messages or status events to export.',
+  videoExportPacingTimelineExact: 'Real-time pacing',
+  videoExportPacingTimelineScale: (scale) => `Proportional (${scale}×)`,
+  videoExportPacingEven: (sec) => `Fixed interval (${sec}s)`,
+  videoExportAudioCountNote: (count) => `${count} local audio track(s) queued`,
+  videoExportAudioNoneNote: 'No local audio tracks in this conversation',
+  videoExportRealDurationNote: 'Actual export duration depends on playback length, resolution, and device encoder speed.',
 };
 
 export function getUiText(lang: UiLanguage): UiText {

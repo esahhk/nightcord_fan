@@ -21,6 +21,7 @@ import { PrivacyModal } from './components/PrivacyModal';
 import { Sidebar } from './components/Sidebar';
 import { SoftwareDownloadPage } from './components/SoftwareDownloadPage';
 import { UiTemplateSubpage } from './components/UiTemplateSubpage';
+import { VideoExportModal } from './components/VideoExportModal';
 import type {
   AiAutoChatConfig,
   AiCharacterConfig,
@@ -301,6 +302,7 @@ export default function App({ actions }: AppProps) {
   const [clearCacheOpen, setClearCacheOpen] = useState(false);
   const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
   const [playbackModalOpen, setPlaybackModalOpen] = useState(false);
+  const [videoExportConfig, setVideoExportConfig] = useState<PlaybackConfig | null>(null);
   const [playbackConfig, setPlaybackConfig] = useState<PlaybackConfig | null>(null);
   const [playbackCursor, setPlaybackCursor] = useState<number | null>(null);
   const [playbackBaseNow, setPlaybackBaseNow] = useState<Date | null>(null);
@@ -4707,6 +4709,26 @@ export default function App({ actions }: AppProps) {
         onClearStatusEvents={handleClearStatusEvents}
         onCancel={() => setPlaybackModalOpen(false)}
         onStart={handleStartPlayback}
+        onOpenVideoExport={(cfg) => {
+          setPlaybackModalOpen(false);
+          setVideoExportConfig(cfg);
+        }}
+      />
+
+      <VideoExportModal
+        lang={lang}
+        playbackConfig={videoExportConfig}
+        conversation={activeConversation}
+        messages={activeConversation.messages}
+        statusEvents={activeConversation.statusEvents ?? []}
+        members={effectiveMembers}
+        characters={effectiveCharacters}
+        activeCharacter={effectiveActiveCharacter}
+        suggestedStatusTime={suggestedStatusTime}
+        initialVoiceExpanded={effectiveVoiceExpanded}
+        initialOfflineExpanded={effectiveOfflineExpanded}
+        onClose={() => setVideoExportConfig(null)}
+        onNotify={showToast}
       />
 
       <ImageSendModal
