@@ -376,6 +376,7 @@ export const ChatArea = memo(function ChatArea({
               <Fragment key={msg.id}>
                 {msg.dividerBefore && (
                   <div
+                    data-divider-for-message-id={msg.id}
                     className={`my-[3px] flex items-center gap-3.5 ${
                       shouldAnimate ? 'nc-msg-enter' : ''
                     }`}

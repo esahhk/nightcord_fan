@@ -122,6 +122,8 @@ export const CharacterAvatar = memo(function CharacterAvatar({
       <span
         className={`relative inline-flex shrink-0 items-center justify-center ${className}`}
         style={{ width: size, height: size }}
+        data-testid="avatar-custom"
+        data-avatar-media-id={customAvatarMediaId}
       >
         <img
           src={customUrl}

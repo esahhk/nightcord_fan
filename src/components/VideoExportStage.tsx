@@ -1,4 +1,5 @@
-import { forwardRef, useEffect } from 'react';
+import { forwardRef, memo, useLayoutEffect } from 'react';
+import type { FormEvent } from 'react';
 import type {
   CharacterProfile,
   ChatMessage,
@@ -32,6 +33,7 @@ interface VideoExportStageProps {
 }
 
 const NOOP = () => {};
+const NOOP_SUBMIT = (e: FormEvent) => e.preventDefault();
 const EMPTY_CUSTOM_TIME: CustomMessageTime = {
   enabled: false,
   year: 2026,
@@ -40,8 +42,8 @@ const EMPTY_CUSTOM_TIME: CustomMessageTime = {
   time: '00:00',
 };
 
-export const VideoExportStage = forwardRef<HTMLDivElement, VideoExportStageProps>(
-  function VideoExportStage(
+export const VideoExportStage = memo(
+  forwardRef<HTMLDivElement, VideoExportStageProps>(function VideoExportStage(
     {
       layout,
       viewportWidth,
@@ -62,16 +64,17 @@ export const VideoExportStage = forwardRef<HTMLDivElement, VideoExportStageProps
     },
     ref
   ) {
-    // Keep the offscreen stage scrolled to the newest message just like live auto-playback
-    useEffect(() => {
+    // Keep the offscreen stage synchronously pinned to the newest message before snapshot reads
+    useLayoutEffect(() => {
       if (!ref || typeof ref === 'function' || !ref.current) {
         return;
       }
-      const stream = ref.current.querySelector('.nc-scroll') as HTMLElement | null;
+      const stream = ref.current.querySelector('[data-testid="message-stream"]') as HTMLElement | null;
       if (stream) {
+        stream.style.scrollBehavior = 'auto';
         stream.scrollTop = stream.scrollHeight;
       }
-    }, [messages.length, ref]);
+    }, [messages.length, layout, viewportWidth, viewportHeight, ref]);
 
     return (
       <div
@@ -88,8 +91,45 @@ export const VideoExportStage = forwardRef<HTMLDivElement, VideoExportStageProps
           zIndex: -1,
         }}
       >
+        <style>{`
+          [data-testid^="video-export-stage-"] .nc-scroll {
+            scroll-behavior: auto !important;
+          }
+          ${
+            layout === 'desktop'
+              ? `
+            [data-testid="video-export-stage-desktop"] aside {
+              position: relative !important;
+              top: 0 !important;
+              left: 0 !important;
+              right: auto !important;
+              bottom: auto !important;
+              width: 228px !important;
+              min-width: 228px !important;
+              max-width: 228px !important;
+              height: 100% !important;
+              transform: none !important;
+              translate: none !important;
+              --tw-translate-x: 0px !important;
+              --tw-translate-y: 0px !important;
+              transition: none !important;
+            }
+            [data-testid="video-export-stage-desktop"] [data-action="sidebar-open"] {
+              display: none !important;
+            }`
+              : `
+            [data-testid="video-export-stage-mobile"] [data-action="sidebar-open"] {
+              display: flex !important;
+            }
+            [data-testid="video-export-stage-mobile"] main > header {
+              padding-left: 10px !important;
+              padding-right: 10px !important;
+            }`
+          }
+        `}</style>
         <div
           ref={ref}
+          data-nc-export-root="true"
           data-testid={`video-export-stage-${layout}`}
           style={{
             width: `${viewportWidth}px`,
@@ -99,6 +139,7 @@ export const VideoExportStage = forwardRef<HTMLDivElement, VideoExportStageProps
             flexDirection: 'column',
             backgroundColor: '#3E365B',
             color: '#EFEBF5',
+            fontSize: '16px',
           }}
         >
           {/* Real Nightcord window bar */}
@@ -163,7 +204,7 @@ export const VideoExportStage = forwardRef<HTMLDivElement, VideoExportStageProps
               animatedFromIndex={animatedFromIndex}
               onOpenSidebar={NOOP}
               onInputChange={NOOP}
-              onSubmitMessage={(e) => e.preventDefault()}
+              onSubmitMessage={NOOP_SUBMIT}
               onChatHeaderClick={NOOP}
               onMessageClick={NOOP}
               onDeleteMessage={NOOP}
@@ -187,5 +228,5 @@ export const VideoExportStage = forwardRef<HTMLDivElement, VideoExportStageProps
         </div>
       </div>
     );
-  }
+  })
 );

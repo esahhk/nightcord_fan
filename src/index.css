@@ -127,6 +127,7 @@
 
 .nc-msg-enter {
   animation: ncMsgEnter 320ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  will-change: transform, opacity;
 }
 
 .nc-modal-enter {

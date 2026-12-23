@@ -84,11 +84,81 @@ export function computeRecommendedVideoBitrate(
   height: number,
   fps: VideoExportFps
 ): number {
-  const pixels = width * height;
-  const fpsFactor = fps >= 60 ? 1.45 : 1.0;
-  // Crisp UI text & sharp borders benefit from healthy bitrate relative to pixel count
-  const raw = Math.round(pixels * 3.8 * fpsFactor);
-  return Math.max(1_500_000, Math.min(35_000_000, raw));
+  const pixels = Math.max(1, width * height);
+  const fpsFactor = fps >= 60 ? 1.32 : 1.0;
+  // Flat dark UI screen recordings stay razor-sharp at moderate bitrates without choking
+  // software VP9/H.264 encoders at 1080p, 1440p, and 2160p @ 60fps.
+  const bitsPerPixel =
+    pixels >= 3840 * 2160
+      ? 1.45
+      : pixels >= 2560 * 1440
+        ? 1.85
+        : pixels >= 1920 * 1080
+          ? 2.25
+          : pixels >= 1280 * 720
+            ? 2.85
+            : 3.4;
+  const raw = Math.round(pixels * bitsPerPixel * fpsFactor);
+  return Math.max(1_000_000, Math.min(18_000_000, raw));
+}
+
+export function selectFormatForAudioPresence(
+  activeFormat: SupportedVideoFormat,
+  supportedFormats: readonly SupportedVideoFormat[],
+  hasAudioTrack: boolean
+): SupportedVideoFormat {
+  if (hasAudioTrack) {
+    return activeFormat;
+  }
+  const hasAudioCodec = (mime: string): boolean => /\b(opus|vorbis|mp4a|aac|flac|mp3)\b/i.test(mime);
+  if (!hasAudioCodec(activeFormat.mimeType)) {
+    return activeFormat;
+  }
+  const sameContainerVideoOnly = supportedFormats.find(
+    (fmt) => fmt.container === activeFormat.container && !hasAudioCodec(fmt.mimeType)
+  );
+  if (sameContainerVideoOnly) {
+    return sameContainerVideoOnly;
+  }
+  return activeFormat;
+}
+
+export function computePrebakeBudgetBytes(outputWidth: number, outputHeight: number): number {
+  const pixels = Math.max(1, Math.round(outputWidth) * Math.round(outputHeight));
+  if (pixels >= 3840 * 2160) {
+    return 224 * 1024 * 1024;
+  }
+  if (pixels >= 2560 * 1440) {
+    return 160 * 1024 * 1024;
+  }
+  return 96 * 1024 * 1024;
+}
+
+export function shouldUseHighQualitySmoothing(
+  isAnimating: boolean,
+  outputWidth: number,
+  outputHeight: number
+): boolean {
+  if (!isAnimating) {
+    return true;
+  }
+  return outputWidth * outputHeight < 1920 * 1080;
+}
+
+export function computeCoverCropRect(
+  srcWidth: number,
+  srcHeight: number
+): { sx: number; sy: number; sw: number; sh: number } {
+  if (srcWidth <= 0 || srcHeight <= 0) {
+    return { sx: 0, sy: 0, sw: 0, sh: 0 };
+  }
+  if (srcWidth === srcHeight) {
+    return { sx: 0, sy: 0, sw: srcWidth, sh: srcHeight };
+  }
+  if (srcWidth > srcHeight) {
+    return { sx: (srcWidth - srcHeight) / 2, sy: 0, sw: srcHeight, sh: srcHeight };
+  }
+  return { sx: 0, sy: (srcHeight - srcWidth) / 2, sw: srcWidth, sh: srcWidth };
 }
 
 export interface SupportedVideoFormat {
@@ -100,6 +170,125 @@ export interface SupportedVideoFormat {
   label: string;
 }
 
+export type WebCodecsVideoSpec =
+  | {
+      kind: 'webm';
+      docType: 'webm' | 'matroska';
+      videoCodecId: 'V_VP9' | 'V_VP8';
+      encoderCodec: string;
+      encoderCodecs: string[];
+      wantsAudio: boolean;
+    }
+  | {
+      kind: 'mp4';
+      encoderCodec: string;
+      encoderCodecs: string[];
+      wantsAudio: boolean;
+    };
+
+export function resolveWebCodecsVideoSpec(
+  format: SupportedVideoFormat,
+  width: number,
+  height: number,
+  fps: VideoExportFps
+): WebCodecsVideoSpec | null {
+  const lower = format.mimeType.toLowerCase();
+  const pixels = Math.max(1, Math.round(width) * Math.round(height));
+
+  if (format.extension === 'mp4') {
+    // Only use H.264 MP4 WebCodecs path for H.264 / generic MP4 formats (skip HEVC/AV1 unless explicitly muxed)
+    if (
+      lower.includes('hvc1') ||
+      lower.includes('hev1') ||
+      lower.includes('av01') ||
+      lower.includes('vp9') ||
+      lower.includes('vp09')
+    ) {
+      return null;
+    }
+    const wantsAudio = /\b(mp4a|aac|opus)\b/.test(lower);
+    let levels: string[];
+    if (pixels > 2560 * 1440) {
+      levels = fps >= 60 ? ['34', '33'] : ['33', '32']; // 5.2 / 5.1 / 5.0 for 4K
+    } else if (pixels > 1920 * 1080) {
+      levels = fps >= 60 ? ['32', '33'] : ['32', '33']; // 5.0 / 5.1 for 1440p (2K)
+    } else if (pixels > 1280 * 720) {
+      levels = fps >= 60 ? ['2a', '32'] : ['28', '2a']; // 4.2 / 4.0 for 1080p
+    } else {
+      levels = fps >= 60 ? ['20', '28'] : ['1f', '20']; // 3.2 / 3.1 for <=720p
+    }
+    const encoderCodecs: string[] = [];
+    for (const lv of levels) {
+      encoderCodecs.push(`avc1.6400${lv}`); // High profile
+      encoderCodecs.push(`avc1.4d00${lv}`); // Main profile
+      encoderCodecs.push(`avc1.4200${lv}`); // Baseline profile
+    }
+    return {
+      kind: 'mp4',
+      encoderCodec: encoderCodecs[0],
+      encoderCodecs,
+      wantsAudio,
+    };
+  }
+
+  if (format.extension !== 'webm' && format.extension !== 'mkv') {
+    return null;
+  }
+  const docType = format.extension === 'mkv' ? 'matroska' : 'webm';
+  const wantsAudio = /\bopus\b/.test(lower);
+
+  if (lower.includes('vp9') || lower.includes('vp09')) {
+    let level = '31';
+    if (pixels > 2560 * 1440) {
+      level = fps >= 60 ? '51' : '50';
+    } else if (pixels > 1920 * 1080) {
+      level = fps >= 60 ? '50' : '41';
+    } else if (pixels > 1280 * 720) {
+      level = fps >= 60 ? '41' : '40';
+    }
+    const encoderCodec = `vp09.00.${level}.08`;
+    return {
+      kind: 'webm',
+      docType,
+      videoCodecId: 'V_VP9',
+      encoderCodec,
+      encoderCodecs: [encoderCodec],
+      wantsAudio,
+    };
+  }
+  if (lower.includes('vp8')) {
+    return {
+      kind: 'webm',
+      docType,
+      videoCodecId: 'V_VP8',
+      encoderCodec: 'vp8',
+      encoderCodecs: ['vp8'],
+      wantsAudio,
+    };
+  }
+  // Generic video/webm without explicit codec defaults to VP9 on WebCodecs-capable browsers
+  if (lower === 'video/webm' || lower === 'video/x-matroska') {
+    let level = '31';
+    if (pixels > 2560 * 1440) {
+      level = '51';
+    } else if (pixels > 1920 * 1080) {
+      level = '50';
+    } else if (pixels > 1280 * 720) {
+      level = '41';
+    }
+    const encoderCodec = `vp09.00.${level}.08`;
+    return {
+      kind: 'webm',
+      docType,
+      videoCodecId: 'V_VP9',
+      encoderCodec,
+      encoderCodecs: [encoderCodec],
+      wantsAudio,
+    };
+  }
+  return null;
+}
+
 interface CandidateVideoFormat {
   id: string;
   container: 'MP4' | 'WebM' | 'MOV' | 'MKV';
@@ -109,7 +298,35 @@ interface CandidateVideoFormat {
 }
 
 const CANDIDATE_VIDEO_FORMATS: readonly CandidateVideoFormat[] = [
-  // MP4 candidates
+  // MP4 candidates (prefer avc3 / high-level profiles so 720p-4K never trigger avc1 resolution-change errors)
+  {
+    id: 'mp4-avc3-aac',
+    container: 'MP4',
+    codecLabel: 'H.264 + AAC',
+    mimeType: 'video/mp4;codecs=avc3.4d0032,mp4a.40.2',
+    extension: 'mp4',
+  },
+  {
+    id: 'mp4-avc3-base-aac',
+    container: 'MP4',
+    codecLabel: 'H.264 + AAC',
+    mimeType: 'video/mp4;codecs=avc3.42E01E,mp4a.40.2',
+    extension: 'mp4',
+  },
+  {
+    id: 'mp4-avc1-high-51-aac',
+    container: 'MP4',
+    codecLabel: 'H.264 (High 5.1) + AAC',
+    mimeType: 'video/mp4;codecs=avc1.640033,mp4a.40.2',
+    extension: 'mp4',
+  },
+  {
+    id: 'mp4-avc1-main-42',
+    container: 'MP4',
+    codecLabel: 'H.264 (Main) + AAC',
+    mimeType: 'video/mp4;codecs=avc1.4d002a,mp4a.40.2',
+    extension: 'mp4',
+  },
   {
     id: 'mp4-avc1-aac',
     container: 'MP4',
@@ -125,17 +342,17 @@ const CANDIDATE_VIDEO_FORMATS: readonly CandidateVideoFormat[] = [
     extension: 'mp4',
   },
   {
-    id: 'mp4-avc1-main-42',
-    container: 'MP4',
-    codecLabel: 'H.264 (Main) + AAC',
-    mimeType: 'video/mp4;codecs=avc1.4d002a,mp4a.40.2',
-    extension: 'mp4',
-  },
-  {
     id: 'mp4-avc1-generic',
     container: 'MP4',
     codecLabel: 'H.264 + AAC',
     mimeType: 'video/mp4;codecs=avc1,mp4a.40.2',
+    extension: 'mp4',
+  },
+  {
+    id: 'mp4-avc3',
+    container: 'MP4',
+    codecLabel: 'H.264',
+    mimeType: 'video/mp4;codecs=avc3',
     extension: 'mp4',
   },
   {
@@ -367,23 +584,103 @@ function easeOutQuintLike(t: number): number {
   return 1 - Math.pow(1 - clamped, 3.6);
 }
 
+export const EXPORT_MSG_ENTER_MS = 320;
+export const EXPORT_SCROLL_SLIDE_MS = 280;
+
 export function computeMsgEnterStyle(ageMs: number): {
   opacity: number;
   translateY: number;
   scale: number;
 } {
-  if (ageMs >= 320) {
+  if (ageMs >= EXPORT_MSG_ENTER_MS) {
     return { opacity: 1, translateY: 0, scale: 1 };
   }
   if (ageMs <= 0) {
     return { opacity: 0, translateY: 10, scale: 0.985 };
   }
-  const eased = easeOutQuintLike(ageMs / 320);
+  const eased = easeOutQuintLike(ageMs / EXPORT_MSG_ENTER_MS);
   return {
     opacity: Number(eased.toFixed(4)),
     translateY: Number(((1 - eased) * 10).toFixed(3)),
     scale: Number((0.985 + eased * 0.015).toFixed(4)),
   };
+}
+
+// Smoothly interpolates remaining vertical scroll offset (from scrollDeltaPx down to 0)
+export function computeScrollSlideOffset(
+  scrollDeltaPx: number,
+  ageMs: number,
+  durationMs: number = EXPORT_SCROLL_SLIDE_MS
+): number {
+  if (!Number.isFinite(scrollDeltaPx) || scrollDeltaPx <= 0 || ageMs >= durationMs) {
+    return 0;
+  }
+  if (ageMs <= 0) {
+    return scrollDeltaPx;
+  }
+  const eased = easeOutQuintLike(ageMs / durationMs);
+  return Number((scrollDeltaPx * (1 - eased)).toFixed(3));
+}
+
+export function shouldUseScrollSlide(scrollDeltaPx: number, streamHeightPx: number): boolean {
+  if (!Number.isFinite(scrollDeltaPx) || !Number.isFinite(streamHeightPx) || streamHeightPx <= 0) {
+    return false;
+  }
+  return scrollDeltaPx > 0.5 && scrollDeltaPx < streamHeightPx * 0.9;
+}
+
+export function computeMaxPrebakeSteps(
+  outputWidth: number,
+  outputHeight: number,
+  budgetBytes: number = 128 * 1024 * 1024
+): number {
+  const bytesPerFrame = Math.max(1, Math.round(outputWidth) * Math.round(outputHeight) * 4);
+  return Math.max(1, Math.min(24, Math.floor(budgetBytes / bytesPerFrame)));
+}
+
+export function computeEnteringSpriteRect(params: {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  scaleX: number;
+  scaleY: number;
+  outputWidth: number;
+  outputHeight: number;
+  padPx?: number;
+}): { x: number; y: number; w: number; h: number; centerX: number; centerY: number } | null {
+  const { left, top, width, height, scaleX, scaleY, outputWidth, outputHeight, padPx = 8 } = params;
+  if (width <= 0 || height <= 0 || outputWidth <= 0 || outputHeight <= 0) {
+    return null;
+  }
+  const x0 = Math.max(0, Math.floor((left - padPx) * scaleX));
+  const y0 = Math.max(0, Math.floor((top - padPx) * scaleY));
+  const x1 = Math.min(outputWidth, Math.ceil((left + width + padPx) * scaleX));
+  const y1 = Math.min(outputHeight, Math.ceil((top + height + padPx) * scaleY));
+  const w = x1 - x0;
+  const h = y1 - y0;
+  if (w <= 0 || h <= 0) {
+    return null;
+  }
+  return {
+    x: x0,
+    y: y0,
+    w,
+    h,
+    centerX: (left + width / 2) * scaleX,
+    centerY: (top + height / 2) * scaleY,
+  };
+}
+
+export function buildScopedExportCss(filteredCss: string, fontCss?: string): string {
+  const staticOverrideCss = `
+    * { animation: none !important; transition: none !important; box-sizing: border-box; }
+    html, body { position: static !important; margin: 0 !important; padding: 0 !important; font-size: 16px !important; }
+    [data-nc-export-root] { font-size: 16px; }
+    .nc-scroll::-webkit-scrollbar { display: none; }
+  `;
+  const scopedCss = filteredCss.replace(/:root\b/g, ':root, [data-nc-export-root]');
+  return `${fontCss ? `${fontCss}\n` : ''}${scopedCss}\n${staticOverrideCss}`;
 }
 
 export function estimateEtaSeconds(elapsedMs: number, progressRatio: number): number | null {
@@ -476,10 +773,24 @@ export function evaluateMediaQueryForViewport(
         matches = false;
       }
     }
+    const gtWidthRange = part.match(/width\s*>\s*([0-9.]+(?:px|rem|em)?)/i);
+    if (gtWidthRange) {
+      const val = parseMediaLengthPx(gtWidthRange[1]);
+      if (val !== null && viewportWidth <= val) {
+        matches = false;
+      }
+    }
     const maxWidthRange = part.match(/width\s*<=\s*([0-9.]+(?:px|rem|em)?)/i);
     if (maxWidthRange) {
       const val = parseMediaLengthPx(maxWidthRange[1]);
       if (val !== null && viewportWidth > val) {
+        matches = false;
+      }
+    }
+    const ltWidthRange = part.match(/width\s*<\s*([0-9.]+(?:px|rem|em)?)/i);
+    if (ltWidthRange) {
+      const val = parseMediaLengthPx(ltWidthRange[1]);
+      if (val !== null && viewportWidth >= val) {
         matches = false;
       }
     }
@@ -494,6 +805,34 @@ export function evaluateMediaQueryForViewport(
     if (maxWidthClassic) {
       const val = parseMediaLengthPx(maxWidthClassic[1]);
       if (val !== null && viewportWidth > val) {
+        matches = false;
+      }
+    }
+    const minHeightRange = part.match(/height\s*>=\s*([0-9.]+(?:px|rem|em)?)/i);
+    if (minHeightRange) {
+      const val = parseMediaLengthPx(minHeightRange[1]);
+      if (val !== null && viewportHeight < val) {
+        matches = false;
+      }
+    }
+    const gtHeightRange = part.match(/height\s*>\s*([0-9.]+(?:px|rem|em)?)/i);
+    if (gtHeightRange) {
+      const val = parseMediaLengthPx(gtHeightRange[1]);
+      if (val !== null && viewportHeight <= val) {
+        matches = false;
+      }
+    }
+    const maxHeightRange = part.match(/height\s*<=\s*([0-9.]+(?:px|rem|em)?)/i);
+    if (maxHeightRange) {
+      const val = parseMediaLengthPx(maxHeightRange[1]);
+      if (val !== null && viewportHeight > val) {
+        matches = false;
+      }
+    }
+    const ltHeightRange = part.match(/height\s*<\s*([0-9.]+(?:px|rem|em)?)/i);
+    if (ltHeightRange) {
+      const val = parseMediaLengthPx(ltHeightRange[1]);
+      if (val !== null && viewportHeight >= val) {
         matches = false;
       }
     }
@@ -518,6 +857,15 @@ export function evaluateMediaQueryForViewport(
       if (wantPortrait !== isPortrait) {
         matches = false;
       }
+    }
+    if (/hover\s*:\s*hover/i.test(part) && viewportWidth < 768) {
+      matches = false;
+    }
+    if (/pointer\s*:\s*fine/i.test(part) && viewportWidth < 768) {
+      matches = false;
+    }
+    if (/pointer\s*:\s*coarse/i.test(part) && viewportWidth >= 768) {
+      matches = false;
     }
     if (matches) {
       return true;
@@ -883,6 +1231,8 @@ export async function prepareRootMediaCache(rootEl: HTMLElement): Promise<Map<st
   return map;
 }
 
+export type SvgForeignObjectScaleMode = 'transform' | 'viewbox' | 'canvas-scale';
+
 export function buildSvgFrameDataUrl(params: {
   rootEl: HTMLElement;
   viewportWidth: number;
@@ -891,8 +1241,14 @@ export function buildSvgFrameDataUrl(params: {
   outputHeight: number;
   filteredCss: string;
   fontCss?: string;
+  precomputedStyleText?: string;
   imageDataMap: Map<string, string>;
+  canvasDataUrlCache?: Map<HTMLCanvasElement, string>;
   enteringMsgAgesMs?: Map<string, number>;
+  hiddenMsgIds?: Set<string>;
+  isolateMsgIds?: Set<string>;
+  stripNativeAvatars?: boolean;
+  scaleMode?: SvgForeignObjectScaleMode;
 }): string {
   const {
     rootEl,
@@ -902,9 +1258,18 @@ export function buildSvgFrameDataUrl(params: {
     outputHeight,
     filteredCss,
     fontCss,
+    precomputedStyleText,
     imageDataMap,
+    canvasDataUrlCache,
     enteringMsgAgesMs,
+    hiddenMsgIds,
+    isolateMsgIds,
+    stripNativeAvatars = false,
+    scaleMode = 'transform',
   } = params;
+  const isIsolateMode = Boolean(isolateMsgIds && isolateMsgIds.size > 0);
+
+  const isDesktopLayout = viewportWidth >= 768;
 
   const clone = rootEl.cloneNode(true) as HTMLElement;
   clone.style.width = `${viewportWidth}px`;
@@ -914,12 +1279,39 @@ export function buildSvgFrameDataUrl(params: {
   clone.style.opacity = '1';
   clone.style.visibility = 'visible';
 
+  // Ensure desktop sidebar stays strictly relative 228px inside the simulated 1280x720 stage
+  // even when exporting from a narrow phone or mobile WebView (< 768px)
+  if (isDesktopLayout) {
+    const sidebarEl = clone.querySelector('aside') as HTMLElement | null;
+    if (sidebarEl) {
+      sidebarEl.style.position = 'relative';
+      sidebarEl.style.top = '0px';
+      sidebarEl.style.left = '0px';
+      sidebarEl.style.right = 'auto';
+      sidebarEl.style.bottom = 'auto';
+      sidebarEl.style.width = '228px';
+      sidebarEl.style.minWidth = '228px';
+      sidebarEl.style.maxWidth = '228px';
+      sidebarEl.style.height = '100%';
+      sidebarEl.style.transform = 'none';
+      sidebarEl.style.setProperty('translate', 'none');
+      sidebarEl.style.setProperty('--tw-translate-x', '0px');
+      sidebarEl.style.setProperty('--tw-translate-y', '0px');
+      sidebarEl.style.transition = 'none';
+    }
+  }
+
   // Inline existing <img> srcs FIRST while liveImgs and clonedImgs indices are strictly 1:1
   const liveImgs = Array.from(rootEl.querySelectorAll('img'));
   const clonedImgs = Array.from(clone.querySelectorAll('img'));
   for (let i = 0; i < liveImgs.length && i < clonedImgs.length; i += 1) {
     const live = liveImgs[i];
     const cloned = clonedImgs[i];
+    if (stripNativeAvatars && live.closest('[data-testid^="avatar-"], [data-testid="work-channel-icon"]')) {
+      cloned.setAttribute('src', '');
+      cloned.style.visibility = 'hidden';
+      continue;
+    }
     const src = live.currentSrc || live.getAttribute('src') || '';
     const inlined = src.startsWith('data:') ? src : imageDataMap.get(src);
     if (inlined) {
@@ -933,22 +1325,44 @@ export function buildSvgFrameDataUrl(params: {
   const liveVideos = Array.from(rootEl.querySelectorAll('video'));
   const clonedVideos = Array.from(clone.querySelectorAll('video'));
 
-  // Mirror canvas elements (WorkChannelIcon & NightcordAvatar) as crisp PNG <img> tags
+  // Mirror canvas elements (WorkChannelIcon & NightcordAvatar) as crisp PNG <img> tags,
+  // or hide placeholders when Canvas 2D paints them natively after SVG decode.
   for (let i = 0; i < liveCanvases.length && i < clonedCanvases.length; i += 1) {
     const live = liveCanvases[i];
     const cloned = clonedCanvases[i];
+    if (stripNativeAvatars && live.closest('[data-testid^="avatar-"], [data-testid="work-channel-icon"]')) {
+      cloned.style.visibility = 'hidden';
+      continue;
+    }
     try {
-      const dataUrl = live.toDataURL('image/png');
+      let dataUrl = canvasDataUrlCache?.get(live);
+      if (!dataUrl) {
+        dataUrl = live.toDataURL('image/png');
+        canvasDataUrlCache?.set(live, dataUrl);
+      }
       const img = document.createElement('img');
       img.src = dataUrl;
       img.className = cloned.className;
       img.setAttribute(
         'style',
-        cloned.getAttribute('style') || 'display:block;width:100%;height:100%;'
+        cloned.getAttribute('style') || 'display:block;width:100%;height:100%;object-fit:cover;'
       );
+      const rect = live.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        img.setAttribute('width', String(Math.round(rect.width)));
+        img.setAttribute('height', String(Math.round(rect.height)));
+      }
       cloned.parentNode?.replaceChild(img, cloned);
     } catch {
       // Leave fallback intact
+    }
+  }
+
+  if (stripNativeAvatars) {
+    const avatarHolders = clone.querySelectorAll('[data-testid^="avatar-"], [data-testid="work-channel-icon"]');
+    for (let i = 0; i < avatarHolders.length; i += 1) {
+      const holder = avatarHolders[i] as HTMLElement;
+      holder.style.visibility = 'hidden';
     }
   }
 
@@ -982,38 +1396,56 @@ export function buildSvgFrameDataUrl(params: {
     }
   }
 
-  // Preserve exact scroll position of scrollable panels (e.g. .nc-scroll message stream)
+  // Preserve exact scroll position of scrollable panels (e.g. .nc-scroll message stream).
+  // When pinned near the bottom (normal auto-playback), use flex-end + shrink-0 so the
+  // newest messages align pixel-perfectly even if the live window breakpoint differed from viewportWidth.
   const liveScrolls = rootEl.querySelectorAll('.nc-scroll');
   const clonedScrolls = clone.querySelectorAll('.nc-scroll');
   for (let i = 0; i < liveScrolls.length && i < clonedScrolls.length; i += 1) {
     const liveEl = liveScrolls[i] as HTMLElement;
     const clonedEl = clonedScrolls[i] as HTMLElement;
     const scrollTop = liveEl.scrollTop;
-    if (scrollTop > 0) {
+    const maxScroll = Math.max(0, liveEl.scrollHeight - liveEl.clientHeight);
+    const isNearBottom = maxScroll > 0 && maxScroll - scrollTop <= 28;
+    if (isNearBottom) {
       const innerWrap = document.createElement('div');
       innerWrap.style.display = 'flex';
       innerWrap.style.flexDirection = 'column';
-      innerWrap.style.gap = window.getComputedStyle(liveEl).gap || '0px';
+      innerWrap.style.flexShrink = '0';
+      innerWrap.style.width = '100%';
+      innerWrap.style.gap = 'inherit';
+      while (clonedEl.firstChild) {
+        innerWrap.appendChild(clonedEl.firstChild);
+      }
+      clonedEl.style.overflow = 'hidden';
+      clonedEl.style.justifyContent = 'flex-end';
+      clonedEl.appendChild(innerWrap);
+    } else if (scrollTop > 0) {
+      const innerWrap = document.createElement('div');
+      innerWrap.style.display = 'flex';
+      innerWrap.style.flexDirection = 'column';
+      innerWrap.style.width = '100%';
+      innerWrap.style.gap = 'inherit';
       innerWrap.style.transform = `translateY(-${Math.round(scrollTop)}px)`;
       while (clonedEl.firstChild) {
         innerWrap.appendChild(clonedEl.firstChild);
       }
       clonedEl.style.overflow = 'hidden';
-      clonedEl.style.gap = '0px';
       clonedEl.appendChild(innerWrap);
     }
   }
 
-  // Apply deterministic entrance animation frames for newly revealed messages
+  // Apply deterministic entrance animation frames for newly revealed messages (and matching date dividers)
   if (enteringMsgAgesMs && enteringMsgAgesMs.size > 0) {
-    const msgNodes = clone.querySelectorAll('[data-message-id]');
-    for (let i = 0; i < msgNodes.length; i += 1) {
-      const node = msgNodes[i] as HTMLElement;
-      const msgId = node.getAttribute('data-message-id');
+    const animNodes = clone.querySelectorAll('[data-message-id], [data-divider-for-message-id]');
+    for (let i = 0; i < animNodes.length; i += 1) {
+      const node = animNodes[i] as HTMLElement;
+      const msgId =
+        node.getAttribute('data-message-id') || node.getAttribute('data-divider-for-message-id');
       if (!msgId || !enteringMsgAgesMs.has(msgId)) {
         continue;
       }
-      const style = computeMsgEnterStyle(enteringMsgAgesMs.get(msgId) ?? 320);
+      const style = computeMsgEnterStyle(enteringMsgAgesMs.get(msgId) ?? EXPORT_MSG_ENTER_MS);
       node.classList.remove('nc-msg-enter');
       node.style.animation = 'none';
       node.style.opacity = String(style.opacity);
@@ -1021,43 +1453,332 @@ export function buildSvgFrameDataUrl(params: {
     }
   }
 
-  // Disable live CSS animations inside the snapshot so every frame is strictly deterministic
-  const staticOverrideCss = `
-    * { animation: none !important; transition: none !important; box-sizing: border-box; }
-    html, body { position: static !important; margin: 0 !important; padding: 0 !important; }
-    .nc-scroll::-webkit-scrollbar { display: none; }
-  `;
+  // Hide entering message rows (and their date dividers) while keeping layout identical for base layer caching
+  if (hiddenMsgIds && hiddenMsgIds.size > 0) {
+    const nodes = clone.querySelectorAll('[data-message-id], [data-divider-for-message-id]');
+    for (let i = 0; i < nodes.length; i += 1) {
+      const node = nodes[i] as HTMLElement;
+      const msgId =
+        node.getAttribute('data-message-id') || node.getAttribute('data-divider-for-message-id');
+      if (msgId && hiddenMsgIds.has(msgId)) {
+        node.style.visibility = 'hidden';
+        node.style.opacity = '0';
+      }
+    }
+  }
 
-  // In SVG foreignObject, :root may match the outer <svg> rather than the XHTML root div,
-  // so mirror :root variable declarations onto [data-nc-export-root] to keep Tailwind v4 tokens intact.
-  const scopedCss = filteredCss.replace(/:root\b/g, ':root, [data-nc-export-root]');
+  // Isolate specific entering message rows (and their dividers) on a fully transparent layer for 60fps Canvas compositing
+  let isolateCss = '';
+  if (isIsolateMode && isolateMsgIds) {
+    clone.style.backgroundColor = 'transparent';
+    clone.style.backgroundImage = 'none';
+    const nodes = clone.querySelectorAll('[data-message-id], [data-divider-for-message-id]');
+    for (let i = 0; i < nodes.length; i += 1) {
+      const node = nodes[i] as HTMLElement;
+      const msgId =
+        node.getAttribute('data-message-id') || node.getAttribute('data-divider-for-message-id');
+      if (msgId && isolateMsgIds.has(msgId)) {
+        node.setAttribute('data-nc-isolate-row', 'true');
+      }
+    }
+    isolateCss = `
+      [data-nc-export-root], [data-nc-export-root] * {
+        visibility: hidden !important;
+      }
+      [data-nc-export-root], [data-nc-export-root] > *, [data-nc-export-root] aside, [data-nc-export-root] main, [data-nc-export-root] header, [data-nc-export-root] .nc-scroll {
+        background-color: transparent !important;
+        background-image: none !important;
+        border-color: transparent !important;
+      }
+      [data-nc-isolate-row], [data-nc-isolate-row] * {
+        visibility: visible !important;
+      }
+    `;
+  }
 
-  const wrapper = document.createElement('div');
-  wrapper.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
-  wrapper.setAttribute('data-nc-export-root', 'true');
-  wrapper.style.width = `${viewportWidth}px`;
-  wrapper.style.height = `${viewportHeight}px`;
-  wrapper.style.overflow = 'hidden';
-  wrapper.style.display = 'flex';
-  wrapper.style.flexDirection = 'column';
-  wrapper.style.backgroundColor = '#3E365B';
-  wrapper.style.color = '#EFEBF5';
-  wrapper.style.fontFamily =
+  // Reuse precomputed scoped CSS whenever provided so animated frames skip regex passes
+  const styleEl = document.createElement('style');
+  const baseStyleText = precomputedStyleText ?? buildScopedExportCss(filteredCss, fontCss);
+  styleEl.textContent = isolateCss ? `${baseStyleText}\n${isolateCss}` : baseStyleText;
+
+  const innerRoot = document.createElement('div');
+  innerRoot.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
+  innerRoot.setAttribute('data-nc-export-root', 'true');
+  innerRoot.style.width = `${viewportWidth}px`;
+  innerRoot.style.height = `${viewportHeight}px`;
+  innerRoot.style.overflow = 'hidden';
+  innerRoot.style.display = 'flex';
+  innerRoot.style.flexDirection = 'column';
+  innerRoot.style.backgroundColor = isIsolateMode ? 'transparent' : '#3E365B';
+  innerRoot.style.color = '#EFEBF5';
+  innerRoot.style.fontSize = '16px';
+  innerRoot.style.fontFamily =
     "'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif";
 
-  const styleEl = document.createElement('style');
-  styleEl.textContent = `${fontCss ? `${fontCss}\n` : ''}${scopedCss}\n${staticOverrideCss}`;
-  wrapper.appendChild(styleEl);
-  wrapper.appendChild(clone);
+  let svgWidth = outputWidth;
+  let svgHeight = outputHeight;
+  let svgViewBox = `0 0 ${outputWidth} ${outputHeight}`;
+  let foWidth = outputWidth;
+  let foHeight = outputHeight;
+  let rootNode: HTMLElement = innerRoot;
+
+  if (scaleMode === 'transform' && (outputWidth !== viewportWidth || outputHeight !== viewportHeight)) {
+    const scaleX = outputWidth / viewportWidth;
+    const scaleY = outputHeight / viewportHeight;
+    // Use an outer XHTML box sized to exact output pixels + explicit CSS transform scale from (0,0)
+    // to avoid the infamous SVG viewBox + foreignObject scaling bugs in Safari, Firefox, and older WebViews.
+    const outer = document.createElement('div');
+    outer.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
+    outer.style.position = 'relative';
+    outer.style.width = `${outputWidth}px`;
+    outer.style.height = `${outputHeight}px`;
+    outer.style.overflow = 'hidden';
+    outer.style.margin = '0';
+    outer.style.padding = '0';
+    outer.style.backgroundColor = isIsolateMode ? 'transparent' : '#3E365B';
+    outer.style.fontSize = '16px';
+
+    innerRoot.style.position = 'absolute';
+    innerRoot.style.left = '0';
+    innerRoot.style.top = '0';
+    innerRoot.style.transformOrigin = '0 0';
+    innerRoot.style.transform = `scale(${scaleX}, ${scaleY})`;
+
+    outer.appendChild(styleEl);
+    outer.appendChild(innerRoot);
+    innerRoot.appendChild(clone);
+    rootNode = outer;
+  } else if (scaleMode === 'canvas-scale') {
+    // 1:1 native viewport SVG with zero SVG-level scaling; CanvasRenderingContext2D.drawImage handles scaling
+    svgWidth = viewportWidth;
+    svgHeight = viewportHeight;
+    svgViewBox = `0 0 ${viewportWidth} ${viewportHeight}`;
+    foWidth = viewportWidth;
+    foHeight = viewportHeight;
+    innerRoot.appendChild(styleEl);
+    innerRoot.appendChild(clone);
+  } else {
+    // 'viewbox' mode or exact 1:1 (output === viewport)
+    svgViewBox = `0 0 ${viewportWidth} ${viewportHeight}`;
+    foWidth = viewportWidth;
+    foHeight = viewportHeight;
+    innerRoot.appendChild(styleEl);
+    innerRoot.appendChild(clone);
+  }
 
   const serializer = new XMLSerializer();
-  const xhtml = serializer.serializeToString(wrapper);
+  const xhtml = serializer.serializeToString(rootNode);
 
-  // Render SVG at native outputWidth x outputHeight with viewBox matching the simulated viewport
-  // so text, icons, and borders rasterize crisply at 1080p/2K/4K without blurry upscaling!
   const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${outputWidth}" height="${outputHeight}" viewBox="0 0 ${viewportWidth} ${viewportHeight}">` +
-    `<foreignObject x="0" y="0" width="${viewportWidth}" height="${viewportHeight}">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${svgWidth}" height="${svgHeight}" viewBox="${svgViewBox}">` +
+    `<foreignObject x="0" y="0" width="${foWidth}" height="${foHeight}">` +
+    xhtml +
+    `</foreignObject></svg>`;
+
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+// Fast compact SVG builder for single entering message rows (+ optional date divider) or sidebar snapshots.
+// Avoids cloning & rasterizing the entire UI chrome on every step transition.
+export function buildCompactElementSvgDataUrl(params: {
+  rootEl: HTMLElement;
+  elements: HTMLElement[];
+  viewportBoxWidth: number;
+  viewportBoxHeight: number;
+  outputWidth: number;
+  outputHeight: number;
+  precomputedStyleText: string;
+  imageDataMap: Map<string, string>;
+  canvasDataUrlCache?: Map<HTMLCanvasElement, string>;
+  containerStyle?: {
+    display?: string;
+    flexDirection?: string;
+    gap?: string;
+    paddingTop?: string;
+    paddingRight?: string;
+    paddingBottom?: string;
+    paddingLeft?: string;
+    backgroundColor?: string;
+  };
+  stripNativeAvatars?: boolean;
+  scaleMode?: SvgForeignObjectScaleMode;
+}): string {
+  const {
+    elements,
+    viewportBoxWidth,
+    viewportBoxHeight,
+    outputWidth,
+    outputHeight,
+    precomputedStyleText,
+    imageDataMap,
+    canvasDataUrlCache,
+    containerStyle,
+    stripNativeAvatars = false,
+    scaleMode = 'transform',
+  } = params;
+
+  const isTransparent = !containerStyle?.backgroundColor || containerStyle.backgroundColor === 'transparent';
+  const innerRoot = document.createElement('div');
+  innerRoot.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
+  innerRoot.setAttribute('data-nc-export-root', 'true');
+  innerRoot.style.width = `${viewportBoxWidth}px`;
+  innerRoot.style.height = `${viewportBoxHeight}px`;
+  innerRoot.style.overflow = 'hidden';
+  innerRoot.style.display = containerStyle?.display || 'flex';
+  innerRoot.style.flexDirection = containerStyle?.flexDirection || 'column';
+  innerRoot.style.gap = containerStyle?.gap || '0px';
+  innerRoot.style.paddingTop = containerStyle?.paddingTop || '0px';
+  innerRoot.style.paddingRight = containerStyle?.paddingRight || '0px';
+  innerRoot.style.paddingBottom = containerStyle?.paddingBottom || '0px';
+  innerRoot.style.paddingLeft = containerStyle?.paddingLeft || '0px';
+  innerRoot.style.backgroundColor = isTransparent ? 'transparent' : containerStyle!.backgroundColor!;
+  innerRoot.style.color = '#EFEBF5';
+  innerRoot.style.fontSize = '16px';
+  innerRoot.style.boxSizing = 'border-box';
+  innerRoot.style.fontFamily =
+    "'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif";
+
+  for (let elIdx = 0; elIdx < elements.length; elIdx += 1) {
+    const liveNode = elements[elIdx];
+    const clonedNode = liveNode.cloneNode(true) as HTMLElement;
+    clonedNode.classList.remove('nc-msg-enter');
+    clonedNode.style.animation = 'none';
+    clonedNode.style.opacity = '1';
+    clonedNode.style.transform = 'none';
+    if (elIdx === 0 && liveNode.tagName !== 'ASIDE') {
+      clonedNode.style.marginTop = '0px';
+    }
+
+    // Lock desktop sidebar dimensions if this element is an <aside>
+    if (liveNode.tagName === 'ASIDE') {
+      clonedNode.style.position = 'relative';
+      clonedNode.style.top = '0px';
+      clonedNode.style.left = '0px';
+      clonedNode.style.right = 'auto';
+      clonedNode.style.bottom = 'auto';
+      clonedNode.style.width = `${viewportBoxWidth}px`;
+      clonedNode.style.minWidth = `${viewportBoxWidth}px`;
+      clonedNode.style.maxWidth = `${viewportBoxWidth}px`;
+      clonedNode.style.height = `${viewportBoxHeight}px`;
+      clonedNode.style.transform = 'none';
+      clonedNode.style.setProperty('translate', 'none');
+      clonedNode.style.setProperty('--tw-translate-x', '0px');
+      clonedNode.style.setProperty('--tw-translate-y', '0px');
+      clonedNode.style.transition = 'none';
+    }
+
+    // Inline <img> srcs 1:1 (or hide when Canvas 2D paints avatars natively)
+    const liveImgs = Array.from(liveNode.querySelectorAll('img'));
+    const clonedImgs = Array.from(clonedNode.querySelectorAll('img'));
+    for (let i = 0; i < liveImgs.length && i < clonedImgs.length; i += 1) {
+      if (stripNativeAvatars && liveImgs[i].closest('[data-testid^="avatar-"], [data-testid="work-channel-icon"]')) {
+        clonedImgs[i].setAttribute('src', '');
+        clonedImgs[i].style.visibility = 'hidden';
+        continue;
+      }
+      const src = liveImgs[i].currentSrc || liveImgs[i].getAttribute('src') || '';
+      const inlined = src.startsWith('data:') ? src : imageDataMap.get(src);
+      if (inlined) {
+        clonedImgs[i].setAttribute('src', inlined);
+      }
+    }
+
+    // Mirror <canvas> avatars/icons 1:1 (cached) or leave hidden placeholder for native Canvas 2D paint
+    const liveCanvases = Array.from(liveNode.querySelectorAll('canvas'));
+    const clonedCanvases = Array.from(clonedNode.querySelectorAll('canvas'));
+    for (let i = 0; i < liveCanvases.length && i < clonedCanvases.length; i += 1) {
+      const live = liveCanvases[i];
+      const cloned = clonedCanvases[i];
+      if (stripNativeAvatars && live.closest('[data-testid^="avatar-"], [data-testid="work-channel-icon"]')) {
+        cloned.style.visibility = 'hidden';
+        continue;
+      }
+      try {
+        let dataUrl = canvasDataUrlCache?.get(live);
+        if (!dataUrl) {
+          dataUrl = live.toDataURL('image/png');
+          canvasDataUrlCache?.set(live, dataUrl);
+        }
+        const img = document.createElement('img');
+        img.src = dataUrl;
+        img.className = cloned.className;
+        img.setAttribute(
+          'style',
+          cloned.getAttribute('style') || 'display:block;width:100%;height:100%;object-fit:cover;'
+        );
+        const rect = live.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          img.setAttribute('width', String(Math.round(rect.width)));
+          img.setAttribute('height', String(Math.round(rect.height)));
+        }
+        cloned.parentNode?.replaceChild(img, cloned);
+      } catch {
+        // Ignore tainted canvas
+      }
+    }
+
+    if (stripNativeAvatars) {
+      const avatarHolders = clonedNode.querySelectorAll('[data-testid^="avatar-"], [data-testid="work-channel-icon"]');
+      for (let i = 0; i < avatarHolders.length; i += 1) {
+        (avatarHolders[i] as HTMLElement).style.visibility = 'hidden';
+      }
+    }
+
+    innerRoot.appendChild(clonedNode);
+  }
+
+  const styleEl = document.createElement('style');
+  styleEl.textContent = precomputedStyleText;
+
+  let svgWidth = outputWidth;
+  let svgHeight = outputHeight;
+  let svgViewBox = `0 0 ${outputWidth} ${outputHeight}`;
+  let foWidth = outputWidth;
+  let foHeight = outputHeight;
+  let rootNode: HTMLElement = innerRoot;
+
+  if (scaleMode === 'transform' && (outputWidth !== viewportBoxWidth || outputHeight !== viewportBoxHeight)) {
+    const scaleX = outputWidth / viewportBoxWidth;
+    const scaleY = outputHeight / viewportBoxHeight;
+    const outer = document.createElement('div');
+    outer.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
+    outer.style.position = 'relative';
+    outer.style.width = `${outputWidth}px`;
+    outer.style.height = `${outputHeight}px`;
+    outer.style.overflow = 'hidden';
+    outer.style.margin = '0';
+    outer.style.padding = '0';
+    outer.style.backgroundColor = isTransparent ? 'transparent' : containerStyle!.backgroundColor!;
+    outer.style.fontSize = '16px';
+
+    innerRoot.style.position = 'absolute';
+    innerRoot.style.left = '0';
+    innerRoot.style.top = '0';
+    innerRoot.style.transformOrigin = '0 0';
+    innerRoot.style.transform = `scale(${scaleX}, ${scaleY})`;
+
+    outer.appendChild(styleEl);
+    outer.appendChild(innerRoot);
+    rootNode = outer;
+  } else if (scaleMode === 'canvas-scale') {
+    svgWidth = viewportBoxWidth;
+    svgHeight = viewportBoxHeight;
+    svgViewBox = `0 0 ${viewportBoxWidth} ${viewportBoxHeight}`;
+    foWidth = viewportBoxWidth;
+    foHeight = viewportBoxHeight;
+    innerRoot.insertBefore(styleEl, innerRoot.firstChild);
+  } else {
+    svgViewBox = `0 0 ${viewportBoxWidth} ${viewportBoxHeight}`;
+    foWidth = viewportBoxWidth;
+    foHeight = viewportBoxHeight;
+    innerRoot.insertBefore(styleEl, innerRoot.firstChild);
+  }
+
+  const serializer = new XMLSerializer();
+  const xhtml = serializer.serializeToString(rootNode);
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${svgWidth}" height="${svgHeight}" viewBox="${svgViewBox}">` +
+    `<foreignObject x="0" y="0" width="${foWidth}" height="${foHeight}">` +
     xhtml +
     `</foreignObject></svg>`;
 
@@ -1090,37 +1811,99 @@ export function drawSvgDataUrlToCanvas(
   });
 }
 
-export async function probeForeignObjectCanvasSupport(): Promise<boolean> {
+async function testForeignObjectScaleSvg(svg: string, outW: number, outH: number): Promise<boolean> {
+  const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error('FOREIGN_OBJECT_DECODE_ERROR'));
+    el.src = dataUrl;
+  });
+  const canvas = document.createElement('canvas');
+  canvas.width = outW;
+  canvas.height = outH;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) {
+    return false;
+  }
+  ctx.clearRect(0, 0, outW, outH);
+  ctx.drawImage(img, 0, 0, outW, outH);
+  // Check top-left green (#00ff00), top-right blue (#0000ff), bottom-left yellow (#ffff00), bottom-right red (#ff0000)
+  // Throws SecurityError if foreignObject taints canvas (older Safari / WebView)
+  const tl = ctx.getImageData(4, 4, 1, 1).data;
+  const tr = ctx.getImageData(outW - 4, 4, 1, 1).data;
+  const bl = ctx.getImageData(4, outH - 4, 1, 1).data;
+  const br = ctx.getImageData(outW - 4, outH - 4, 1, 1).data;
+  const isGreen = tl[3] > 200 && tl[1] > 200 && tl[0] < 60 && tl[2] < 60;
+  const isBlue = tr[3] > 200 && tr[2] > 200 && tr[0] < 60 && tr[1] < 60;
+  const isYellow = bl[3] > 200 && bl[0] > 200 && bl[1] > 200 && bl[2] < 60;
+  const isRed = br[3] > 200 && br[0] > 200 && br[1] < 60 && br[2] < 60;
+  return isGreen && isBlue && isYellow && isRed;
+}
+
+const PROBE_INNER_HTML =
+  '<div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:20px;height:20px;background:#00ff00;margin:0;padding:0;overflow:hidden;">' +
+  '<div style="position:absolute;right:0;top:0;width:6px;height:6px;background:#0000ff;"></div>' +
+  '<div style="position:absolute;left:0;bottom:0;width:6px;height:6px;background:#ffff00;"></div>' +
+  '<div style="position:absolute;right:0;bottom:0;width:6px;height:6px;background:#ff0000;"></div>' +
+  '</div>';
+
+export async function probeForeignObjectScalingMode(): Promise<SvgForeignObjectScaleMode | null> {
   if (typeof document === 'undefined') {
-    return false;
+    return null;
   }
+  const outW = 40;
+  const outH = 40;
+
+  // 1. Test explicit CSS transform scale (most reliable cross-browser native-res rendering)
   try {
-    const svg =
-      '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4">' +
-      '<foreignObject x="0" y="0" width="4" height="4">' +
-      '<div xmlns="http://www.w3.org/1999/xhtml" style="width:4px;height:4px;background:#45DDFD;"></div>' +
-      '</foreignObject></svg>';
-    const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error('FOREIGN_OBJECT_DECODE_ERROR'));
-      el.src = dataUrl;
-    });
-    const canvas = document.createElement('canvas');
-    canvas.width = 4;
-    canvas.height = 4;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      return false;
+    const transformSvg =
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${outW}" height="${outH}" viewBox="0 0 ${outW} ${outH}">` +
+      `<foreignObject x="0" y="0" width="${outW}" height="${outH}">` +
+      `<div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:${outW}px;height:${outH}px;overflow:hidden;margin:0;padding:0;">` +
+      `<div style="position:absolute;left:0;top:0;width:20px;height:20px;transform-origin:0 0;transform:scale(2,2);">` +
+      PROBE_INNER_HTML +
+      `</div></div></foreignObject></svg>`;
+    if (await testForeignObjectScaleSvg(transformSvg, outW, outH)) {
+      return 'transform';
     }
-    ctx.drawImage(img, 0, 0, 4, 4);
-    // Throws SecurityError if foreignObject taints canvas (e.g. older Safari / WebView)
-    const pixel = ctx.getImageData(2, 2, 1, 1).data;
-    return pixel[3] > 0;
   } catch {
-    return false;
+    // Try next strategy (or fail cleanly if tainted)
   }
+
+  // 2. Test SVG viewBox scaling
+  try {
+    const viewboxSvg =
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${outW}" height="${outH}" viewBox="0 0 20 20">` +
+      `<foreignObject x="0" y="0" width="20" height="20">` +
+      PROBE_INNER_HTML +
+      `</foreignObject></svg>`;
+    if (await testForeignObjectScaleSvg(viewboxSvg, outW, outH)) {
+      return 'viewbox';
+    }
+  } catch {
+    // Try next strategy
+  }
+
+  // 3. Test 1:1 foreignObject scaled by Canvas drawImage (zero SVG scaling)
+  try {
+    const canvasSvg =
+      `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20">` +
+      `<foreignObject x="0" y="0" width="20" height="20">` +
+      PROBE_INNER_HTML +
+      `</foreignObject></svg>`;
+    if (await testForeignObjectScaleSvg(canvasSvg, outW, outH)) {
+      return 'canvas-scale';
+    }
+  } catch {
+    return null;
+  }
+
+  return null;
+}
+
+export async function probeForeignObjectCanvasSupport(): Promise<boolean> {
+  return (await probeForeignObjectScalingMode()) !== null;
 }
 
 export async function probeVideoExportCapabilities(): Promise<{
@@ -1128,6 +1911,7 @@ export async function probeVideoExportCapabilities(): Promise<{
   hasMediaRecorder: boolean;
   hasCaptureStream: boolean;
   hasForeignObjectCanvas: boolean;
+  svgScaleMode: SvgForeignObjectScaleMode;
   hasAudioContext: boolean;
   formats: SupportedVideoFormat[];
   reason?: string;
@@ -1150,6 +1934,7 @@ export async function probeVideoExportCapabilities(): Promise<{
       hasMediaRecorder,
       hasCaptureStream,
       hasForeignObjectCanvas: false,
+      svgScaleMode: 'transform',
       hasAudioContext,
       formats,
       reason: 'MEDIA_RECORDER_UNSUPPORTED',
@@ -1161,6 +1946,7 @@ export async function probeVideoExportCapabilities(): Promise<{
       hasMediaRecorder,
       hasCaptureStream,
       hasForeignObjectCanvas: false,
+      svgScaleMode: 'transform',
       hasAudioContext,
       formats,
       reason: 'CAPTURE_STREAM_UNSUPPORTED',
@@ -1172,18 +1958,20 @@ export async function probeVideoExportCapabilities(): Promise<{
       hasMediaRecorder,
       hasCaptureStream,
       hasForeignObjectCanvas: false,
+      svgScaleMode: 'transform',
       hasAudioContext,
       formats,
       reason: 'NO_SUPPORTED_VIDEO_CODEC',
     };
   }
-  const hasForeignObjectCanvas = await probeForeignObjectCanvasSupport();
-  if (!hasForeignObjectCanvas) {
+  const detectedScaleMode = await probeForeignObjectScalingMode();
+  if (!detectedScaleMode) {
     return {
       supported: false,
       hasMediaRecorder,
       hasCaptureStream,
-      hasForeignObjectCanvas,
+      hasForeignObjectCanvas: false,
+      svgScaleMode: 'transform',
       hasAudioContext,
       formats,
       reason: 'FOREIGN_OBJECT_CANVAS_TAINTED',
@@ -1193,7 +1981,8 @@ export async function probeVideoExportCapabilities(): Promise<{
     supported: true,
     hasMediaRecorder,
     hasCaptureStream,
-    hasForeignObjectCanvas,
+    hasForeignObjectCanvas: true,
+    svgScaleMode: detectedScaleMode,
     hasAudioContext,
     formats,
   };

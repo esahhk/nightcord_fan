@@ -3,13 +3,21 @@ import test from 'node:test';
 import type { ChatMessage, MemberStatusEvent, PlaybackConfig } from '../types/nightcord';
 import {
   EXPORT_INITIAL_HOLD_MS,
+  EXPORT_MSG_ENTER_MS,
   EXPORT_OUTRO_HOLD_MS,
+  EXPORT_SCROLL_SLIDE_MS,
   VIDEO_EXPORT_RESOLUTIONS,
+  buildScopedExportCss,
+  computeEnteringSpriteRect,
   computeExportDimensions,
   computeExportTimelinePlan,
+  computeMaxPrebakeSteps,
   computeMsgEnterStyle,
+  computePrebakeBudgetBytes,
   computeRecommendedVideoBitrate,
+  computeCoverCropRect,
   computeSafeExportFilename,
+  computeScrollSlideOffset,
   detectSupportedVideoFormats,
   estimateEtaSeconds,
   evaluateMediaQueryForViewport,
@@ -18,6 +26,10 @@ import {
   formatEtaDuration,
   getCursorAtTimeMs,
   parseUnicodeRanges,
+  resolveWebCodecsVideoSpec,
+  selectFormatForAudioPresence,
+  shouldUseHighQualitySmoothing,
+  shouldUseScrollSlide,
   textMatchesUnicodeRanges,
 } from './videoExport';
 
@@ -70,10 +82,10 @@ test('computeRecommendedVideoBitrate scales with resolution and FPS within safe 
   const b1080_60 = computeRecommendedVideoBitrate(1920, 1080, 60);
   const b4k = computeRecommendedVideoBitrate(3840, 2160, 60);
 
-  assert.ok(b360 >= 1_500_000);
+  assert.ok(b360 >= 1_000_000);
   assert.ok(b1080 > b360);
   assert.ok(b1080_60 > b1080);
-  assert.ok(b4k <= 35_000_000);
+  assert.ok(b4k <= 18_000_000);
 });
 
 test('detectSupportedVideoFormats omits unsupported formats and distinguishes container vs codec', () => {
@@ -153,6 +165,13 @@ test('evaluateMediaQueryForViewport and filterCssForViewport enforce simulated d
   assert.equal(evaluateMediaQueryForViewport('(max-width: 767px)', 1280, 720), false);
   assert.equal(evaluateMediaQueryForViewport('(orientation: portrait)', 390, 693), true);
   assert.equal(evaluateMediaQueryForViewport('(orientation: landscape)', 1280, 720), true);
+  assert.equal(evaluateMediaQueryForViewport('(width < 48rem)', 390, 693), true);
+  assert.equal(evaluateMediaQueryForViewport('(width < 48rem)', 1280, 720), false);
+  assert.equal(evaluateMediaQueryForViewport('(width > 767px)', 1280, 720), true);
+  assert.equal(evaluateMediaQueryForViewport('(height >= 700px)', 1280, 720), true);
+  assert.equal(evaluateMediaQueryForViewport('(height < 700px)', 390, 693), true);
+  assert.equal(evaluateMediaQueryForViewport('(hover: hover)', 1280, 720), true);
+  assert.equal(evaluateMediaQueryForViewport('(hover: hover)', 390, 693), false);
 
   const sampleCss = `
     .base { color: white; }
@@ -166,6 +185,15 @@ test('evaluateMediaQueryForViewport and filterCssForViewport enforce simulated d
   assert.equal(desktopCss.includes('.mobile-only'), false);
   assert.equal(mobileCss.includes('.md\\:hidden'), false);
   assert.ok(mobileCss.includes('.mobile-only'));
+
+  // Prefer avc3 over avc1 when both are supported to avoid resolution-change errors
+  const mp4Pref = detectSupportedVideoFormats(
+    (mime) =>
+      mime === 'video/mp4;codecs=avc3.4d0032,mp4a.40.2' ||
+      mime === 'video/mp4;codecs=avc1.42E01E,mp4a.40.2'
+  );
+  assert.equal(mp4Pref.length, 1);
+  assert.equal(mp4Pref[0].id, 'mp4-avc3-aac');
 });
 
 test('ETA helpers and filename sanitizer handle edge cases cleanly', () => {
@@ -233,3 +261,126 @@ test('unicode-range parser and font-face filter keep only subsets used in text',
   assert.ok(matched[0].includes('latin.woff2'));
   assert.ok(matched[1].includes('jp-hiragana.woff2'));
 });
+
+test('60fps compositor helpers compute smooth scroll slide, safe sprite crop bounds, and scoped CSS', () => {
+  assert.equal(computeScrollSlideOffset(80, 0), 80);
+  const midScroll = computeScrollSlideOffset(80, EXPORT_SCROLL_SLIDE_MS / 2);
+  assert.ok(midScroll > 0 && midScroll < 40, `expected smooth ease-out midpoint, got ${midScroll}`);
+  assert.equal(computeScrollSlideOffset(80, EXPORT_SCROLL_SLIDE_MS), 0);
+  assert.equal(computeScrollSlideOffset(0, 50), 0);
+  assert.equal(computeScrollSlideOffset(-12, 50), 0);
+
+  assert.equal(shouldUseScrollSlide(68, 600), true);
+  assert.equal(shouldUseScrollSlide(0.2, 600), false);
+  assert.equal(shouldUseScrollSlide(560, 600), false);
+
+  assert.ok(computeMaxPrebakeSteps(640, 360) >= 16);
+  assert.ok(computeMaxPrebakeSteps(3840, 2160) >= 1 && computeMaxPrebakeSteps(3840, 2160) <= 4);
+
+  const sprite = computeEnteringSpriteRect({
+    left: 240,
+    top: 620,
+    width: 1000,
+    height: 70,
+    scaleX: 1.5,
+    scaleY: 1.5,
+    outputWidth: 1920,
+    outputHeight: 1080,
+    padPx: 10,
+  });
+  assert.ok(sprite !== null);
+  assert.equal(sprite.x, 345);
+  assert.equal(sprite.y, 915);
+  assert.equal(sprite.x + sprite.w, 1875);
+  assert.equal(sprite.y + sprite.h, 1050);
+  assert.equal(computeEnteringSpriteRect({
+    left: 0, top: 0, width: 0, height: 10, scaleX: 1, scaleY: 1, outputWidth: 1280, outputHeight: 720,
+  }), null);
+
+  assert.equal(computeMsgEnterStyle(EXPORT_MSG_ENTER_MS).opacity, 1);
+
+  const scoped = buildScopedExportCss(':root { --x: 1px; }', '@font-face { font-family: Test; }');
+  assert.ok(scoped.includes('@font-face { font-family: Test; }'));
+  assert.ok(scoped.includes(':root, [data-nc-export-root]'));
+  assert.ok(scoped.includes('animation: none !important;'));
+});
+
+test('high-res export helpers keep bitrates smooth, pick video-only MIME when silent, and crop avatars cleanly', () => {
+  const b1080_60 = computeRecommendedVideoBitrate(1920, 1080, 60);
+  const b1440_60 = computeRecommendedVideoBitrate(2560, 1440, 60);
+  const b2160_60 = computeRecommendedVideoBitrate(3840, 2160, 60);
+  assert.ok(b1080_60 >= 5_000_000 && b1080_60 <= 7_000_000, `1080p60=${b1080_60}`);
+  assert.ok(b1440_60 > b1080_60 && b1440_60 <= 11_000_000, `1440p60=${b1440_60}`);
+  assert.ok(b2160_60 > b1440_60 && b2160_60 <= 18_000_000, `2160p60=${b2160_60}`);
+
+  const fmts = detectSupportedVideoFormats((mime) =>
+    mime === 'video/webm;codecs=vp9,opus' ||
+    mime === 'video/webm;codecs=vp9' ||
+    mime === 'video/mp4;codecs=avc3.4d0032,mp4a.40.2' ||
+    mime === 'video/mp4;codecs=avc3'
+  );
+  const vp9Opus = fmts.find((f) => f.id === 'webm-vp9-opus')!;
+  const silentWebm = selectFormatForAudioPresence(vp9Opus, fmts, false);
+  assert.equal(silentWebm.id, 'webm-vp9');
+  assert.equal(selectFormatForAudioPresence(vp9Opus, fmts, true).id, 'webm-vp9-opus');
+
+  const mp4Aac = fmts.find((f) => f.id === 'mp4-avc3-aac')!;
+  assert.equal(selectFormatForAudioPresence(mp4Aac, fmts, false).id, 'mp4-avc3');
+
+  assert.equal(computePrebakeBudgetBytes(1280, 720), 96 * 1024 * 1024);
+  assert.equal(computePrebakeBudgetBytes(2560, 1440), 160 * 1024 * 1024);
+  assert.equal(computePrebakeBudgetBytes(3840, 2160), 224 * 1024 * 1024);
+
+  assert.equal(shouldUseHighQualitySmoothing(false, 3840, 2160), true);
+  assert.equal(shouldUseHighQualitySmoothing(true, 1280, 720), true);
+  assert.equal(shouldUseHighQualitySmoothing(true, 1920, 1080), false);
+  assert.equal(shouldUseHighQualitySmoothing(true, 2560, 1440), false);
+
+  assert.deepEqual(computeCoverCropRect(400, 200), { sx: 100, sy: 0, sw: 200, sh: 200 });
+  assert.deepEqual(computeCoverCropRect(200, 400), { sx: 0, sy: 100, sw: 200, sh: 200 });
+  assert.deepEqual(computeCoverCropRect(256, 256), { sx: 0, sy: 0, sw: 256, sh: 256 });
+  assert.deepEqual(computeCoverCropRect(0, 0), { sx: 0, sy: 0, sw: 0, sh: 0 });
+});
+
+test('resolveWebCodecsVideoSpec picks exact VP9/VP8/H.264 codec levels across WebM, MKV, and MP4', () => {
+  const fmts = detectSupportedVideoFormats((mime) =>
+    mime === 'video/webm;codecs=vp9,opus' ||
+    mime === 'video/webm;codecs=vp8' ||
+    mime === 'video/x-matroska;codecs=vp9,opus' ||
+    mime === 'video/mp4;codecs=avc3.4d0032,mp4a.40.2' ||
+    mime === 'video/mp4;codecs=hvc1'
+  );
+  const vp9Opus = fmts.find((f) => f.id === 'webm-vp9-opus')!;
+  const vp8 = fmts.find((f) => f.id === 'webm-vp8')!;
+  const mkv = fmts.find((f) => f.extension === 'mkv')!;
+  const mp4 = fmts.find((f) => f.id === 'mp4-avc3-aac')!;
+  const hevc = fmts.find((f) => f.id === 'mp4-hvc1')!;
+
+  assert.equal(resolveWebCodecsVideoSpec(vp9Opus, 1280, 720, 60)?.encoderCodec, 'vp09.00.31.08');
+  assert.equal(resolveWebCodecsVideoSpec(vp9Opus, 1920, 1080, 60)?.encoderCodec, 'vp09.00.41.08');
+  assert.equal(resolveWebCodecsVideoSpec(vp9Opus, 2560, 1440, 60)?.encoderCodec, 'vp09.00.50.08');
+  assert.equal(resolveWebCodecsVideoSpec(vp9Opus, 3840, 2160, 60)?.encoderCodec, 'vp09.00.51.08');
+  assert.equal(resolveWebCodecsVideoSpec(vp8, 1920, 1080, 60)?.encoderCodec, 'vp8');
+  assert.equal(resolveWebCodecsVideoSpec(vp8, 1920, 1080, 60)?.wantsAudio, false);
+
+  const mkvSpec = resolveWebCodecsVideoSpec(mkv, 1920, 1080, 30);
+  assert.ok(mkvSpec && mkvSpec.kind === 'webm');
+  assert.equal(mkvSpec.docType, 'matroska');
+  assert.equal(mkvSpec.encoderCodec, 'vp09.00.40.08');
+
+  const mp4_720 = resolveWebCodecsVideoSpec(mp4, 1280, 720, 60);
+  assert.ok(mp4_720 && mp4_720.kind === 'mp4');
+  assert.equal(mp4_720.encoderCodec, 'avc1.640020');
+  assert.equal(mp4_720.wantsAudio, true);
+
+  const mp4_1440 = resolveWebCodecsVideoSpec(mp4, 2560, 1440, 60);
+  assert.ok(mp4_1440 && mp4_1440.kind === 'mp4');
+  assert.equal(mp4_1440.encoderCodec, 'avc1.640032');
+
+  const mp4_4k = resolveWebCodecsVideoSpec(mp4, 3840, 2160, 60);
+  assert.ok(mp4_4k && mp4_4k.kind === 'mp4');
+  assert.equal(mp4_4k.encoderCodec, 'avc1.640034');
+
+  assert.equal(resolveWebCodecsVideoSpec(hevc, 1920, 1080, 60), null);
+});
+
