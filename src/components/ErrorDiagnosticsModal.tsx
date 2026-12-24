@@ -431,7 +431,7 @@ export function ErrorDiagnosticsModal({ report, lang, onClose }: ErrorDiagnostic
             type="button"
             data-action="error-modal-close"
             onClick={onClose}
-            className="cursor-pointer rounded-[6px] border border-[#7D7694] bg-[#51476A] px-4 py-2 text-[12.5px] font-bold whitespace-nowrap text-white transition-colors hover:bg-[#6B6483]"
+            className="ml-auto cursor-pointer rounded-[6px] border border-[#7D7694] bg-[#51476A] px-4 py-2 text-[12.5px] font-bold whitespace-nowrap text-white transition-colors hover:bg-[#6B6483]"
           >
             {t.closeModal}
           </button>

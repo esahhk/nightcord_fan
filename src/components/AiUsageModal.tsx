@@ -376,7 +376,7 @@ export function AiUsageModal({
             type="button"
             data-action="usage-modal-close"
             onClick={onClose}
-            className="h-[34px] cursor-pointer rounded-[6px] border border-[#7D7694] bg-[#51476A] px-4 text-[12px] font-bold text-white transition-colors hover:bg-[#6B6483]"
+            className="ml-auto h-[34px] shrink-0 cursor-pointer whitespace-nowrap rounded-[6px] border border-[#7D7694] bg-[#51476A] px-4 text-[12px] font-bold text-white transition-colors hover:bg-[#6B6483]"
           >
             {t.closeModal}
           </button>

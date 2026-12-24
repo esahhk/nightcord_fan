@@ -143,8 +143,19 @@ export function AiGlobalSettingsModal({
   const [mediaConnStatus, setMediaConnStatus] = useState<
     Partial<Record<AiMediaKind | 'text', InlineStatusState>>
   >({});
+  const [globalCustomUrlMode, setGlobalCustomUrlMode] = useState(false);
+  const [charCustomUrlMode, setCharCustomUrlMode] = useState(false);
+  const [txtCustomUrlMode, setTxtCustomUrlMode] = useState(false);
   const [avatarUploadError, setAvatarUploadError] = useState<InlineStatusState | null>(null);
   const avatarFileInputRef = useRef<HTMLInputElement | null>(null);
+  const globalBaseUrlInputRef = useRef<HTMLInputElement | null>(null);
+  const charBaseUrlInputRef = useRef<HTMLInputElement | null>(null);
+  const txtBaseUrlInputRef = useRef<HTMLInputElement | null>(null);
+  const mediaBaseUrlRefs = useRef<Record<AiMediaKind, HTMLInputElement | null>>({
+    image: null,
+    music: null,
+    video: null,
+  });
   const wasOpenRef = useRef(false);
 
   useEffect(() => {
@@ -155,21 +166,37 @@ export function AiGlobalSettingsModal({
     const isFreshOpen = !wasOpenRef.current;
     wasOpenRef.current = true;
     if (isFreshOpen) {
-      setDraftGlobal({
+      const nextTxtCfg = sanitizeAiTextFileConfig(globalConfig.textFileConfig);
+      const nextGlobal: AiGlobalConfig = {
         ...globalConfig,
         fileFrequency: sanitizeAiFileFrequency(globalConfig.fileFrequency),
         imageGenConfig: sanitizeAiMediaEndpointConfig('image', globalConfig.imageGenConfig),
         musicGenConfig: sanitizeAiMediaEndpointConfig('music', globalConfig.musicGenConfig),
         videoGenConfig: sanitizeAiMediaEndpointConfig('video', globalConfig.videoGenConfig),
-        textFileConfig: sanitizeAiTextFileConfig(globalConfig.textFileConfig),
-      });
+        textFileConfig: nextTxtCfg,
+      };
+      setDraftGlobal(nextGlobal);
       const cloned: Record<string, AiCharacterConfig> = {};
       for (const char of characters) {
         cloned[char.id] = { ...getAiCharacterConfig(characterConfigs, char.id) };
       }
       setDraftCharConfigs(cloned);
-      setSelectedCharId((prev) =>
-        characters.some((c) => c.id === prev) ? prev : characters[0]?.id ?? ''
+      const nextSelectedCharId = characters.some((c) => c.id === selectedCharId)
+        ? selectedCharId
+        : characters[0]?.id ?? '';
+      setSelectedCharId(nextSelectedCharId);
+      setGlobalCustomUrlMode(
+        detectOfficialProviderPresetId(nextGlobal.protocol, nextGlobal.baseUrl) === 'custom'
+      );
+      const initialCharCfg = nextSelectedCharId ? cloned[nextSelectedCharId] : null;
+      setCharCustomUrlMode(
+        initialCharCfg
+          ? detectOfficialProviderPresetId(initialCharCfg.protocol, initialCharCfg.baseUrl) ===
+              'custom'
+          : false
+      );
+      setTxtCustomUrlMode(
+        detectOfficialProviderPresetId(nextTxtCfg.protocol, nextTxtCfg.baseUrl) === 'custom'
       );
       setFetchedModels([]);
       setFetchStatus(null);
@@ -204,8 +231,22 @@ export function AiGlobalSettingsModal({
   }
 
   const selectedChar = characters.find((c) => c.id === selectedCharId) ?? characters[0];
-  const selectedCharCfg = selectedChar
+  const rawSelectedCharCfg = selectedChar ? draftCharConfigs[selectedChar.id] : undefined;
+  const baseSelectedCharCfg = selectedChar
     ? getAiCharacterConfig(draftCharConfigs, selectedChar.id)
+    : null;
+  const selectedCharCfg = baseSelectedCharCfg
+    ? {
+        ...baseSelectedCharCfg,
+        baseUrl:
+          rawSelectedCharCfg && typeof rawSelectedCharCfg.baseUrl === 'string'
+            ? rawSelectedCharCfg.baseUrl
+            : baseSelectedCharCfg.baseUrl,
+        model:
+          rawSelectedCharCfg && typeof rawSelectedCharCfg.model === 'string'
+            ? rawSelectedCharCfg.model
+            : baseSelectedCharCfg.model,
+      }
     : null;
 
   const readyCharacters = getEligibleAiCharacters(
@@ -235,10 +276,25 @@ export function AiGlobalSettingsModal({
   };
 
   const handleGlobalProviderPresetChange = (presetId: string) => {
+    if (presetId === 'custom') {
+      setGlobalCustomUrlMode(true);
+      setDraftGlobal((prev) => ({
+        ...prev,
+        baseUrl:
+          detectOfficialProviderPresetId(prev.protocol, prev.baseUrl) !== 'custom'
+            ? ''
+            : prev.baseUrl,
+      }));
+      setFetchedModels([]);
+      setFetchStatus(null);
+      window.setTimeout(() => globalBaseUrlInputRef.current?.focus(), 0);
+      return;
+    }
     const preset = getOfficialProviderPresetById(presetId);
     if (!preset) {
       return;
     }
+    setGlobalCustomUrlMode(false);
     setDraftGlobal((prev) => ({
       ...prev,
       protocol: preset.protocol,
@@ -438,13 +494,19 @@ export function AiGlobalSettingsModal({
     if (!selectedChar) {
       return;
     }
-    setDraftCharConfigs((prev) => ({
-      ...prev,
-      [selectedChar.id]: {
-        ...getAiCharacterConfig(prev, selectedChar.id),
-        ...patch,
-      },
-    }));
+    setDraftCharConfigs((prev) => {
+      const base = getAiCharacterConfig(prev, selectedChar.id);
+      const raw = prev[selectedChar.id];
+      return {
+        ...prev,
+        [selectedChar.id]: {
+          ...base,
+          ...(raw && typeof raw.baseUrl === 'string' ? { baseUrl: raw.baseUrl } : {}),
+          ...(raw && typeof raw.model === 'string' ? { model: raw.model } : {}),
+          ...patch,
+        },
+      };
+    });
   };
 
   const handleCharProtocolChange = (nextProtocol: AiProtocol) => {
@@ -471,10 +533,27 @@ export function AiGlobalSettingsModal({
   };
 
   const handleCharProviderPresetChange = (presetId: string) => {
+    if (presetId === 'custom') {
+      setCharCustomUrlMode(true);
+      if (selectedCharCfg) {
+        updateSelectedCharConfig({
+          baseUrl:
+            detectOfficialProviderPresetId(selectedCharCfg.protocol, selectedCharCfg.baseUrl) !==
+            'custom'
+              ? ''
+              : selectedCharCfg.baseUrl,
+        });
+      }
+      setCharFetchedModels([]);
+      setCharFetchStatus(null);
+      window.setTimeout(() => charBaseUrlInputRef.current?.focus(), 0);
+      return;
+    }
     const preset = getOfficialProviderPresetById(presetId);
     if (!preset) {
       return;
     }
+    setCharCustomUrlMode(false);
     updateSelectedCharConfig({
       protocol: preset.protocol,
       baseUrl: preset.baseUrl,
@@ -726,10 +805,9 @@ export function AiGlobalSettingsModal({
     }
   };
 
-  const globalProviderPresetId = detectOfficialProviderPresetId(
-    draftGlobal.protocol,
-    draftGlobal.baseUrl
-  );
+  const globalProviderPresetId = globalCustomUrlMode
+    ? 'custom'
+    : detectOfficialProviderPresetId(draftGlobal.protocol, draftGlobal.baseUrl);
   const globalBaseModels =
     fetchedModels.length > 0
       ? fetchedModels
@@ -741,9 +819,11 @@ export function AiGlobalSettingsModal({
     ])
   );
 
-  const charProviderPresetId = selectedCharCfg
-    ? detectOfficialProviderPresetId(selectedCharCfg.protocol, selectedCharCfg.baseUrl)
-    : 'custom';
+  const charProviderPresetId = charCustomUrlMode
+    ? 'custom'
+    : selectedCharCfg
+      ? detectOfficialProviderPresetId(selectedCharCfg.protocol, selectedCharCfg.baseUrl)
+      : 'custom';
   const charBaseModels = selectedCharCfg
     ? charFetchedModels.length > 0
       ? charFetchedModels
@@ -1009,6 +1089,13 @@ export function AiGlobalSettingsModal({
                     model: chosen.defaultModel,
                     ...(chosen.voices?.[0] ? { voice: chosen.voices[0] } : {}),
                   });
+                  if (chosen.id.startsWith('custom_')) {
+                    window.setTimeout(() => {
+                      const el = mediaBaseUrlRefs.current[kind];
+                      el?.focus();
+                      el?.select();
+                    }, 0);
+                  }
                 }}
                 className="h-[34px] w-full cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-2 text-[12px] text-[#EFEBF5] outline-none focus:border-[#45DDFD]"
               >
@@ -1065,20 +1152,23 @@ export function AiGlobalSettingsModal({
               <span>{t.aiMediaReuseChatToggle}</span>
             </label>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5 sm:flex-nowrap">
               <input
+                ref={(el) => {
+                  mediaBaseUrlRefs.current[kind] = el;
+                }}
                 type="text"
                 data-action={`global-ai-media-${kind}-baseurl`}
                 value={cfg.baseUrl}
                 onChange={(e) => updateMediaConfig(kind, { baseUrl: e.target.value })}
                 placeholder={activePreset.baseUrl}
-                className="h-[34px] min-w-0 flex-1 rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
+                className="h-[34px] min-w-[160px] flex-1 rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
               />
               <button
                 type="button"
                 data-action={`global-ai-media-${kind}-reset-url`}
                 onClick={() => updateMediaConfig(kind, { baseUrl: activePreset.baseUrl })}
-                className="h-[34px] shrink-0 cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2.5 text-[11px] text-[#DCD7E5] transition-colors hover:bg-[#6B6483] hover:text-white"
+                className="h-[34px] shrink-0 cursor-pointer whitespace-nowrap rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2.5 text-[11px] text-[#DCD7E5] transition-colors hover:bg-[#6B6483] hover:text-white"
               >
                 {t.aiResetDefaultUrl}
               </button>
@@ -1100,6 +1190,8 @@ export function AiGlobalSettingsModal({
               />
               <button
                 type="button"
+                data-action={`global-ai-media-${kind}-toggle-key`}
+                aria-label={keyVisible ? 'Hide API key' : 'Show API key'}
                 onClick={() =>
                   setShowMediaKeys((prev) => ({ ...prev, [kind]: !prev[kind] }))
                 }
@@ -1109,7 +1201,11 @@ export function AiGlobalSettingsModal({
               </button>
             </div>
 
-            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+            <div
+              className={`grid grid-cols-1 gap-1.5 ${
+                activePreset.voices && activePreset.voices.length > 0 ? 'sm:grid-cols-2' : ''
+              }`}
+            >
               <select
                 data-action={`global-ai-media-${kind}-model-select`}
                 value={modelOptions.includes(cfg.model) ? cfg.model : ''}
@@ -1120,6 +1216,11 @@ export function AiGlobalSettingsModal({
                 }}
                 className="h-[34px] w-full cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-2 text-[12px] text-[#EFEBF5] outline-none focus:border-[#45DDFD]"
               >
+                {!modelOptions.includes(cfg.model) && (
+                  <option value="" disabled>
+                    {t.aiCustomModelPlaceholder}
+                  </option>
+                )}
                 {modelOptions.map((m) => (
                   <option key={m} value={m}>
                     {m}
@@ -1127,7 +1228,7 @@ export function AiGlobalSettingsModal({
                 ))}
               </select>
 
-              {activePreset.voices && activePreset.voices.length > 0 ? (
+              {activePreset.voices && activePreset.voices.length > 0 && (
                 <select
                   data-action={`global-ai-media-${kind}-voice`}
                   value={cfg.voice || activePreset.voices[0]}
@@ -1140,50 +1241,28 @@ export function AiGlobalSettingsModal({
                     </option>
                   ))}
                 </select>
-              ) : (
-                <div className="flex items-center gap-1.5">
-                  <input
-                    type="text"
-                    data-action={`global-ai-media-${kind}-model-input`}
-                    value={cfg.model}
-                    onChange={(e) => updateMediaConfig(kind, { model: e.target.value })}
-                    placeholder={t.aiMediaModelPlaceholder}
-                    className="h-[34px] min-w-0 flex-1 rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
-                  />
-                  <button
-                    type="button"
-                    data-action={`global-ai-media-${kind}-test`}
-                    disabled={isTesting}
-                    onClick={() => handleTestMediaConn(kind)}
-                    className="h-[34px] shrink-0 cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2.5 text-[11px] font-medium text-[#EFEBF5] transition-colors hover:border-[#45DDFD]/60 hover:bg-[#6B6483] disabled:opacity-50"
-                  >
-                    {isTesting ? t.aiMediaTestingBtn : t.aiMediaTestBtn}
-                  </button>
-                </div>
               )}
             </div>
 
-            {activePreset.voices && activePreset.voices.length > 0 && (
-              <div className="flex items-center gap-1.5">
-                <input
-                  type="text"
-                  data-action={`global-ai-media-${kind}-model-input`}
-                  value={cfg.model}
-                  onChange={(e) => updateMediaConfig(kind, { model: e.target.value })}
-                  placeholder={t.aiMediaModelPlaceholder}
-                  className="h-[34px] min-w-0 flex-1 rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
-                />
-                <button
-                  type="button"
-                  data-action={`global-ai-media-${kind}-test`}
-                  disabled={isTesting}
-                  onClick={() => handleTestMediaConn(kind)}
-                  className="h-[34px] shrink-0 cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2.5 text-[11px] font-medium text-[#EFEBF5] transition-colors hover:border-[#45DDFD]/60 hover:bg-[#6B6483] disabled:opacity-50"
-                >
-                  {isTesting ? t.aiMediaTestingBtn : t.aiMediaTestBtn}
-                </button>
-              </div>
-            )}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <input
+                type="text"
+                data-action={`global-ai-media-${kind}-model-input`}
+                value={cfg.model}
+                onChange={(e) => updateMediaConfig(kind, { model: e.target.value })}
+                placeholder={t.aiMediaModelPlaceholder}
+                className="h-[34px] min-w-[150px] flex-1 rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
+              />
+              <button
+                type="button"
+                data-action={`global-ai-media-${kind}-test`}
+                disabled={isTesting}
+                onClick={() => handleTestMediaConn(kind)}
+                className="h-[34px] shrink-0 cursor-pointer whitespace-nowrap rounded-[6px] border border-[#6B6483] bg-[#51476A] px-3 text-[11px] font-medium text-[#EFEBF5] transition-colors hover:border-[#45DDFD]/60 hover:bg-[#6B6483] disabled:opacity-50"
+              >
+                {isTesting ? t.aiMediaTestingBtn : t.aiMediaTestBtn}
+              </button>
+            </div>
 
             {status && (
               <div
@@ -1246,7 +1325,7 @@ export function AiGlobalSettingsModal({
           </div>
         </div>
 
-        <div className="grid shrink-0 grid-cols-4 border-b border-[#2C2946] bg-[#322B4A] px-2 sm:px-5">
+        <div className="grid shrink-0 grid-cols-4 border-b border-[#2C2946] bg-[#322B4A] px-1.5 sm:px-5">
           {tabs.map((tab) => {
             const selected = activeTab === tab.id;
             return (
@@ -1255,13 +1334,13 @@ export function AiGlobalSettingsModal({
                 type="button"
                 data-action={`global-ai-tab-${tab.id}`}
                 onClick={() => setActiveTab(tab.id)}
-                className={`relative cursor-pointer px-1.5 py-2.5 text-center text-[11px] font-medium transition-colors sm:px-2 sm:text-[12px] ${
+                className={`relative cursor-pointer px-1 py-2.5 text-center text-[11px] font-medium whitespace-nowrap transition-colors sm:px-2 sm:text-[12px] ${
                   selected ? 'font-semibold text-white' : 'text-[#C7BED8] hover:text-white'
                 }`}
               >
                 <span className="block truncate">{tab.label}</span>
                 {selected && (
-                  <span className="absolute inset-x-2 bottom-0 h-[2px] rounded-full bg-[#45DDFD] sm:inset-x-3" />
+                  <span className="absolute inset-x-1.5 bottom-0 h-[2px] rounded-full bg-[#45DDFD] sm:inset-x-3" />
                 )}
               </button>
             );
@@ -1752,7 +1831,9 @@ export function AiGlobalSettingsModal({
 
           {activeTab === 'media' && (() => {
             const tf = draftGlobal.textFileConfig ?? createDefaultTextFileConfig();
-            const tfPresetId = detectOfficialProviderPresetId(tf.protocol, tf.baseUrl);
+            const tfPresetId = txtCustomUrlMode
+              ? 'custom'
+              : detectOfficialProviderPresetId(tf.protocol, tf.baseUrl);
             const tfStatus = mediaConnStatus.text;
             const tfModels = getPresetModelsForEndpoint(tf.protocol, tf.baseUrl);
             const tfModelChoices = Array.from(
@@ -1831,10 +1912,19 @@ export function AiGlobalSettingsModal({
                         data-action="global-ai-txt-preset"
                         value={tfPresetId}
                         onChange={(e) => {
+                          if (e.target.value === 'custom') {
+                            setTxtCustomUrlMode(true);
+                            if (detectOfficialProviderPresetId(tf.protocol, tf.baseUrl) !== 'custom') {
+                              updateTextFileConfig({ baseUrl: '' });
+                            }
+                            window.setTimeout(() => txtBaseUrlInputRef.current?.focus(), 0);
+                            return;
+                          }
                           const p = getOfficialProviderPresetById(e.target.value);
                           if (!p) {
                             return;
                           }
+                          setTxtCustomUrlMode(false);
                           updateTextFileConfig({
                             protocol: p.protocol,
                             baseUrl: p.baseUrl,
@@ -1857,10 +1947,18 @@ export function AiGlobalSettingsModal({
                           value={tf.protocol}
                           onChange={(e) => {
                             const nextProto = e.target.value as AiProtocol;
+                            const prevDefaultUrl = AI_PROTOCOL_METAS[tf.protocol].defaultBaseUrl;
+                            const prevDefaultModel = AI_PROTOCOL_METAS[tf.protocol].defaultModel;
                             updateTextFileConfig({
                               protocol: nextProto,
-                              baseUrl: AI_PROTOCOL_METAS[nextProto].defaultBaseUrl,
-                              model: AI_PROTOCOL_METAS[nextProto].defaultModel,
+                              baseUrl:
+                                !tf.baseUrl.trim() || tf.baseUrl.trim() === prevDefaultUrl
+                                  ? AI_PROTOCOL_METAS[nextProto].defaultBaseUrl
+                                  : tf.baseUrl,
+                              model:
+                                !tf.model.trim() || tf.model.trim() === prevDefaultModel
+                                  ? AI_PROTOCOL_METAS[nextProto].defaultModel
+                                  : tf.model,
                             });
                           }}
                           className="h-[34px] w-full cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-2 text-[12px] text-[#EFEBF5] outline-none focus:border-[#45DDFD]"
@@ -1880,6 +1978,11 @@ export function AiGlobalSettingsModal({
                           }}
                           className="h-[34px] w-full cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-2 text-[12px] text-[#EFEBF5] outline-none focus:border-[#45DDFD]"
                         >
+                          {!tfModelChoices.includes(tf.model) && (
+                            <option value="" disabled>
+                              {t.aiCustomModelPlaceholder}
+                            </option>
+                          )}
                           {tfModelChoices.map((m) => (
                             <option key={m} value={m}>
                               {m}
@@ -1888,23 +1991,26 @@ export function AiGlobalSettingsModal({
                         </select>
                       </div>
 
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5 sm:flex-nowrap">
                         <input
+                          ref={txtBaseUrlInputRef}
                           type="text"
                           data-action="global-ai-txt-baseurl"
                           value={tf.baseUrl}
                           onChange={(e) => updateTextFileConfig({ baseUrl: e.target.value })}
                           placeholder={AI_PROTOCOL_METAS[tf.protocol].defaultBaseUrl}
-                          className="h-[34px] min-w-0 flex-1 rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
+                          className="h-[34px] min-w-[160px] flex-1 rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
                         />
                         <button
                           type="button"
-                          onClick={() =>
+                          data-action="global-ai-txt-reset-url"
+                          onClick={() => {
+                            setTxtCustomUrlMode(false);
                             updateTextFileConfig({
                               baseUrl: AI_PROTOCOL_METAS[tf.protocol].defaultBaseUrl,
-                            })
-                          }
-                          className="h-[34px] shrink-0 cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2.5 text-[11px] text-[#DCD7E5] hover:bg-[#6B6483] hover:text-white"
+                            });
+                          }}
+                          className="h-[34px] shrink-0 cursor-pointer whitespace-nowrap rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2.5 text-[11px] text-[#DCD7E5] hover:bg-[#6B6483] hover:text-white"
                         >
                           {t.aiResetDefaultUrl}
                         </button>
@@ -1922,6 +2028,8 @@ export function AiGlobalSettingsModal({
                         />
                         <button
                           type="button"
+                          data-action="global-ai-txt-toggle-key"
+                          aria-label={showMediaKeys.text ? 'Hide API key' : 'Show API key'}
                           onClick={() =>
                             setShowMediaKeys((prev) => ({ ...prev, text: !prev.text }))
                           }
@@ -1931,21 +2039,21 @@ export function AiGlobalSettingsModal({
                         </button>
                       </div>
 
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <input
                           type="text"
                           data-action="global-ai-txt-model-input"
                           value={tf.model}
                           onChange={(e) => updateTextFileConfig({ model: e.target.value })}
                           placeholder={t.aiCustomModelPlaceholder}
-                          className="h-[34px] min-w-0 flex-1 rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
+                          className="h-[34px] min-w-[150px] flex-1 rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
                         />
                         <button
                           type="button"
                           data-action="global-ai-txt-test"
                           disabled={testingMediaKind === 'text'}
                           onClick={handleTestTextFileConn}
-                          className="h-[34px] shrink-0 cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2.5 text-[11px] font-medium text-[#EFEBF5] transition-colors hover:border-[#45DDFD]/60 hover:bg-[#6B6483] disabled:opacity-50"
+                          className="h-[34px] shrink-0 cursor-pointer whitespace-nowrap rounded-[6px] border border-[#6B6483] bg-[#51476A] px-3 text-[11px] font-medium text-[#EFEBF5] transition-colors hover:border-[#45DDFD]/60 hover:bg-[#6B6483] disabled:opacity-50"
                         >
                           {testingMediaKind === 'text' ? t.aiMediaTestingBtn : t.aiMediaTestBtn}
                         </button>
@@ -1964,6 +2072,7 @@ export function AiGlobalSettingsModal({
                           {!tfStatus.ok && tfStatus.report && onInspectErrorReport && (
                             <button
                               type="button"
+                              data-action="global-ai-txt-error-details"
                               onClick={() => onInspectErrorReport(tfStatus.report!)}
                               className="shrink-0 cursor-pointer rounded border border-[#FE55A8]/60 bg-[#3E365B] px-2 py-0.5 text-[10.5px] font-semibold text-[#FFD8EC] hover:border-[#FE55A8] hover:text-white"
                             >
@@ -2106,8 +2215,9 @@ export function AiGlobalSettingsModal({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5 sm:flex-nowrap">
                       <input
+                        ref={globalBaseUrlInputRef}
                         type="text"
                         data-action="global-ai-baseurl"
                         value={draftGlobal.baseUrl}
@@ -2117,12 +2227,13 @@ export function AiGlobalSettingsModal({
                           setFetchStatus(null);
                         }}
                         placeholder={AI_PROTOCOL_METAS[draftGlobal.protocol].defaultBaseUrl}
-                        className="h-[34px] min-w-0 flex-1 rounded-[6px] border border-[#6B6483] bg-[#29203B] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
+                        className="h-[34px] min-w-[160px] flex-1 rounded-[6px] border border-[#6B6483] bg-[#29203B] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
                       />
                       <button
                         type="button"
                         data-action="global-ai-reset-url"
                         onClick={() => {
+                          setGlobalCustomUrlMode(false);
                           setDraftGlobal((prev) => ({
                             ...prev,
                             baseUrl: AI_PROTOCOL_METAS[prev.protocol].defaultBaseUrl,
@@ -2130,7 +2241,7 @@ export function AiGlobalSettingsModal({
                           setFetchedModels([]);
                           setFetchStatus(null);
                         }}
-                        className="h-[34px] shrink-0 cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2.5 text-[11px] text-[#DCD7E5] transition-colors hover:bg-[#6B6483] hover:text-white"
+                        className="h-[34px] shrink-0 cursor-pointer whitespace-nowrap rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2.5 text-[11px] text-[#DCD7E5] transition-colors hover:bg-[#6B6483] hover:text-white"
                       >
                         {t.aiResetDefaultUrl}
                       </button>
@@ -2150,6 +2261,8 @@ export function AiGlobalSettingsModal({
                       />
                       <button
                         type="button"
+                        data-action="global-ai-toggle-key"
+                        aria-label={showGlobalKey ? 'Hide API key' : 'Show API key'}
                         onClick={() => setShowGlobalKey((prev) => !prev)}
                         className="flex h-[34px] shrink-0 cursor-pointer items-center justify-center rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2.5 text-[11px] text-[#DCD7E5] hover:bg-[#6B6483] hover:text-white"
                       >
@@ -2166,14 +2279,14 @@ export function AiGlobalSettingsModal({
                           setDraftGlobal((prev) => ({ ...prev, model: e.target.value }))
                         }
                         placeholder={t.aiCustomModelPlaceholder}
-                        className="h-[34px] min-w-0 flex-1 rounded-[6px] border border-[#6B6483] bg-[#29203B] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
+                        className="h-[34px] min-w-[150px] flex-1 rounded-[6px] border border-[#6B6483] bg-[#29203B] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
                       />
                       <button
                         type="button"
                         data-action="global-ai-test-conn"
                         disabled={testingGlobalConn}
                         onClick={handleTestGlobalConn}
-                        className="h-[34px] shrink-0 cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#51476A] px-3 text-[11px] font-medium text-[#EFEBF5] transition-colors hover:border-[#45DDFD]/60 hover:bg-[#6B6483] disabled:opacity-50"
+                        className="h-[34px] shrink-0 cursor-pointer whitespace-nowrap rounded-[6px] border border-[#6B6483] bg-[#51476A] px-3 text-[11px] font-medium text-[#EFEBF5] transition-colors hover:border-[#45DDFD]/60 hover:bg-[#6B6483] disabled:opacity-50"
                       >
                         {testingGlobalConn ? t.aiTestingConnBtn : t.aiTestConnBtn}
                       </button>
@@ -2254,7 +2367,12 @@ export function AiGlobalSettingsModal({
                           type="button"
                           data-action={`global-ai-select-char-${char.id}`}
                           onClick={() => {
+                            const nextCfg = getAiCharacterConfig(draftCharConfigs, char.id);
                             setSelectedCharId(char.id);
+                            setCharCustomUrlMode(
+                              detectOfficialProviderPresetId(nextCfg.protocol, nextCfg.baseUrl) ===
+                                'custom'
+                            );
                             setCharFetchedModels([]);
                             setCharFetchStatus(null);
                             setCharConnStatus(null);
@@ -2418,8 +2536,9 @@ export function AiGlobalSettingsModal({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5 sm:flex-nowrap">
                       <input
+                        ref={charBaseUrlInputRef}
                         type="text"
                         data-action="global-ai-char-baseurl"
                         value={selectedCharCfg.baseUrl}
@@ -2429,19 +2548,20 @@ export function AiGlobalSettingsModal({
                           setCharFetchStatus(null);
                         }}
                         placeholder={AI_PROTOCOL_METAS[selectedCharCfg.protocol].defaultBaseUrl}
-                        className="h-[34px] min-w-0 flex-1 rounded-[6px] border border-[#6B6483] bg-[#29203B] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
+                        className="h-[34px] min-w-[160px] flex-1 rounded-[6px] border border-[#6B6483] bg-[#29203B] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
                       />
                       <button
                         type="button"
                         data-action="global-ai-char-reset-url"
                         onClick={() => {
+                          setCharCustomUrlMode(false);
                           updateSelectedCharConfig({
                             baseUrl: AI_PROTOCOL_METAS[selectedCharCfg.protocol].defaultBaseUrl,
                           });
                           setCharFetchedModels([]);
                           setCharFetchStatus(null);
                         }}
-                        className="h-[34px] shrink-0 cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2.5 text-[11px] text-[#DCD7E5] transition-colors hover:bg-[#6B6483] hover:text-white"
+                        className="h-[34px] shrink-0 cursor-pointer whitespace-nowrap rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2.5 text-[11px] text-[#DCD7E5] transition-colors hover:bg-[#6B6483] hover:text-white"
                       >
                         {t.aiResetDefaultUrl}
                       </button>
@@ -2460,6 +2580,7 @@ export function AiGlobalSettingsModal({
                       <button
                         type="button"
                         data-action="global-ai-char-toggle-key"
+                        aria-label={showCharKey ? 'Hide API key' : 'Show API key'}
                         onClick={() => setShowCharKey((prev) => !prev)}
                         className="flex h-[34px] shrink-0 cursor-pointer items-center justify-center rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2.5 text-[11px] text-[#DCD7E5] hover:bg-[#6B6483] hover:text-white"
                       >
@@ -2474,14 +2595,14 @@ export function AiGlobalSettingsModal({
                         value={selectedCharCfg.model}
                         onChange={(e) => updateSelectedCharConfig({ model: e.target.value })}
                         placeholder={t.aiCustomModelPlaceholder}
-                        className="h-[34px] min-w-0 flex-1 rounded-[6px] border border-[#6B6483] bg-[#29203B] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
+                        className="h-[34px] min-w-[150px] flex-1 rounded-[6px] border border-[#6B6483] bg-[#29203B] px-2.5 text-[12px] text-[#EFEBF5] placeholder-[#9A90AC] outline-none focus:border-[#45DDFD]"
                       />
                       <button
                         type="button"
                         data-action="global-ai-char-test-conn"
                         disabled={testingCharConn}
                         onClick={handleTestCharConn}
-                        className="h-[34px] shrink-0 cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#51476A] px-3 text-[11px] font-medium text-[#EFEBF5] transition-colors hover:border-[#45DDFD]/60 hover:bg-[#6B6483] disabled:opacity-50"
+                        className="h-[34px] shrink-0 cursor-pointer whitespace-nowrap rounded-[6px] border border-[#6B6483] bg-[#51476A] px-3 text-[11px] font-medium text-[#EFEBF5] transition-colors hover:border-[#45DDFD]/60 hover:bg-[#6B6483] disabled:opacity-50"
                       >
                         {testingCharConn ? t.aiTestingConnBtn : t.aiTestConnBtn}
                       </button>
@@ -2652,19 +2773,19 @@ export function AiGlobalSettingsModal({
               </button>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-2">
             <button
               type="button"
               data-action="global-ai-cancel"
               onClick={onClose}
-              className="h-[34px] cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-3.5 text-[12px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#51476A] hover:text-white"
+              className="h-[34px] cursor-pointer whitespace-nowrap rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-3.5 text-[12px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#51476A] hover:text-white"
             >
               {t.cancel}
             </button>
             <button
               type="submit"
               data-action="global-ai-save"
-              className="h-[34px] cursor-pointer rounded-[6px] border border-[#7D7694] bg-[#51476A] px-4 text-[12px] font-bold text-white transition-colors hover:bg-[#6B6483]"
+              className="h-[34px] cursor-pointer whitespace-nowrap rounded-[6px] border border-[#7D7694] bg-[#51476A] px-4 text-[12px] font-bold text-white transition-colors hover:bg-[#6B6483]"
             >
               {t.save}
             </button>

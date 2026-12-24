@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type {
   AiCharacterConfig,
@@ -79,13 +79,17 @@ export function CharacterAiModal({
   const [fetchStatus, setFetchStatus] = useState<InlineStatusState | null>(null);
   const [testingConn, setTestingConn] = useState(false);
   const [connStatus, setConnStatus] = useState<InlineStatusState | null>(null);
+  const [customUrlMode, setCustomUrlMode] = useState(false);
+  const baseUrlInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!open) {
       return;
     }
+    const nextUrl = initialConfig.baseUrl || AI_PROTOCOL_METAS[initialConfig.protocol].defaultBaseUrl;
     setProtocol(initialConfig.protocol);
-    setBaseUrl(initialConfig.baseUrl || AI_PROTOCOL_METAS[initialConfig.protocol].defaultBaseUrl);
+    setBaseUrl(nextUrl);
+    setCustomUrlMode(detectOfficialProviderPresetId(initialConfig.protocol, nextUrl) === 'custom');
     setApiKey(initialConfig.apiKey);
     setModel(initialConfig.model || AI_PROTOCOL_METAS[initialConfig.protocol].defaultModel);
     setSystemPrompt(initialConfig.systemPrompt);
@@ -115,10 +119,21 @@ export function CharacterAiModal({
   };
 
   const handleProviderPresetChange = (presetId: string) => {
+    if (presetId === 'custom') {
+      setCustomUrlMode(true);
+      if (detectOfficialProviderPresetId(protocol, baseUrl) !== 'custom') {
+        setBaseUrl('');
+      }
+      setFetchedModels([]);
+      setFetchStatus(null);
+      window.setTimeout(() => baseUrlInputRef.current?.focus(), 0);
+      return;
+    }
     const preset = getOfficialProviderPresetById(presetId);
     if (!preset) {
       return;
     }
+    setCustomUrlMode(false);
     setProtocol(preset.protocol);
     setBaseUrl(preset.baseUrl);
     setModel(preset.defaultModel);
@@ -364,7 +379,9 @@ export function CharacterAiModal({
     }
   };
 
-  const providerPresetId = detectOfficialProviderPresetId(protocol, baseUrl);
+  const providerPresetId = customUrlMode
+    ? 'custom'
+    : detectOfficialProviderPresetId(protocol, baseUrl);
   const baseModels =
     fetchedModels.length > 0 ? fetchedModels : getPresetModelsForEndpoint(protocol, baseUrl);
   const modelChoices = Array.from(
@@ -487,7 +504,7 @@ export function CharacterAiModal({
           </div>
 
           <div className="space-y-1.5 border-t border-[#51476A] pt-3.5">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="block text-[11.5px] font-semibold text-[#DCD7E5]">
                 {t.aiBaseUrlLabel}
               </label>
@@ -495,16 +512,18 @@ export function CharacterAiModal({
                 type="button"
                 data-action="char-ai-reset-url"
                 onClick={() => {
+                  setCustomUrlMode(false);
                   setBaseUrl(AI_PROTOCOL_METAS[protocol].defaultBaseUrl);
                   setFetchedModels([]);
                   setFetchStatus(null);
                 }}
-                className="cursor-pointer text-[11px] text-[#45DDFD] hover:underline"
+                className="cursor-pointer whitespace-nowrap text-[11px] text-[#45DDFD] hover:underline"
               >
                 {t.aiResetDefaultUrl}
               </button>
             </div>
             <input
+              ref={baseUrlInputRef}
               type="text"
               data-action="char-ai-baseurl"
               value={baseUrl}
@@ -519,7 +538,7 @@ export function CharacterAiModal({
           </div>
 
           <div className="space-y-1.5 border-t border-[#51476A] pt-3.5">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="block text-[11.5px] font-semibold text-[#DCD7E5]">
                 {t.aiApiKeyLabel}
               </label>
@@ -542,6 +561,7 @@ export function CharacterAiModal({
               <button
                 type="button"
                 data-action="char-ai-toggle-key"
+                aria-label={showKey ? 'Hide API key' : 'Show API key'}
                 onClick={() => setShowKey((prev) => !prev)}
                 className="flex h-[36px] shrink-0 cursor-pointer items-center justify-center rounded-[6px] border border-[#6B6483] bg-[#51476A] px-2.5 text-[11.5px] text-[#DCD7E5] transition-colors hover:bg-[#6B6483] hover:text-white"
               >

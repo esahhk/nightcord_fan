@@ -4941,7 +4941,7 @@ export default function App({ actions }: AppProps) {
         }}
         className={`fixed right-3 ${
           mode === 'studio' && !isAiMode && playbackConfig === null ? 'top-[86px]' : 'top-[38px]'
-        } z-50 flex max-w-[calc(100vw-24px)] flex-wrap items-center gap-2 rounded-lg border px-3.5 py-2 text-[12.5px] text-[#EFEBF5] shadow-[0_8px_24px_rgba(0,0,0,0.48)] transition-all duration-200 sm:right-6 sm:max-w-[540px] ${
+        } z-[65] flex max-w-[calc(100vw-24px)] flex-wrap items-center gap-2 rounded-lg border px-3.5 py-2 text-[12.5px] text-[#EFEBF5] shadow-[0_8px_24px_rgba(0,0,0,0.48)] transition-all duration-200 sm:right-6 sm:max-w-[540px] ${
           toastState?.kind === 'error'
             ? 'border-[#FE55A8] bg-[#29203B]'
             : 'border-[#6B6483] bg-[#29203B]'

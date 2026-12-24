@@ -489,12 +489,12 @@ export function PlaybackSetupModal({
           ) : (
             <span />
           )}
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-2">
             <button
               type="button"
               data-action="playback-cancel"
               onClick={onCancel}
-              className="cursor-pointer rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-3.5 py-1.5 text-[12.5px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#51476A] hover:text-white"
+              className="cursor-pointer whitespace-nowrap rounded-[6px] border border-[#6B6483] bg-[#3E365B] px-3.5 py-1.5 text-[12.5px] font-medium text-[#DCD7E5] transition-colors hover:bg-[#51476A] hover:text-white"
             >
               {t.cancel}
             </button>
@@ -502,7 +502,7 @@ export function PlaybackSetupModal({
               type="submit"
               data-action="playback-start"
               disabled={!canStart}
-              className={`rounded-[6px] px-4 py-1.5 text-[12.5px] font-bold transition-colors ${
+              className={`whitespace-nowrap rounded-[6px] px-4 py-1.5 text-[12.5px] font-bold transition-colors ${
                 canStart
                   ? 'cursor-pointer bg-[#FE55A8] text-[#29203B] hover:brightness-110'
                   : 'cursor-not-allowed bg-[#51476A] text-[#9A90AC]'
